@@ -70,7 +70,13 @@ function snapshotFocus(element = document.activeElement) {
   return null;
 }
 
-function render(focus = snapshotFocus()) {
+function render(focus = snapshotFocus(), openPanel) {
+  if (!state.loading) {
+    for (const panel of root.querySelectorAll('details[data-panel]')) {
+      state.panels[panel.dataset.panel] = panel.open;
+    }
+  }
+  if (openPanel) state.panels[openPanel] = true;
   root.innerHTML = shell(state);
   attachGraph(root);
   if (focus && !dialog.open) root.querySelector(focus)?.focus({preventScroll:true});
@@ -526,8 +532,7 @@ async function preview(scope, {guided = false, launcher} = {}) {
       const guidance = ['BOUNDARY_REQUIRED','STALE_BOUNDARY','INCOMPLETE_BOUNDARY','INCOMPLETE_INPUT'].includes(error.code)
         ? ' Run the full workflow first, or configure the upstream context required by this scope.' : '';
       state.error = compactError(error) + guidance;
-      if (guidance && guided) state.panels.execution = true;
-      render();
+      render(undefined,guidance && guided ? 'execution' : undefined);
     }
   } finally {
     planning = false;
@@ -1236,6 +1241,8 @@ async function useBoundary(id) {
   if (state.simpleEntry) state.query = plan.input.query;
   else state.entryText = JSON.stringify(plan.input,null,2);
   routeTo('playground');
+  const options = root.querySelector('[data-panel="execution"]');
+  if (options) options.open = true;
   reveal('#boundary');
   announce('Boundary and matching workflow input selected.');
 }

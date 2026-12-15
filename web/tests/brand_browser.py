@@ -207,6 +207,14 @@ def check_first_comparison(browser: Browser, origin: str, snapshots: Path | None
         submit(page, "Save version")
     assert saved.value.post_data_json["context"]["analysis"]["analyze"]["system_prompt"] == final_prompt
     expect(page.locator("#draft-state")).to_have_text("Synced")
+
+    open_panel(page, "execution")
+    upstream = page.get_by_label("Scoped upstream input", exact=True)
+    upstream.select_option("")
+    expect(upstream).to_be_visible()
+    upstream.select_option("sample")
+    expect(upstream).to_be_visible()
+
     incomplete = page.evaluate("""async () => {
         const {guidedResult} = await import('/platform-results.js');
         const baseline = {status:'completed',output:'Before'};
