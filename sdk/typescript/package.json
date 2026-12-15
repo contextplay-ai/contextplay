@@ -1,5 +1,5 @@
 {
-  "name": "@contextplay/sdk",
+  "name": "contextplay",
   "version": "0.1.0",
   "description": "Replay prompt edits in isolation or through an AI workflow and compare the resulting calls.",
   "homepage": "https://contextplay-ai.github.io/contextplay/",
@@ -24,5 +24,5 @@
   "types": "./dist/index.d.ts",
   "engines": {"node": ">=20"},
   "scripts": {"build": "tsc -p tsconfig.json", "test": "npm run build && node --test test/*.test.mjs"},
-  "devDependencies": {"@types/node": "^24.0.0", "typescript": "^5.9.3"}
+  "devDependencies": {"@types/node": "^26.6.12", "typescript": "^7.0.2"}
 }

@@ -131,6 +131,40 @@ export function runBody(run, agent, call, {inspect = false} = {}) {
   </div>`;
 }
 
+export function guidedResult(run, agent, call, traceOpen, stale, scope) {
+  const describe = (arm, label) => {
+    const output = arm.output ?? arm.result;
+    const display = output?.report ?? output?.analysis ?? output;
+    return `<article class="comparison-arm"><h3>${label}</h3>
+      ${arm.error ? `<p class="notice error" role="alert">${escape(arm.error.code)} · ${escape(arm.error.message)}</p>` : ''}
+      ${display == null ? '<p class="hint">No output was returned.</p>' : pre(display)}</article>`;
+  };
+  const before = run.baseline.output ?? run.baseline.result;
+  const after = run.candidate.output ?? run.candidate.result;
+  const incomplete = run.call_count_complete === false || [run.baseline,run.candidate].some(arm =>
+    arm.error || !['success','completed'].includes(arm.status));
+  const steady = JSON.stringify(before) === JSON.stringify(after);
+  const outcome = incomplete ? badge('Comparison incomplete','bad')
+    : badge(steady ? 'Same output' : 'Output changed',steady ? '' : 'good');
+  return `<section class="card guided-result" id="comparison-result" tabindex="-1" aria-labelledby="comparison-title">
+    <header class="card-head"><h2 id="comparison-title">What changed?</h2>
+      <div class="meta"><span id="comparison-status" class="badge draft"${stale ? '' : ' hidden'}>Earlier comparison</span>${outcome}</div></header>
+    <div class="card-body field-stack">
+      <div class="comparison-arms">${describe(run.baseline,'Before')}${describe(run.candidate,'After')}</div>
+      ${incomplete ? '<p class="hint">Some execution evidence is unavailable. Check the trace before retrying.</p>'
+        : `<p class="hint">${escape(run.actual_calls ?? (run.baseline.calls?.length ?? 0) + (run.candidate.calls?.length ?? 0))} model calls · both versions received the same ${scope === 'workflow' ? 'starting input' : 'input'}.</p>`}
+      <details class="disclosure" data-panel="trace"${traceOpen ? ' open' : ''}><summary>Inspect trace</summary>
+        ${runBody(run,agent,call)}${button('open-run','Open in Runs','arrow','quiet',`data-value="${escape(run.id)}"`)}</details>
+    </div>
+    <footer class="card-foot comparison-next">
+      ${scope === 'workflow' ? button('save-version',stale ? 'Save current draft' : 'Save version','save','primary') +
+        button('guided-compare','Compare this call','play','','data-value="prompt"')
+        : button('guided-compare','Test full workflow','play','primary','data-value="workflow"') +
+          button('save-version',stale ? 'Save current draft' : 'Save version','save')}
+    </footer>
+  </section>`;
+}
+
 function pairedQuality(title, report) {
   if (!report) return '';
   const percent = value => value == null ? 'Unavailable' : (value * 100).toLocaleString('en-US', {maximumFractionDigits:2}) + '%';

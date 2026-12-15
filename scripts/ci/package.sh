@@ -54,7 +54,7 @@ uv venv --python "$PWD/.venv/bin/python" "$scratch/installed/contextplay/.venv"
 (
     cd "$scratch/installed/contextplay"
     unset PYTHONPATH NODE_PATH CONTEXTPLAY_URL CONTEXTPLAY_TOKEN CONTEXTPLAY_CONFIG CONTEXTPLAY_OLLAMA_ENDPOINT
-    npm install --offline --ignore-scripts --no-audit --no-fund --no-package-lock --prefix "$PWD" "$packages"/contextplay-sdk-*.tgz
+    npm install --offline --ignore-scripts --no-audit --no-fund --no-package-lock --prefix "$PWD" "$packages"/contextplay-[0-9]*.tgz
     uv pip sync --require-hashes --python .venv/bin/python "$scratch/base.txt"
     uv pip install --no-deps --python .venv/bin/python "$packages"/contextplay-[0-9]*.whl
     uv pip check --python .venv/bin/python

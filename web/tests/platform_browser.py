@@ -1,6 +1,27 @@
 """Exercise persisted ContextPlay platform journeys against a disposable service."""
 
-from playwright.sync_api import Browser, Page, Route, expect
+from playwright.sync_api import Browser, Locator, Page, Route, expect
+
+
+def open_panel(page: Page, name: str) -> None:
+    """Open a progressive disclosure without toggling an already open panel."""
+    panel = page.locator(f'details[data-panel="{name}"]')
+    if not panel.evaluate("(node) => node.open"):
+        panel.locator("summary").first.click()
+    expect(panel).to_have_attribute("open", "")
+
+
+def reveal_control(page: Page, control: Locator) -> None:
+    """Open the disclosures between a tested control and the active page."""
+    panels = control.evaluate("""node => {
+        const closed = [];
+        while ((node = node.parentElement)) {
+            if (node.matches('details[data-panel]:not([open])')) closed.unshift(node.dataset.panel);
+        }
+        return closed;
+    }""")
+    for name in panels:
+        open_panel(page, name)
 
 
 def click(page: Page, action: str, value: str = "") -> None:
@@ -8,7 +29,9 @@ def click(page: Page, action: str, value: str = "") -> None:
     selector = f'[data-action="{action}"]'
     if value:
         selector += f'[data-value="{value}"]'
-    page.locator(selector).click()
+    target = page.locator(selector)
+    reveal_control(page, target)
+    target.click()
 
 
 def navigate(page: Page, label: str) -> None:
@@ -16,7 +39,11 @@ def navigate(page: Page, label: str) -> None:
     navigation = page.get_by_role("navigation", name="Workspace")
     if not navigation.is_visible():
         page.get_by_role("button", name="Toggle navigation").click()
-    navigation.get_by_role("link", name=label, exact=True).click()
+    target = navigation.get_by_role("link", name=label, exact=True)
+    if not target.count() and navigation.locator("[data-panel=tools]").count():
+        open_panel(page, "tools")
+    reveal_control(page, target)
+    target.click()
 
 
 def submit(page: Page, label: str) -> None:
@@ -48,7 +75,7 @@ def run(page: Page, scope: str, expected: int) -> None:
 
 def dimensions(page: Page) -> None:
     """Stage one field at a time and preserve individual selection across calls."""
-    expect(page.get_by_role("heading", name="Analysis", exact=True)).to_be_visible()
+    expect(page.locator("#agent-picker")).to_have_value("analysis")
     original = page.locator("#dimension-value").input_value()
     page.get_by_label("System prompt", exact=True).fill("Name evidence and limitations in a concise analysis.")
     for key, expected in [
@@ -92,7 +119,7 @@ def exercise(page: Page) -> None:
     """Exercise edit, scoped execution, comparison, versioning, studies and release."""
     dimensions(page)
     # Start a study from an edited call before any ranking dataset exists.
-    page.get_by_role("button", name="Run experiment", exact=True).click()
+    click(page, "study", "experiments")
     click(page, "create-study-dataset")
     page.get_by_label("Dataset name", exact=True).fill("Browser development")
     page.get_by_label("Cases (JSON array)", exact=True).fill(
@@ -159,7 +186,7 @@ def exercise(page: Page) -> None:
     submit(page, "Save dataset version")
     expect(page.get_by_role("heading", name="Recorded regression", exact=True)).to_be_visible()
     navigate(page, "Playground")
-    page.get_by_role("button", name="Optimize", exact=True).click()
+    click(page, "study", "optimize")
     ranking = page.get_by_label("Ranking dataset", exact=True)
     ranking.select_option(label="Recorded regression · Development · 1 cases")
     page.get_by_label("Scope", exact=True).select_option("prompt")
@@ -192,7 +219,7 @@ def exercise(page: Page) -> None:
     navigate(page, "Datasets")
     import_dataset(page, "Browser holdout", "holdout", "browser-held", "grid storage")
     navigate(page, "Playground")
-    page.get_by_role("button", name="Run experiment", exact=True).click()
+    click(page, "study", "experiments")
     page.get_by_label("Independent holdout", exact=True).select_option(index=1)
     with page.expect_response(lambda response: response.url.endswith("/experiments") and response.request.method == "POST") as created:
         submit(page, "Run matrix")
@@ -219,7 +246,7 @@ def exercise(page: Page) -> None:
     page.route(pattern, render_denial)
     try:
         navigate(page, "Playground")
-        page.get_by_role("button", name="Run experiment", exact=True).click()
+        click(page, "study", "experiments")
         page.get_by_label("Independent holdout", exact=True).select_option(index=1)
         submit(page, "Run matrix")
         expect(page.get_by_role("region", name="Release decision")).to_contain_text("Paired Quality Floor Failed")
@@ -237,7 +264,7 @@ def exercise(page: Page) -> None:
     navigate(page, "Playground")
     click(page, "dimension", "model")
     page.get_by_label("Temperature", exact=True).fill("0.4")
-    page.get_by_role("button", name="Optimize", exact=True).click()
+    click(page, "study", "optimize")
     expect(page.get_by_label("Context path", exact=True)).to_have_value("/analysis/analyze/model")
     expect(page.get_by_label("Include open draft overrides")).to_be_checked()
     page.get_by_label("Ranking dataset", exact=True).select_option(label="Recorded regression · Development · 1 cases")
@@ -299,7 +326,7 @@ def stale_plan(page: Page) -> None:
         held[0].continue_()
     page.unroute(pattern,intercept)
     expect(page.get_by_role("dialog")).not_to_be_visible()
-    expect(page.get_by_role("heading",name="Research",exact=True)).to_be_visible()
+    expect(page.locator("#agent-picker")).to_have_value("research")
 
 
 def check(browser: Browser, url: str, *, extensive: bool = True) -> None:
@@ -310,9 +337,10 @@ def check(browser: Browser, url: str, *, extensive: bool = True) -> None:
     for width in (320, 768, 1440):
         page.set_viewport_size({"width":width,"height":960})
         page.goto(url)
-        expect(page.get_by_role("heading", name="Research assistant", exact=True)).to_be_visible(timeout=15_000)
+        expect(page.locator("#workflow-picker")).to_have_value("research", timeout=15_000)
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         click(page,"agent","source_review")
+        open_panel(page, "execution")
         page.locator("#visit").fill("2")
         page.locator("#edit-visits").select_option("one")
         page.locator("#dimension-value").fill("Check the second visit only.")
@@ -326,9 +354,9 @@ def check(browser: Browser, url: str, *, extensive: bool = True) -> None:
         page.locator("#boundary").select_option(scoped["id"])
         run(page, "prompt", 1)
         page.reload()
-        expect(page.get_by_role("heading", name="Research assistant", exact=True)).to_be_visible(timeout=15_000)
+        expect(page.locator("#workflow-picker")).to_have_value("research", timeout=15_000)
         click(page,"agent","research")
-        expect(page.get_by_role("heading",name="Research",exact=True)).to_be_visible()
+        expect(page.locator("#agent-picker")).to_have_value("research")
         run(page,"prompt",1)
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         navigate(page,"Runs")
@@ -336,7 +364,7 @@ def check(browser: Browser, url: str, *, extensive: bool = True) -> None:
         navigate(page,"Playground")
     if extensive:
         page.reload()
-        expect(page.get_by_role("heading",name="Analysis",exact=True)).to_be_visible()
+        expect(page.locator("#agent-picker")).to_have_value("analysis")
         stale_plan(page)
         click(page,"agent","analysis")
         exercise(page)
@@ -352,10 +380,10 @@ def check(browser: Browser, url: str, *, extensive: bool = True) -> None:
         expect(page.get_by_text("research / agent",exact=True)).to_be_visible()
         click(page,"import-workflow")
         submit(page,"Register workflow")
-        expect(page.get_by_role("heading",name="summary",exact=True)).to_be_visible(timeout=15_000)
+        expect(page.locator("#workflow-picker")).to_have_value("summary", timeout=15_000)
         expect(page.locator('[data-action="agent"]')).to_have_count(1)
         run(page,"workflow",1)
         page.reload()
-        expect(page.get_by_role("heading",name="summary",exact=True)).to_be_visible()
+        expect(page.locator("#workflow-picker")).to_have_value("summary")
     assert not errors, errors
     page.close()

@@ -22,3 +22,12 @@ main img[src$=".svg"] {
   cursor: zoom-in;
 }
 @media print { main img { break-inside: avoid; max-height: 90vh; } }
+
+.catalog-search label { display: block; margin-bottom: 5px; font-size: .85rem; font-weight: 700; }
+.catalog-search input { width: min(100%, 370px); padding: 9px 12px; border: 1px solid #d9cce9; border-radius: 8px; }
+.catalog-search p { color: var(--muted); margin: 6px 0 16px; font-size: .8rem; }
+.catalog li a { display: block; padding: 8px 10px; border-radius: 7px; }
+.catalog li a:hover, .catalog li a:focus-visible { background: var(--lilac); }
+@media (prefers-reduced-motion: no-preference) {
+  .catalog li a { transition: background-color .16s ease-out, color .16s ease-out; }
+}

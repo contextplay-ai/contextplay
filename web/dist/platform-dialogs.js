@@ -85,12 +85,16 @@ export function dialogForm(model, state) {
       const plan = model.plan;
       const preview = plan.preview?.candidate;
       return {title:'Review execution plan', submit:'Execute run', body:
-        `<p><strong>${escape(scopes[plan.scope][0])}</strong> · ${escape(scopes[plan.scope][2])}</p>` +
+        (model.guided
+          ? `<p><strong>${plan.scope === 'workflow' ? 'Full workflow' : 'This call'}</strong> · The saved baseline and your edit run on the same input.</p>`
+          : `<p><strong>${escape(scopes[plan.scope][0])}</strong> · ${escape(scopes[plan.scope][2])}</p>`) +
+        (model.guided && plan.candidate === plan.baseline
+          ? '<p class="hint">Both arms use the same version. Edit the prompt or try the example to see a difference.</p>' : '') +
         stats([['Estimated calls',plan.estimated_calls],['Model-call limit',plan.max_calls],
           ['Comparison', plan.baseline ? 'Fresh baseline' : 'Candidate only']]) +
         `<p class="hint">Candidate <code>${escape(shortId(plan.candidate))}</code>${plan.baseline ? ' · Baseline <code>' + escape(shortId(plan.baseline)) + '</code>' : ''}${plan.boundary_run ? ' · Boundary <code>' + escape(shortId(plan.boundary_run)) + '</code>' : ''}</p>` +
         (plan.edit_scope ? `<p>Apply the draft only to <strong>${escape(plan.edit_scope.agent)} / ${escape(plan.edit_scope.call)} · visit ${escape(plan.edit_scope.visit)}</strong>. Other calls use <code>${escape(shortId(plan.edit_scope.base))}</code>.</p>` : '') +
-        details('Execution path, model policy and fidelity',preview,true) +
+        details('Execution path, model policy and fidelity',preview,!model.guided) +
         details('Approved workflow input',plan.input) +
         (plan.direct_upstream ? details('Direct upstream inputs',plan.direct_upstream) : '') +
         `<details class="details"><summary>Context changes</summary>${diffView(plan.diff)}</details>` +

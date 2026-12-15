@@ -14,7 +14,7 @@ defaults:
     shell: bash
 
 concurrency:
-  group: extended-${{ github.ref }}
+  group: extended-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: false
 
 env:

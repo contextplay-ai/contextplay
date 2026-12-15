@@ -7,7 +7,7 @@ import {
 } from './platform-bindings.js';
 import {request} from './api.js';
 import {badge, dimensions, readEditor, readJson, shortId, updateRows} from './platform-fields.js';
-import {shell, tabs} from './platform-views.js';
+import {demoSample, shell, tabs} from './platform-views.js';
 import {attachGraph} from './platform-graph.js';
 import {
   defaultStudyValues, dimensionRow, evidenceSummary, objectiveRow, releasePlanChoices, releasePlanFields, renderDialog,
@@ -20,6 +20,7 @@ const params = new URLSearchParams(location.search);
 const state = {
   connection:await connectWorkspace(root, params.get('project') || 'studio'),
   route:routeFromLocation(), loading:true, menu:false, workflows:[], inventory:{}, workflow:null,
+  panels:{}, guidedScope:'prompt', guidedResult:false, resultScope:null, resultEpoch:null, exampleUndo:null,
   draft:{}, saved:{}, base:'', branch:'', branchGeneration:0, dirty:false, editorDirty:false,
   simpleEntry:false, query:'battery storage', entryText:'{}', baseline:'', boundary:'', directText:'{}', budget:32, visit:1, singleVisit:false,
   agent:'', call:'', dimension:'system_prompt', epoch:0, loadEpoch:0, run:null, runView:null,
@@ -37,7 +38,15 @@ const field = id => document.getElementById(id);
 const dvalue = id => field(id).value;
 const dnumber = id => field(id).valueAsNumber;
 const active = token => token === state.epoch;
-const invalidate = () => { state.epoch++; };
+const invalidate = () => {
+  state.epoch++;
+  const status = field('comparison-status');
+  if (status?.hidden) {
+    status.hidden = false;
+    const save = field('comparison-result').querySelector('[data-action="save-version"]');
+    if (save?.lastChild) save.lastChild.textContent = 'Save current draft';
+  }
+};
 let modal = null;
 let modalSerial = 0;
 let modalFocus = null;
@@ -61,7 +70,13 @@ function snapshotFocus(element = document.activeElement) {
   return null;
 }
 
-function render(focus = snapshotFocus()) {
+function render(focus = snapshotFocus(), openPanel) {
+  if (!state.loading) {
+    for (const panel of root.querySelectorAll('details[data-panel]')) {
+      state.panels[panel.dataset.panel] = panel.open;
+    }
+  }
+  if (openPanel) state.panels[openPanel] = true;
   root.innerHTML = shell(state);
   attachGraph(root);
   if (focus && !dialog.open) root.querySelector(focus)?.focus({preventScroll:true});
@@ -297,6 +312,8 @@ async function loadWorkspace(preferred) {
   state.inventory = {};
   state.workflows = [];
   state.run = null;
+  state.panels = {};
+  state.guidedScope = 'prompt';
   state.runView = null;
   state.diff = null;
   state.experiment = null;
@@ -353,10 +370,10 @@ async function loadWorkspace(preferred) {
     state.entryText = JSON.stringify(initialEntry(workflow.discovery.entry_schema) ?? {},null,2);
     state.query = 'battery storage';
     state.baseline = '';
-    state.boundary = '';
+    state.visit = 1;
+    state.boundary = demoSample(state) ? 'sample' : '';
     state.directText = '{}';
     state.singleVisit = false;
-    state.visit = 1;
     state.budget = 32;
   } catch (error) {
     if (loading === state.loadEpoch) state.error = compactError(error);
@@ -370,6 +387,7 @@ async function loadWorkspace(preferred) {
 }
 
 function setVersion(version, branch) {
+  state.exampleUndo = null;
   state.singleVisit = false;
   state.base = version.id;
   state.branch = branch?.id ?? '';
@@ -460,7 +478,7 @@ function studyDatasetCase() {
   return {id:'playground-case',input:entry(),checks:[],...(upstream ? {direct_upstream:upstream} : {})};
 }
 
-async function preview(scope) {
+async function preview(scope, {guided = false, launcher} = {}) {
   if (planning) return;
   syncDraft();
   invalidate();
@@ -472,6 +490,7 @@ async function preview(scope) {
     path:workflowPath(state.workflow.id), connection:state.connection,
   };
   const options = {scope,target:state.agent,input,max_calls:state.budget};
+  const baseline = guided ? snapshot.base : state.baseline;
   if (scope === 'prompt') {
     if (!Number.isSafeInteger(state.visit) || state.visit < 1) throw new Error('Select a valid prompt visit.');
     if (state.bindingChoice) {
@@ -486,11 +505,11 @@ async function preview(scope) {
     if (!snapshot.dirty) throw new Error('Edit the selected call before applying a draft to one visit.');
     if (!Number.isSafeInteger(state.visit) || state.visit < 1 || state.visit > currentCall().visits)
       throw new Error('Choose an available visit for the selected call.');
-    if (state.baseline && state.baseline !== snapshot.base)
+    if (baseline && baseline !== snapshot.base)
       throw new Error('Compare this visit against the open base version or turn off comparison.');
     options.edit_scope = {base:snapshot.base,agent:state.agent,call:state.call,visit:state.visit};
   }
-  if (state.baseline) options.baseline = state.baseline;
+  if (baseline) options.baseline = baseline;
   if (scope !== 'workflow') {
     const upstream = directUpstream();
     if (upstream) options.direct_upstream = upstream;
@@ -498,7 +517,7 @@ async function preview(scope) {
   }
   planning = true;
   announce('Preparing execution plan.');
-  const launcher = root.querySelector(`[data-action="plan"][data-value="${scope}"]`);
+  launcher ??= root.querySelector(`[data-action="plan"][data-value="${scope}"]`);
   if (launcher) launcher.setAttribute('aria-busy','true');
   try {
     const candidate = await detachedVersion(snapshot);
@@ -506,14 +525,14 @@ async function preview(scope) {
     const plan = await request(snapshot.connection,snapshot.path + '/plans',{body:{...options,candidate}});
     if (!active(token)) return;
     remember('plans',plan);
-    showModel({type:'plan',plan});
+    showModel({type:'plan',plan,guided});
     announce('Execution plan ready for review.');
   } catch (error) {
     if (active(token)) {
       const guidance = ['BOUNDARY_REQUIRED','STALE_BOUNDARY','INCOMPLETE_BOUNDARY','INCOMPLETE_INPUT'].includes(error.code)
         ? ' Run the full workflow first, or configure the upstream context required by this scope.' : '';
       state.error = compactError(error) + guidance;
-      render();
+      render(undefined,guidance && guided ? 'execution' : undefined);
     }
   } finally {
     planning = false;
@@ -857,9 +876,12 @@ async function submitModel(model) {
       if (modal !== model) return;
       remember('runs',result);
       state.run = result;
+      state.guidedResult = model.guided;
+      state.resultScope = model.plan.scope;
+      state.resultEpoch = state.epoch;
       closeModel();
       render();
-      reveal('#run-result');
+      reveal(model.guided && result.baseline ? '#comparison-result' : '#run-result');
       announce('Run ' + result.status + '.');
       break;
     }
@@ -1219,13 +1241,53 @@ async function useBoundary(id) {
   if (state.simpleEntry) state.query = plan.input.query;
   else state.entryText = JSON.stringify(plan.input,null,2);
   routeTo('playground');
+  const options = root.querySelector('[data-panel="execution"]');
+  if (options) options.open = true;
   reveal('#boundary');
   announce('Boundary and matching workflow input selected.');
+}
+
+function selectAgent(id) {
+  const agent = state.workflow.discovery.agents.find(item => item.id === id);
+  if (!agent || id === state.agent) return;
+  syncDraft();
+  if (state.singleVisit && state.dirty) throw new Error('Choose All visits before applying this draft to a different agent.');
+  invalidate();
+  state.agent = id;
+  state.call = agent.calls[0]?.id ?? '';
+  state.exampleUndo = null;
+  state.bindingChoice = '';
+  state.singleVisit = false;
+  state.visit = 1;
+  if (!demoSample(state) && state.boundary === 'sample') state.boundary = '';
+  render();
 }
 
 async function action(target) {
   const {action, value} = target.dataset;
   switch (action) {
+    case 'guided-scope':
+      syncDraft();
+      invalidate();
+      state.guidedScope = value;
+      render();
+      break;
+    case 'guided-compare':
+      state.guidedScope = value;
+      await preview(value,{guided:true,launcher:target});
+      break;
+    case 'example-edit': {
+      syncDraft();
+      if (state.dimension !== 'system_prompt' || !demoSample(state)) break;
+      invalidate();
+      const previous = state.draft[state.agent]?.[state.call]?.system_prompt ?? currentCall().context.system_prompt;
+      const example = 'State the limitation first, then the evidence and finding.';
+      const restore = state.exampleUndo;
+      setField(restore?.prompt ?? (previous === example ? 'Summarize the finding, then qualify the evidence.' : example));
+      state.exampleUndo = restore ? null : {prompt:previous};
+      render();
+      break;
+    }
     case 'binding-refresh':
       await bindingAction();
       break;
@@ -1277,25 +1339,17 @@ async function action(target) {
       } else await loadWorkspace();
       break;
     case 'agent':
-      syncDraft();
-      if (state.singleVisit && value === state.agent) return;
-      if (state.singleVisit && state.dirty) throw new Error('Choose All visits before applying this draft to a different agent.');
-      invalidate();
-      state.agent = value;
-      state.singleVisit = false;
-      state.visit = 1;
-      if (value !== 'analysis' && state.boundary === 'sample') state.boundary = '';
-      state.bindingChoice = '';
-      state.call = state.workflow.discovery.agents.find(item => item.id === value).calls[0].id;
-      render();
+      selectAgent(value);
       break;
     case 'dimension':
       syncDraft();
       invalidate();
       state.dimension = value;
       render();
+      reveal('#dimension-title');
       break;
     case 'inherit':
+      state.exampleUndo = null;
       setField(currentCall().context[state.dimension]);
       invalidate();
       render('#dimension-title');
@@ -1414,10 +1468,20 @@ root.addEventListener('click',async event => {
   }
 });
 
+root.addEventListener('toggle', event => {
+  const panel = event.target;
+  if (panel.isConnected && panel.matches('details[data-panel]')) state.panels[panel.dataset.panel] = panel.open;
+},true);
+
 root.addEventListener('input',event => {
   const node = event.target;
   rememberBindingField(state.bindingUI,node);
   if (node.closest('#dimension-fields') && node.matches('[data-field]')) {
+    if (state.dimension === 'system_prompt' && state.exampleUndo) {
+      state.exampleUndo = null;
+      const example = root.querySelector('[data-action="example-edit"]');
+      if (example?.lastChild) example.lastChild.textContent = 'Try an example edit';
+    }
     invalidate();
     state.editorDirty = true;
     field('draft-state').innerHTML = badge('Unsaved draft','draft');
@@ -1446,15 +1510,21 @@ root.addEventListener('change',async event => {
     switch (node.id) {
       case 'workflow-picker': {
         const id = node.value;
+        if (id === state.workflow?.id) break;
         await changeDraftChoice(() => loadWorkspace(id));
         if (state.workflow) node.value = state.workflow.id;
         break;
       }
+      case 'agent-picker':
+        selectAgent(node.value);
+        break;
       case 'selected-call':
         syncDraft();
         if (state.singleVisit && state.dirty) throw new Error('Choose All visits before switching calls with this draft.');
         invalidate();
         state.call = node.value;
+        state.exampleUndo = null;
+        if (!demoSample(state) && state.boundary === 'sample') state.boundary = '';
         state.bindingChoice = '';
         state.singleVisit = false;
         state.visit = 1;
@@ -1485,6 +1555,7 @@ root.addEventListener('change',async event => {
     }
   } catch (error) {
     if (node.id === 'selected-call') node.value = state.call;
+    if (node.id === 'agent-picker') node.value = state.agent;
     if (node.id === 'workflow-picker') node.value = state.workflow.id;
     errorInWorkspace(error);
   }

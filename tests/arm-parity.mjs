@@ -1,10 +1,10 @@
 // Emit exact arm reports from the ordinary installed Node SDK.
 import {deepStrictEqual, equal, throws} from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {Experiment, digest, render} from "@contextplay/sdk";
+import {Experiment, digest, render} from "contextplay";
 
-const packageDir = new URL("./node_modules/@contextplay/sdk/", import.meta.url);
-equal(import.meta.resolve("@contextplay/sdk").startsWith(packageDir.href), true);
+const packageDir = new URL("./node_modules/contextplay/", import.meta.url);
+equal(import.meta.resolve("contextplay").startsWith(packageDir.href), true);
 const fixture = JSON.parse(readFileSync(new URL("./slides.json", import.meta.url), "utf8"));
 const snapshot = fixture.invocation;
 const entry = {brief: snapshot.inputs.topic + ": tutorial", audience: snapshot.inputs.audience};

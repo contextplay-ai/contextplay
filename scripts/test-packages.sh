@@ -77,13 +77,13 @@ PY
 node --input-type=module <<'JS'
 import { deepStrictEqual, equal } from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Experiment, ManifestCache, SigningTrust, render, digest } from '@contextplay/sdk';
+import { Experiment, ManifestCache, SigningTrust, render, digest } from 'contextplay';
 import { rejects } from 'node:assert/strict';
 await rejects(ManifestCache.fromSnapshot({tenant:"test",project:"studio",channel:"production"},
     new SigningTrust(1,{}),"missing","","invalid"),/digest/);
-import { DispatchLedger } from '@contextplay/sdk/dispatch';
+import { DispatchLedger } from 'contextplay/dispatch';
 equal(typeof DispatchLedger, 'function');
-import { planDecisionSync } from '@contextplay/sdk/planner';
+import { planDecisionSync } from 'contextplay/planner';
 const fixture = JSON.parse(readFileSync('slides.json'));
 const lab = new Experiment(fixture.release, render, () => 'Keyboard shortcuts for beginners',
     (entry, invoke) => invoke('title',entry));
@@ -95,7 +95,7 @@ for (const entry of JSON.parse(readFileSync('planner.json'))) {
     const payload = entry.raw === undefined ? entry.input : Buffer.from(entry.raw);
     deepStrictEqual(planDecisionSync(payload, process.env.CONTEXTPLAY_PLANNER_EXECUTABLE), entry.expected);
 }
-import { renderRegisteredSync } from '@contextplay/sdk/renderer';
+import { renderRegisteredSync } from 'contextplay/renderer';
 const {base,cases} = JSON.parse(readFileSync('renderer.json'));
 for (const {context,provider=base.provider,tool_choice=base.tool_choice,code,report_sha256} of cases) {
     const report = renderRegisteredSync({...base,provider,tool_choice,context:{...base.context,...context}},

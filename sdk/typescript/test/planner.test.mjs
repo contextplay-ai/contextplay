@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { test } from 'node:test';
-import { planDecisionSync, PlannerUnavailable } from '@contextplay/sdk/planner';
+import { planDecisionSync, PlannerUnavailable } from 'contextplay/planner';
 
 const executable = process.env.CONTEXTPLAY_PLANNER_EXECUTABLE;
 test('same Rust planner decisions across hosts', {

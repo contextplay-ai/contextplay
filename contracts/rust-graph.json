@@ -23,6 +23,7 @@
           "contextplay-plan",
           "ed25519-dalek",
           "futures-util",
+          "getrandom",
           "hmac",
           "reqwest",
           "rusqlite",
@@ -47,8 +48,8 @@
           "sha2"
         ]
       },
-      "default": "7c6ca7780068603c8ffdeca9d236af23a97521473e248dff317307657e0a3a41",
-      "all_features": "7c6ca7780068603c8ffdeca9d236af23a97521473e248dff317307657e0a3a41",
+      "default": "6d7e6cd95770229b72e462023f5a8e75dc6c25ae233495f260505463330cdbec",
+      "all_features": "6d7e6cd95770229b72e462023f5a8e75dc6c25ae233495f260505463330cdbec",
       "unified_pure_packages": [
         "bumpalo",
         "futures-core",
@@ -88,8 +89,8 @@
         ]
       },
       "native": "contextplay-plan-node",
-      "default": "bc14edc6bec470c5c8da1a8825a3624eaaf8d276854236e53ef555bb995987b0",
-      "all_features": "bc14edc6bec470c5c8da1a8825a3624eaaf8d276854236e53ef555bb995987b0"
+      "default": "714dc2c525de607e79ae0c4edbd87ac034f8b5a98ca00f3e70c2974fa756f75a",
+      "all_features": "714dc2c525de607e79ae0c4edbd87ac034f8b5a98ca00f3e70c2974fa756f75a"
     },
     "bindings/python/Cargo.toml": {
       "members": [
@@ -110,8 +111,8 @@
         ]
       },
       "native": "contextplay-plan-python",
-      "default": "091034f1b2fbc93b6940a4931f15a90170ec25d3c20bc3f862ef3a2373bedd13",
-      "all_features": "091034f1b2fbc93b6940a4931f15a90170ec25d3c20bc3f862ef3a2373bedd13"
+      "default": "d593381ee3c46f0d196989a351c8c41607e93d47ac18605b2319826ae3bc5452",
+      "all_features": "d593381ee3c46f0d196989a351c8c41607e93d47ac18605b2319826ae3bc5452"
     }
   },
   "source_lints": {

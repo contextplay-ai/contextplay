@@ -2,11 +2,13 @@
 
 import argparse
 import os
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
 
+from brand_browser import check_brand
 from platform_browser import check as check_platform
 
 WORKER_RESPONSE_TIMEOUT = 90_000
@@ -66,9 +68,12 @@ def check_layout(page: Page, url: str, width: int) -> None:
     """Validate navigation, capture provenance and page width on one viewport."""
     page.set_viewport_size({"width": width, "height": 920})
     page.goto(url)
-    expect(page.get_by_role("heading", name="Context workbench")).to_be_visible()
-    expect(page.get_by_text("A practical introduction to keyboard shortcuts for beginners", exact=True)).to_be_visible()
+    expect(page.get_by_role("heading", name="Slides Studio")).to_be_visible()
+    expect(page.locator("#title-preview").get_by_text("A practical introduction to keyboard shortcuts for beginners", exact=True)).to_be_visible()
     assert_page_fits(page, "Workbench")
+    name = page.context.browser.browser_type.name
+    if screenshots := os.environ.get("CONTEXTPLAY_SLIDES_SCREENSHOTS"):
+        page.screenshot(path=str(Path(screenshots) / f"slides-recorded-{name}-{width}.png"), full_page=True)
     if width == 320:
         wider_header_text = page.add_style_tag(content="""
             .topbar .environment > .pill { font-size: 18px; }
@@ -80,8 +85,20 @@ def check_layout(page: Page, url: str, width: int) -> None:
             expect(page.locator(".topbar .pin")).to_be_visible()
         finally:
             wider_header_text.evaluate("(style) => style.remove()")
+    expect(page.locator("#workflow-map")).not_to_have_attribute("open", "")
+    expect(page.locator("#exact-context")).not_to_have_attribute("open", "")
+    expect(page.get_by_role("button", name="Compare titles")).to_be_visible()
+    expect(page.locator("#compare-toggle")).to_be_checked()
+    expect(page.locator("#instruction")).to_have_value("Write a descriptive title.")
+    click(page, "short-title")
+    expect(page.locator("#instruction")).to_have_value("Write a short title.")
+    click(page, "reset")
+    expect(page.locator("#instruction")).to_have_value("Write a descriptive title.")
+    expect(page.locator("#run-result")).to_have_count(0)
+    page.locator("#workflow-map > summary").click()
     page.locator('[data-node="outline"]').click()
     expect(page.get_by_text("Output to Title")).to_be_visible()
+    page.locator("#exact-context > summary").click()
     page.get_by_role("button", name="Entry input").click()
     expect(page.get_by_text("Workflow entry input")).to_be_visible()
     select_route(page, "Scenarios", width)
@@ -110,14 +127,15 @@ def check_source_origins(page: Page, url: str) -> None:
         "scope": "prompt", "inputs": {"topic": "Audience: Label placement", "audience": "beginners"},
         "include_audience": False,
     })
-    metadata = "browser-metadata-title"
+    metadata = f"browser-metadata-{uuid4()}"
     post("/events:batch", {"events": [{"id": metadata, "invocation": {
-        "run_id": "browser-metadata", "path": "slides/title", "step": "title",
+        "run_id": metadata, "path": "slides/title", "step": "title",
         "turn": 1, "attempt": 1, "status": "complete", "fidelity": "metadata",
     }}]})
     probe = page.context.new_page()
     probe.goto(url)
-    expect(probe.get_by_role("heading", name="Context workbench")).to_be_visible()
+    expect(probe.get_by_role("heading", name="Slides Studio")).to_be_visible()
+    probe.locator("#exact-context > summary").click()
     for result, label, origin in [
         (direct, "Direct input", "Direct test input"),
         (recorded, "Recorded input", "Recorded invocation input"),
@@ -143,8 +161,10 @@ def check_source_origins(page: Page, url: str) -> None:
 
 def check_routing(page: Page) -> None:
     """Verify a direct title prompt and a fresh workflow that skips the title."""
-    page.get_by_role("button", name="Test inputs").click()
-    page.locator("#input-mode").select_option("direct")
+    click(page, "edit-inputs")
+    click(page, "short-title")
+    click(page, "workflow-inputs")
+    page.locator("#compare-toggle").uncheck()
     page.locator("#input-topic").fill("Page layout")
     execute(page, "plan-prompt")
     expect(page.locator(".text-result")).to_contain_text("Page layout for beginners")
@@ -165,7 +185,7 @@ def check_routing(page: Page) -> None:
     execute(page, "plan-workflow")
     expect(page.locator(".text-result")).to_contain_text("The workflow did not reach the title step.")
     page.locator("#skip-title").uncheck()
-    page.locator("#input-mode").select_option("captured")
+    click(page, "recorded-inputs")
 
 
 def check_late_response(page: Page) -> None:
@@ -188,21 +208,31 @@ def check_late_response(page: Page) -> None:
 
 def check_actions(page: Page) -> None:
     """Verify isolated and full runs, then evaluate and release a recipe."""
-    execute(page, "plan-prompt")
-    expect(page.locator(".text-result")).to_contain_text("Keyboard shortcuts for beginners")
-    expect(page.locator(".text-result")).to_contain_text("Run the full workflow")
+    page.locator("#compare-toggle").check()
+    compared = execute(page, "plan-prompt")
+    assert [compared[arm]["counts"]["model"] for arm in ("baseline", "candidate")] == [1, 1]
+    expect(page.locator(".text-result")).to_have_count(2)
+    expect(page.locator(".text-result").last).to_contain_text("Keyboard shortcuts for beginners")
+    name = page.context.browser.browser_type.name
+    if screenshots := os.environ.get("CONTEXTPLAY_SLIDES_SCREENSHOTS"):
+        page.screenshot(path=str(Path(screenshots) / f"slides-compared-{name}.png"))
+    expect(page.locator(".preview")).to_contain_text("Outline and layout were skipped")
     page.locator("#compare-toggle").check()
     execute(page, "plan-workflow")
     expect(page.locator(".preview")).to_contain_text("Single line", timeout=10000)
     expect(page.get_by_role("heading", name="Baseline replay")).to_be_visible()
     expect(page.locator(".outcome")).to_contain_text("First divergence")
-    page.locator("#preset").select_option("question")
+    page.locator("#instruction").fill("Write a question.")
     expect(page.locator("#instruction")).to_have_value("Write a question.")
     expect(page.locator(".outcome")).to_contain_text("Inputs or draft changed")
-    page.locator("#preset").select_option("short")
+    click(page, "short-title")
     click(page, "save-draft")
     expect(page.get_by_role("heading", name="Draft saved")).to_be_visible()
     page.get_by_role("button", name="Close", exact=True).click()
+    page.locator("#instruction").fill("Write a question.")
+    click(page, "load-draft")
+    page.get_by_role("dialog").get_by_role("button", name="Open draft", exact=True).click()
+    expect(page.locator("#instruction")).to_have_value("Write a short title.")
     select_route(page, "Versions", 1440)
     click(page, "create-version")
     expect(page.get_by_role("heading", name="Version created")).to_be_visible()
@@ -236,18 +266,20 @@ def check_empty_history(page: Page, url: str, first_scope: str) -> None:
     workspace = pending.value.json()
     assert workspace["invocation"] is None and workspace["invocations"] == []
     assert workspace["experiments"] == []
-    expect(page.get_by_role("heading", name="Context workbench")).to_be_visible()
+    expect(page.get_by_role("heading", name="Slides Studio")).to_be_visible()
     expect(page.get_by_role("button", name="Captured messages")).to_have_count(0)
     expect(page.get_by_role("button", name="Inspect call")).to_have_count(0)
-    expect(page.get_by_text("Ready to run", exact=True)).to_be_visible()
+    expect(page.get_by_text("No recorded title", exact=True)).to_be_visible()
+    assert page.request.get(url.removesuffix("/slides.html") + "/v1/projects/studio/workspace").json()["experiments"] == []
+    click(page, "workflow-inputs")
     page.locator("#input-topic" if first_scope == "prompt" else "#entry-brief").fill("")
     click(page, "plan-" + first_scope)
     expect(page.get_by_role("alert")).to_contain_text("Expected nonempty text")
     expect(page.locator("#run-result")).to_have_count(0)
     page.locator("#input-topic").fill("Page layout")
     page.locator("#entry-brief").fill("Text styles: Use formats consistently")
-    page.locator("#preset").select_option("question")
-    expect(page.locator("#compare-toggle")).not_to_be_checked()
+    page.locator("#instruction").fill("Write a question.")
+    page.locator("#compare-toggle").uncheck()
     scopes = (first_scope, "prompt" if first_scope == "workflow" else "workflow")
     for scope in scopes:
         result = execute(page, "plan-" + scope)
@@ -261,6 +293,10 @@ def check_empty_history(page: Page, url: str, first_scope: str) -> None:
             f"How do you use {expected_topic} for beginners?"
         )
         expect(page.locator("#instruction")).to_have_value("Write a question.")
+        expect(page.locator("#title-preview-heading")).to_be_focused()
+        expect(page.locator("#title-preview-heading")).to_be_in_viewport()
+        click(page, "back-to-title")
+        expect(page.locator("#title-editor-heading")).to_be_focused()
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     current = page.request.get(url.removesuffix("/slides.html") + "/v1/projects/studio/workspace").json()
     assert current["channel"] == workspace["channel"] and current["audit"] == workspace["audit"]
@@ -274,7 +310,7 @@ def check_part_provenance(browser: Browser, url: str) -> None:
     for width in (320, 768, 1440):
         page.set_viewport_size({"width": width, "height": 960})
         page.goto(url)
-        expect(page.get_by_role("heading", name="Research assistant", exact=True)).to_be_visible(timeout=15_000)
+        expect(page.get_by_role("heading", name="What changes if I edit this prompt?", exact=True)).to_be_visible(timeout=15_000)
         page.evaluate("""async () => {
           const {callResults} = await import('/platform-results.js');
           const fixture = document.createElement('section');
@@ -321,6 +357,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--empty-history", nargs=2, metavar=("ENGINE", "FIRST_SCOPE"))
     parser.add_argument("--part-provenance", choices=("chromium", "webkit"))
+    parser.add_argument("--slides-only", choices=("chromium", "webkit"))
     args = parser.parse_args()
     base = os.environ.get("CONTEXTPLAY_WEB_URL", "http://127.0.0.1:8417").rstrip("/")
     url = base + "/slides.html"
@@ -336,7 +373,7 @@ def main() -> None:
             check_empty_history(browser.new_page(viewport={"width":320,"height":920}), url, first_scope)
             browser.close()
             return
-        browser = playwright.chromium.launch()
+        browser = getattr(playwright, args.slides_only or "chromium").launch()
         page = browser.new_context().new_page()
         errors: list[str] = []
         page.on("pageerror", lambda error: errors.append(str(error)))
@@ -347,8 +384,11 @@ def main() -> None:
         check_routing(page)
         check_actions(page)
         assert not errors, errors
+        if args.slides_only:
+            return
         check_platform(browser, base)
         check_part_provenance(browser, base)
+        check_brand(browser, base, pulses=True)
         if os.environ.get("CONTEXTPLAY_WEBKIT") == "1":
             webkit = playwright.webkit.launch()
             slides = webkit.new_page()
@@ -358,6 +398,7 @@ def main() -> None:
             slides.close()
             check_platform(webkit, base, extensive=False)
             check_part_provenance(webkit, base)
+            check_brand(webkit, base)
 
 
 if __name__ == "__main__":

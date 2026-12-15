@@ -2,9 +2,9 @@ import {deepStrictEqual, equal, throws} from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {test} from 'node:test';
-import {canonical, digest, renderResolvedRequest} from '@contextplay/sdk';
-import {PlannerUnavailable} from '@contextplay/sdk/planner';
-import {renderRegisteredSync} from '@contextplay/sdk/renderer';
+import {canonical, digest, renderResolvedRequest} from 'contextplay';
+import {PlannerUnavailable} from 'contextplay/planner';
+import {renderRegisteredSync} from 'contextplay/renderer';
 
 const {base,cases} = JSON.parse(readFileSync(new URL('../../fixtures/renderer.json', import.meta.url)));
 const invalid = {format:base.format,ok:false,code:'INVALID_INPUT'};

@@ -1,10 +1,24 @@
+<div align="center">
+
+<img src="web/dist/mark.svg" width="64" height="64" alt="">
+
 # ContextPlay
 
-**Change one prompt. See what changes downstream.**
+**Change one prompt. See what happens next.**
 
-ContextPlay lets you inspect the context behind a model call, try an edit in isolation, then run the same edit through the whole workflow. Compare outputs, tool activity, and cost before deciding whether to keep the change.
+Inspect the context behind a model call. Test an edit on its own, then replay it through the full AI workflow and compare the results.
 
-[Website](https://contextplay-ai.github.io/contextplay/) · [Quick start](#run-locally) · [Interactive guide](https://contextplay-ai.github.io/contextplay/docs/) · [Examples](https://github.com/contextplay-ai/contextplay-examples/blob/main/standalone.md) · [Handbook](https://contextplay-ai.github.io/contextplay/docs/handbook/) · [CI and releases](https://github.com/contextplay-ai/contextplay-docs/blob/main/ci.md) · [All repositories](REPOSITORIES.md)
+[Website](https://contextplay-ai.github.io/contextplay/) · [Install](#install-contextplay-010) · [Interactive guide](https://contextplay-ai.github.io/contextplay/docs/) · [Handbook](https://contextplay-ai.github.io/contextplay/docs/handbook/) · [Examples](https://github.com/contextplay-ai/contextplay-examples/blob/main/standalone.md)
+
+[![CI](https://github.com/contextplay-ai/contextplay/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/contextplay-ai/contextplay/actions/workflows/ci.yml)
+[![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-5137a4)](LICENSE)
+[![crates.io](https://img.shields.io/crates/v/contextplay?color=5137a4)](https://crates.io/crates/contextplay)
+[![PyPI](https://img.shields.io/pypi/v/contextplay?color=5137a4)](https://pypi.org/project/contextplay/)
+[![npm](https://img.shields.io/npm/v/contextplay?color=5137a4)](https://www.npmjs.com/package/contextplay)
+
+<img src="website/assets/replay.svg" width="720" alt="Two replays of a survey workflow change Open to Close. Only the full workflow reads the tide board. Both return Close the survey gate at 06:40.">
+
+</div>
 
 ## Install ContextPlay 0.1.0
 
@@ -13,11 +27,11 @@ Choose the package for your application. The SDKs can compare local functions wi
 | Package | Install | Getting started |
 | --- | --- | --- |
 | [Python SDK](https://pypi.org/project/contextplay/0.1.0/) | `python -m pip install contextplay==0.1.0` | [Run a prompt comparison](https://github.com/contextplay-ai/contextplay/blob/main/sdk/python/README.md) |
-| Node.js SDK | `npm install @contextplay/sdk@0.1.0` | [Try both scopes](https://github.com/contextplay-ai/contextplay/blob/main/sdk/typescript/README.md) |
+| [Node.js SDK](https://www.npmjs.com/package/contextplay) | `npm install contextplay@0.1.0` | [Try both scopes](https://github.com/contextplay-ai/contextplay/blob/main/sdk/typescript/README.md) |
 | [Rust planner](https://crates.io/crates/contextplay-plan) | `cargo add contextplay-plan@=0.1.0` | [Planner and renderer](https://github.com/contextplay-ai/contextplay/tree/main/crates/contextplay-plan) |
 | [Studio and CLI](https://crates.io/crates/contextplay) | `cargo install --locked contextplay --version 0.1.0` | Create a local workspace below. |
 
-Each registry publishes independently. If npm cannot find the scoped version, use the [source installation](https://github.com/contextplay-ai/contextplay/blob/main/sdk/typescript/README.md#install-from-source). The package name includes `@contextplay/`.
+The Rust CLI installs the `contextplay` command and includes the Studio. Use the planner crate to embed planning in a Rust application.
 
 ### Start the installed studio
 
@@ -36,6 +50,8 @@ contextplay serve
 
 The isolated trace contains `title`. The workflow trace contains `outline`, `title` and `layout`. Open [localhost:8417](http://127.0.0.1:8417) to inspect the runs. Keep this version on trusted synthetic workloads. Customer data, untrusted code and paid team releases need separate qualification.
 
+The Cargo release includes the 0.1.0 Studio. Use the [source checkout](#run-locally) to follow the current workbench walkthroughs. The Python and Node.js SDKs remain available at 0.1.0.
+
 ## Get the source
 
 ```sh
@@ -47,9 +63,9 @@ Already cloned? After pulling, run `git submodule update --init --recursive` for
 
 ## Your first experiment
 
-A survey team has a two-step workflow. The first step extracts a tide time. The second writes instructions for the field team. Change **Open** to **Close** and run either experiment first.
+The preview above uses the standalone survey workflow. The first step extracts a tide time. The second writes instructions for the field team. Change **Open** to **Close** and run either experiment first.
 
-| Run | Steps executed | Candidate |
+| Run | Model steps executed | Candidate |
 | --- | --- | --- |
 | This prompt | Writer | Close the survey gate at 06:40. |
 | Full workflow | Extract → Writer | Close the survey gate at 06:40. |
@@ -59,8 +75,8 @@ The same answer can hide very different work. Inspect each trace to see exactly 
 ```sh
 uv sync --locked --python 3.13
 cargo build --locked -p contextplay-plan
-.venv/bin/python scripts/replay.py langgraph prompt
-.venv/bin/python scripts/replay.py langgraph workflow --compare
+.venv/bin/python scripts/replay.py langgraph prompt --edit 'Close the survey gate' --compare
+.venv/bin/python scripts/replay.py langgraph workflow --edit 'Close the survey gate' --compare
 ```
 
 Read the [standalone LangGraph application](https://github.com/contextplay-ai/contextplay-examples/blob/main/langgraph/standalone/chain.py) beside its [replay profile](https://github.com/contextplay-ai/contextplay-examples/blob/main/langgraph/standalone/replay.yaml). The app has no ContextPlay imports. Follow the [walkthrough](https://github.com/contextplay-ai/contextplay-examples/blob/main/replay.md) to change the input, save a synthetic handoff or try a different framework.
@@ -108,7 +124,7 @@ For applications written in [Go](https://github.com/contextplay-ai/contextplay-e
 
 ## Investigate an analysis step
 
-Open the research workflow and select Analysis. Change the first system prompt to “Separate observations from assumptions.” Keep the query as `battery storage`. The example uses synthetic responses so you can inspect propagation offline. Compare with the original to see the first changed step, output, usage and staged effects. A full run supplies verified upstream outputs for a subsequent isolated test. You can also supply explicit upstream values.
+In the source workbench, open **Playground** and use **Try an example edit** on the Research assistant’s **Analysis** prompt. Choose **Compare prompts**, review the plan and run it. Read **Before** and **After**, then choose **Test full workflow** to see how the edit propagates. The [workbench guide](https://github.com/contextplay-ai/contextplay-docs/blob/main/platform-workbench.md) covers saved and direct inputs for isolated runs.
 
 | Scope | What executes for this example | Calls per arm |
 | --- | --- | ---: |
@@ -121,18 +137,9 @@ Explore the [workflow manifest](workflows/research.yaml), [runtime guide](https:
 
 ## Try the slide experiment
 
-Open [Slides Studio](http://127.0.0.1:8417/slides.html) to run the original companion example.
+In [Slides Studio](http://127.0.0.1:8417/slides.html), choose **Try a shorter title**, then **Compare titles**. Review and execute the plan to compare the original with “Keyboard shortcuts for beginners.” Choose **Test full workflow** to generate an outline and title from the brief and measure layout. The [Slides Studio guide](https://github.com/contextplay-ai/contextplay-docs/blob/main/workbench.md) covers direct inputs, saving a draft and evaluating on holdout cases.
 
-To start without a saved example, set `seed_demo_invocation: false` before opening a fresh project. Use direct inputs for prompt runs and the brief for workflow runs. Both actions can run first.
-
-The recorded title is **A practical introduction to keyboard shortcuts for beginners**. The short instruction is already in the editor.
-
-1. Choose **Run this prompt** to generate “Keyboard shortcuts for beginners” in one call.
-2. Enable **Compare with baseline** and choose **Run full workflow**. Both runs start at the brief. The original title uses 60 characters. The draft uses 32 and fits the 36-character layout budget.
-3. Turn off **Include audience** and evaluate the shorter wording. It fits but loses the audience. The holdout gate blocks it.
-4. Save a version, evaluate it on the holdout, then review the evidence in **Versions**. The local production channel is a synthetic pointer. A rollback advances the generation again.
-
-The offline profile recognizes three instructions. Layout is a character-count heuristic. For free-form instructions with an installed local model, see the [Ollama profile](https://github.com/contextplay-ai/contextplay-docs/blob/main/adapters.md#opt-in-local-model-experiment). The Python and TypeScript SDKs also support caller-owned renderers, providers and workflows.
+The offline profile recognizes three instructions. Layout uses a character-count heuristic. For free-form instructions with an installed local model, see the [Ollama profile](https://github.com/contextplay-ai/contextplay-docs/blob/main/adapters.md#opt-in-local-model-experiment).
 
 ## Use the same engine from a terminal
 

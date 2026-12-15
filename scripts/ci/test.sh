@@ -12,6 +12,7 @@ case "${1:-}" in
         .venv/bin/python scripts/ci/rust_graph.py
         .venv/bin/python tests/rust_graph.py
         .venv/bin/python tests/test_release_policy.py
+        .venv/bin/python -m pytest -q tests/test_registry_release.py
         cargo fmt --all -- --check
         cargo clippy --locked --workspace --all-targets -- -D warnings
         cargo build --locked --workspace

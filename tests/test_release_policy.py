@@ -37,7 +37,7 @@ class ReleaseTests(unittest.TestCase):
                 folder = Path(directory)
                 native = folder / f"contextplay_plan_native-0.1.0-cp311-abi3-{wheel}.whl"
                 for name in (f"contextplay-{system.lower()}-{arch}.tar.gz", "python-requirements.txt",
-                             "contextplay-0.1.0-py3-none-any.whl", "contextplay-sdk-0.1.0.tgz",
+                             "contextplay-0.1.0-py3-none-any.whl", "contextplay-0.1.0.tgz",
                              native.name, f"contextplay-plan-native-0.1.0-{node}.tgz"):
                     (folder / name).write_text(name)
                 clients = {}

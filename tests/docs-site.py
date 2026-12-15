@@ -64,6 +64,9 @@ def verify_document(page: Page, mobile: bool) -> None:
     if mobile:
         expect(nav).to_be_hidden()
 
+    for command in ("cargo install --locked contextplay", "pip install contextplay==0.1.0", "npm install contextplay@0.1.0"):
+        expect(page.locator("#install")).to_contain_text(command)
+
     scope = page.get_by_role("group", name="Replay scope")
     expect(scope.get_by_role("radio", name="Isolated prompt")).to_be_checked()
     expect(page.locator("#demo-result")).to_have_text("Close the survey gate at 06:40.")
@@ -74,6 +77,13 @@ def verify_document(page: Page, mobile: bool) -> None:
     expect(page.locator("#source-status")).to_have_text("Runs from the tide board entry")
     expect(page.locator("#demo-summary")).to_contain_text("2 model calls")
     expect(page.locator("#demo-input")).to_have_text("06:40")
+    motion = page.evaluate("""() => {
+        document.querySelector('input[value="prompt"]').click();
+        return [matchMedia("(prefers-reduced-motion: reduce)").matches,
+                ...[...document.querySelectorAll(".play-node")].map(node => node.getAnimations().length)];
+    }""")
+    assert motion == ([True, 0, 0] if motion[0] else [False, 0, 1])
+    scope.get_by_text("Full workflow").click()
     expect(page.locator("#demo-command")).to_contain_text("langgraph workflow --edit 'Close the survey gate'")
     page.get_by_role("checkbox", name="Use “Close the survey gate”").uncheck()
     expect(page.locator("#demo-result")).to_have_text("Open the survey gate at 06:40.")
@@ -112,10 +122,11 @@ def verify_document(page: Page, mobile: bool) -> None:
     assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
 
 
-def exercise(browser: Browser, url: str, viewport: tuple[int, int], screenshots: Path | None) -> None:
+def exercise(browser: Browser, url: str, viewport: tuple[int, int], screenshots: Path | None, *, reduced: bool = False) -> None:
     """Ensure all browser requests stay local and relative assets load under the mount."""
     width, height = viewport
-    context = browser.new_context(viewport={"width": width, "height": height})
+    context = browser.new_context(viewport={"width": width, "height": height},
+                                  reduced_motion="reduce" if reduced else "no-preference")
     try:
         page = context.new_page()
         errors: list[str] = []
@@ -140,6 +151,7 @@ def exercise(browser: Browser, url: str, viewport: tuple[int, int], screenshots:
         verify_document(page, mobile=width <= 820)
         assert (url + "styles.css", 200) in responses
         assert (url + "docs.js", 200) in responses
+        assert (url + "mark.svg", 200) in responses
         assert not unexpected, unexpected
         assert not errors, errors
     finally:
@@ -157,6 +169,7 @@ def main() -> None:
                 for viewport in ((1440, 900), (768, 1024), (320, 700)):
                     exercise(browser, url, viewport, args.screenshots)
                     print(f"{engine.name} {viewport[0]}×{viewport[1]}: passed")
+                exercise(browser, url, (320, 700), None, reduced=True)
 
 
 if __name__ == "__main__":

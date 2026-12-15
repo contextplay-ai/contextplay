@@ -127,7 +127,7 @@ def main() -> None:
         assert response.json()["jobs"]["queued"] == 0
         page.goto(base)
         connect(page, os.environ["CONTEXTPLAY_AUTHOR_TOKEN"])
-        expect(page.get_by_role("heading", name="Analysis", exact=True)).to_be_visible(timeout=15000)
+        expect(page.locator("#agent-picker")).to_have_value("analysis", timeout=15000)
         with page.expect_response(lambda response: response.url.endswith("/plans")) as preview:
             click(page, "plan", "workflow")
         plan = preview.value.json()

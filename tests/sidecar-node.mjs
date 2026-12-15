@@ -1,9 +1,9 @@
 // Run from an isolated npm installation alongside the copied golden fixtures.
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {Sidecar} from "@contextplay/sdk/sidecar";
-import {PlannerUnavailable} from "@contextplay/sdk/planner";
-import {digest} from "@contextplay/sdk";
+import {Sidecar} from "contextplay/sidecar";
+import {PlannerUnavailable} from "contextplay/planner";
+import {digest} from "contextplay";
 
 const [socket, probe] = process.argv.slice(2);
 const key = Buffer.from(process.env.CP_TEST_KEY, "base64");

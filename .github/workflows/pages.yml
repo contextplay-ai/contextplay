@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - docs
+      - web/dist/mark.svg
       - website/**
       - scripts/build_pages.py
       - scripts/ci/pages-requirements.txt

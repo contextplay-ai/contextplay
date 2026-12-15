@@ -4,7 +4,7 @@ import {mkdtemp, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
-import {DispatchLedger, DispatchError} from '@contextplay/sdk/dispatch';
+import {DispatchLedger, DispatchError} from 'contextplay/dispatch';
 
 const host = {config: '/operator/example.yaml', reconcileKeyEnv: 'CONTEXTPLAY_LOCAL_TEST_KEY',
   model: 'fixture:1', provider: 'loopback', endpoint: 'http://127.0.0.1:11/api/chat'};

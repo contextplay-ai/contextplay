@@ -39,7 +39,7 @@ def verify(archive: Path) -> None:
         subprocess.run(["npm", "install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund",
                         "--prefix", work, str(archive.resolve())], cwd=work, check=True, timeout=90)
         types = Path(work) / "consumer.mts"
-        types.write_text('import { Experiment, digest } from "@contextplay/sdk";\n'
+        types.write_text('import { Experiment, digest } from "contextplay";\n'
                          'const key: string = digest({scope: "prompt"});\n'
                          'export { Experiment, key };\n')
         modules = SDK / "node_modules"

@@ -36,6 +36,11 @@ def verify(root: Path) -> None:
     assert root / "index.html" in pages
     assert root / "docs/index.html" in pages
     assert root / "docs/handbook/index.html" in pages
+    mark = (root / "mark.svg").read_bytes()
+    assert mark == (root / "docs/mark.svg").read_bytes()
+    assert mark == (Path(__file__).resolve().parents[1] / "docs/site/mark.svg").read_bytes()
+    assert "install" in pages[root / "docs/index.html"].ids
+    assert "guide-filter" in pages[root / "docs/handbook/index.html"].ids
     errors = []
     for path, page in pages.items():
         assert "language-mermaid" not in path.read_text(), path
