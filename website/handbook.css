@@ -1,0 +1,18 @@
+.header-inner { max-width: 1060px; flex-wrap: wrap; padding: 14px 20px; gap: 10px; }
+nav { display: flex; gap: 18px; font-size: .9rem; font-weight: 600; }
+main { margin: 0 auto; padding: 48px 20px 92px; max-width: 940px; overflow-wrap: anywhere; }
+main h1 { font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.025em; }
+main h2 { margin-top: 2em; font-size: 1.65rem; letter-spacing: -.03em; }
+main h3 { margin-top: 1.7em; }
+main p, main li { max-width: 78ch; }
+main ul, main ol { padding-left: 1.4em; }
+main pre, main table { display: block; overflow-x: auto; max-width: 100%; margin: 24px 0; }
+main table { border-collapse: collapse; font-size: .94rem; background: white; }
+main th, main td { text-align: left; vertical-align: top; padding: 12px; min-width: 9em; border: 1px solid var(--line); }
+main th { background: var(--lilac); }
+main pre { white-space: pre; padding: 18px; border-radius: 10px; background: var(--ink); color: white; }
+main code { font: .9em/1.6 var(--mono); }
+main :not(pre) > code { background: var(--lilac); border-radius: 4px; padding: .1em .2em; }
+main .catalog { list-style: none; columns: 18rem; padding: 0; }
+.catalog li { break-inside: avoid; margin: 0 0 12px; }
+@media (max-width: 520px) { html { scroll-padding-top: 120px; } }

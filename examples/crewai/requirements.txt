@@ -1,3 +1,0 @@
-# Install from the repository root alongside the local ContextPlay package.
-crewai==1.15.52
-openai==2.54.0

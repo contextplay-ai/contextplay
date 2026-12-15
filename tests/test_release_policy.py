@@ -23,7 +23,7 @@ class ReleaseTests(unittest.TestCase):
         """A shipped code change needs an added descriptive bullet."""
         changelog.check(["docs/guide.md", "sdk/python/tests/test_sdk.py", "Cargo.lock"], "")
         for path in ("src/replay.rs", "sdk/typescript/src/index.ts", "bindings/node/index.cjs", "config.yaml"):
-            for content in ("", "+++ b/docs/changelog.md", "- New behavior", "+- fix"):
+            for content in ("", "+++ b/CHANGELOG.md", "- New behavior", "+- fix"):
                 with self.assertRaises(ValueError):
                     changelog.check([path], content)
             changelog.check([path], "+- Pin comparison inputs.")

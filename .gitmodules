@@ -1,0 +1,9 @@
+[submodule "docs"]
+	path = docs
+	url = https://github.com/contextplay-ai/contextplay-docs.git
+[submodule "examples"]
+	path = examples
+	url = https://github.com/contextplay-ai/contextplay-examples.git
+[submodule "tools"]
+	path = tools
+	url = https://github.com/contextplay-ai/contextplay-bench.git
