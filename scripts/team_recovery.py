@@ -533,6 +533,12 @@ def apply_sql(backup: dict[str, Any], current: dict[str, Any], replacements: dic
             TRUNCATE public.cp_workflow_reads;
         END IF;
 
+        -- Restoring a database must never revive reset or withdrawn reviewer authority.
+        -- New observations issue fresh random epochs before any provisional release.
+        IF to_regclass('public.cp_review_epochs') IS NOT NULL THEN
+            TRUNCATE public.cp_review_epochs;
+        END IF;
+
         -- Pre-envelope backups may duplicate a slide recipe in the SQL
         -- review index. Remove the copy before this transaction can commit.
         UPDATE cp_reviews SET score=score-'bundle' WHERE score ? 'bundle';

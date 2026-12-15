@@ -101,7 +101,7 @@ def main() -> None:
     assert (stage.stat().st_mode & 0o777) == 0o700
     with tarfile.open(stage / claims["artifacts"]["node"]["file"], "r:gz") as archive:
         names = set(archive.getnames())
-        metadata = {"package/package.json", "package/LICENSE", "package/NOTICE"}
+        metadata = {"package/package.json", "package/LICENSE", "package/NOTICE", "package/README.md"}
         assert metadata | {"package/dist/index.js", "package/dist/index.d.ts"} <= names
         assert all(name.startswith("package/dist/") for name in names - metadata)
     for spec in claims["artifacts"].values():

@@ -37,8 +37,7 @@
           "tokio-postgres",
           "tower",
           "tower-http",
-          "uuid",
-          "wait-timeout"
+          "uuid"
         ],
         "contextplay-plan": [
           "base64",
@@ -48,8 +47,8 @@
           "sha2"
         ]
       },
-      "default": "be0a75ac3bf9f08f07add46b797356bca38df98ac7f5e8d7a3aa7cbae7028b32",
-      "all_features": "be0a75ac3bf9f08f07add46b797356bca38df98ac7f5e8d7a3aa7cbae7028b32",
+      "default": "7c6ca7780068603c8ffdeca9d236af23a97521473e248dff317307657e0a3a41",
+      "all_features": "7c6ca7780068603c8ffdeca9d236af23a97521473e248dff317307657e0a3a41",
       "unified_pure_packages": [
         "bumpalo",
         "futures-core",
@@ -118,6 +117,7 @@
   "source_lints": {
     "bindings/node/src/lib.rs": "deny",
     "bindings/python/src/lib.rs": "forbid",
+    "crates/contextplay-plan/build.rs": "forbid",
     "crates/contextplay-plan/src/lib.rs": "forbid",
     "crates/contextplay-plan/src/main.rs": "forbid",
     "src/bin/contextplay-customer.rs": "forbid",

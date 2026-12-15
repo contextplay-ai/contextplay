@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {execFileSync, spawn, spawnSync} from "node:child_process";
 import {createHash, generateKeyPairSync, randomBytes, randomUUID, sign} from "node:crypto";
 import {once} from "node:events";
-import {existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync} from "node:fs";
+import {existsSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync} from "node:fs";
 import {join} from "node:path";
 import {setTimeout as sleep} from "node:timers/promises";
 import {serviceOrigin} from "./remote/ready.mjs";
@@ -122,11 +122,28 @@ function refuse(archive, tag, file, digest, settings, reason) {
   assert.equal(existsSync(directory), false);
 }
 
-try {
+// A replacement database server gets no access to its predecessor's data or objects.
+function initialize() {
   run("initdb","-U","contextplay","-D",cluster,"-A","trust","--no-locale","-E","UTF8");
   run("pg_ctl","-D",cluster,"-l",join(root,"postgres.log"),"-o",
     "-k " + root + " -c listen_addresses='' -c shared_buffers=16MB","-w","start");
   started = true;
+}
+
+function replaceStorage(sourceObjects, phase) {
+  const startTime = performance.now();
+  run("pg_ctl", "-D", cluster, "-m", "immediate", "-w", "stop");
+  started = false;
+  renameSync(cluster, join(root, "offline-db-" + phase));
+  renameSync(sourceObjects, join(root, "offline-objects-" + phase));
+  assert.equal(existsSync(cluster) || existsSync(sourceObjects), false);
+  initialize();
+  assert.equal(sql("SELECT count(*) FROM pg_tables WHERE schemaname='public'"), "0");
+  return startTime;
+}
+
+try {
+  initialize();
   const settingsA = team("source-a", "a", objects);
   const active = route("a", 1, "active");
   install(settingsA, active);
@@ -175,6 +192,7 @@ try {
   refuse(frozenArchive, "tampered-history-refused", corruptedCheckpoint, corruptedDigest, settingsA, /placement checkpoint differs/);
   sql(`UPDATE cp_placement_history SET signature=decode('${original}','hex') WHERE epoch=1`);
 
+  const lostAt = replaceStorage(objects, "a");
   sql("CREATE DATABASE recovered");
   restore("recovered", frozenArchive, restoreObjects, frozenCheckpoint, frozenDigest, settingsA);
   const former = team("recovered-a", "a", restoreObjects);
@@ -183,16 +201,52 @@ try {
   assert.equal(sql("SELECT object_id FROM cp_projects", "recovered"), object);
   await start(former, "recovered", false);
   await start(receiving, "recovered", false);
-  install(receiving, route("b", 3, "active", frozen), "recovered");
+  const activeB = route("b", 3, "active", frozen);
+  install(receiving, activeB, "recovered");
   const target = await start(receiving, "recovered");
   assert.equal(sql("SELECT epoch FROM cp_placement_anchors", "recovered"), "3");
   assert.deepEqual(await api(target, workflow), registered);
   assert.deepEqual(await api(target, workflow + "/graphs/restore-fixture"), graph);
   assert.deepEqual(await api(target, workflow + "/observations", request, receipt), captured);
   assert.equal(sql("SELECT object_id FROM cp_projects", "recovered"), object);
-  assert.equal(sql("SELECT epoch FROM cp_placement_anchors"), "2");
+  const recoveryMs = Math.ceil(performance.now() - lostAt);
+  await start(former, "recovered", false);
 
-  console.log("Placement recovery passed · active refusal, stale history fencing, frozen restore and target activation");
+  // A genuine write in B prevents an old backup from satisfying the return check.
+  const newer = structuredClone(request);
+  newer.events[0].id = "return-event";
+  newer.events[0].run_id = "return-fixture";
+  const secondKey = randomUUID();
+  const secondReceipt = await api(target, workflow + "/observations", newer, secondKey);
+  assert.equal(secondReceipt.accepted, 1);
+  const secondGraph = await api(target, workflow + "/graphs/return-fixture");
+  await stop(target.child);
+  const frozenB = route("b", 4, "frozen", activeB);
+  install(receiving, frozenB, "recovered");
+  const returnArchive = join(root, "return-archive");
+  const returnCheckpoint = join(root, "return-checkpoint.json");
+  recovery("snapshot", "recovered", "--backup", returnArchive, "--objects", restoreObjects);
+  const returnDigest = recovery("checkpoint", "recovered", "--checkpoint", returnCheckpoint);
+  const returnAt = replaceStorage(restoreObjects, "b");
+  const returnObjects = join(root, "return-objects");
+  const returning = team("return-a", "a", returnObjects);
+  sql("CREATE DATABASE refused");
+  refuse(frozenArchive, "stale-return", returnCheckpoint, returnDigest, receiving, /placement checkpoint differs/);
+  sql("CREATE DATABASE failback");
+  restore("failback", returnArchive, returnObjects, returnCheckpoint, returnDigest, receiving);
+  await start(returning, "failback", false);
+  install(returning, route("a", 5, "active", frozenB), "failback");
+  const final = await start(returning, "failback");
+  assert.equal(sql("SELECT epoch FROM cp_placement_anchors", "failback"), "5");
+  assert.deepEqual(await api(final, workflow + "/graphs/restore-fixture"), graph);
+  assert.deepEqual(await api(final, workflow + "/graphs/return-fixture"), secondGraph);
+  assert.deepEqual(await api(final, workflow + "/observations", request, receipt), captured);
+  assert.deepEqual(await api(final, workflow + "/observations", newer, secondKey), secondReceipt);
+  const failbackMs = Math.ceil(performance.now() - returnAt);
+  console.log(JSON.stringify({scenario:"local-frozen-placement", epochs:[1,2,3,4,5],
+    postgresClusters:3, independentObjectDirectories:3, recoveryMs, failbackMs, receiptsVerified:2,
+    serviceSha256:createHash("sha256").update(readFileSync(bin)).digest("hex")}));
+  console.log("Placement recovery passed · active refusal, stale history fencing and two cold restores");
 } finally {
   await Promise.all(children.map(stop));
   if (started) run("pg_ctl","-D",cluster,"-m","fast","-w","stop");

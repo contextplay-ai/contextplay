@@ -585,7 +585,10 @@ def active_revocation(lab: Lab) -> None:
     from pathlib import Path
     if any(k.startswith(('LAB_', 'CONTEXTPLAY_TOKEN')) for k in os.environ):
         raise SystemExit(51)
-    (Path({str(markers)!r}) / str(os.getpid())).touch()
+    marker = Path({str(markers)!r}) / str(os.getpid())
+    pending = marker.parent.parent / ("ready-" + marker.name)
+    pending.write_text(str(os.getpgid(0)))
+    pending.replace(marker)
     for _ in range(300):
         if Path({str(release)!r}).exists():
             break
@@ -630,6 +633,10 @@ def active_revocation(lab: Lab) -> None:
 
     try:
         until(lambda: len(list(markers.iterdir())) == 2)
+        for marker in markers.iterdir():
+            pid = int(marker.name)
+            group = int(marker.read_text())
+            assert group != pid and group == os.getsid(pid) == os.getpgid(pid)
         for job in (first, second):
             assert owner.call("status", job)["state"] == "running"
         assert owner.call("cancel", first)["state"] == "cancelled"

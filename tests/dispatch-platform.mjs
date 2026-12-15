@@ -24,6 +24,7 @@ let postgres;
 let drop = false;
 let failAt;
 let crashParent;
+let wrongModel = false;
 const provider = createServer(async (req,res) => {
   const chunks = [];
   for await (const chunk of req) chunks.push(chunk);
@@ -40,7 +41,7 @@ const provider = createServer(async (req,res) => {
   }
   if (drop || sends.length === failAt) { res.destroy(); return; }
   const content = body.messages[0].content === 'Outline' ? 'Keyboard shortcuts' : 'Short title';
-  res.end(JSON.stringify({model,done:true,message:{role:'assistant',content},prompt_eval_count:12,eval_count:4}));
+  res.end(JSON.stringify({model:wrongModel ? "unexpected:1" : model,done:true,message:{role:'assistant',content},prompt_eval_count:12,eval_count:4}));
 });
 
 function authority(command, code) {
@@ -164,6 +165,16 @@ async function exercise() {
   } else {
     const one = await run(first,'prompt-key');
     equal(one.status,'completed',JSON.stringify(one.candidate.error));
+    const evidence = one.provider_evidence;
+    equal(evidence.format,'contextplay-local-provider-evidence-v1');
+    equal(evidence.release_eligible,false);
+    equal(evidence.profile_digest,first.dispatch_digest);
+    equal(evidence.plan_digest,first.plan_digest);
+    const [attempt] = evidence.attempts;
+    equal(attempt.requested_model,model);
+    equal(attempt.observed_model,model);
+    equal(attempt.request_digest,sends[0].hash);
+    equal(attempt.usage.source,'provider');
     equal(sends.length,1);
     deepEqual(await run(first,'prompt-key'),one);
   }
@@ -262,6 +273,18 @@ async function exercise() {
     equal(sends.length,19);
     equal((await command(['platform','show','brief','environments'])).items.length,0);
     console.log('Registered quota checks passed · provider byte counts, blocked prompt and withheld study');
+  }
+  if (!postgres) {
+    wrongModel = true;
+    const mismatch = await run(await submit('plans', {
+      ...prompt,input:{topic:'Different topic'},direct_upstream:{outline:'Different topic'},
+    }));
+    equal(mismatch.candidate.error.code,'DISPATCH_UNCERTAIN');
+    equal(mismatch.provider_evidence,undefined);
+    equal(sends.length,20);
+    const last = authority({op:'status'}).attempts.at(-1);
+    equal(last.intent,sends.at(-1).intent);
+    equal(last.state,'uncertain');
   }
   if (postgres) console.log('Registered PostgreSQL restore passed · old project, lagging witness, old primary, missing witness and recovery');
   console.log('Registered dispatch passed · plans, scope reuse, policy change, paired studies, withheld evidence after loss, orphan shutdown and stable retry order');

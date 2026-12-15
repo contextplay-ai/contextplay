@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 
 const PLAN_RESOURCE: &str = "erasure_plans";
 const TOMBSTONE: &str = "tombstones";
+const SUBJECT_PROOF: &str = "__team_subject_lineage";
 
 pub(super) fn tombstone(db: &Connection, project: &str, workflow: &str) -> Result<Option<Value>> {
     get_optional(db, project, "", TOMBSTONE, workflow)
@@ -22,10 +23,16 @@ pub(super) fn refuse_erased(db: &Connection, project: &str, workflow: &str) -> R
 }
 
 pub(super) fn plan(store: &Store, input: Value) -> Result<Value> {
-    let (fingerprint, counts) = inventory(store, &input)?;
+    let (fingerprint, counts, subject_expiry) = inventory(store, &input)?;
     let at = now();
+    let expires = at
+        .saturating_add(store.service.config.platform.review_seconds.min(600))
+        .min(subject_expiry.unwrap_or(u64::MAX));
+    if subject_expiry.is_some() {
+        store.service.require_plan_until_commit(expires);
+    }
     let plan = json!({"id":new_id(),"workflow":store.id,"fingerprint":fingerprint,"inventory":counts,
-        "actor":store.actor,"issued_at":at,"expires_at":at.saturating_add(store.service.config.platform.review_seconds.min(600))});
+        "actor":store.actor,"issued_at":at,"expires_at":expires});
     store.put(PLAN_RESOURCE, &plan)?;
     Ok(plan)
 }
@@ -42,12 +49,21 @@ pub(super) fn erase(store: &Store, input: Value) -> Result<Value> {
             "A current erasure plan, its digest and matching workflow confirmation are required",
         ));
     }
-    let (fingerprint, counts) = inventory(store, &input)?;
+    let (fingerprint, counts, subject_expiry) = inventory(store, &input)?;
     if plan["fingerprint"] != fingerprint {
         return Err(Error::new(
             "STALE_PLAN",
             "Workflow contents or job lineage changed after the erasure preview",
         ));
+    }
+    if let Some(expires) = subject_expiry {
+        store.service.require_plan_until_commit(
+            expires.min(
+                plan["expires_at"]
+                    .as_u64()
+                    .expect("validated approval expiry"),
+            ),
+        );
     }
     store.db.execute(
         "DELETE FROM platform_objects WHERE project=?1 AND (workflow=?2 OR (workflow='' AND resource='workflows' AND id=?2))",
@@ -69,7 +85,7 @@ pub(super) fn erase(store: &Store, input: Value) -> Result<Value> {
     Ok(tombstone)
 }
 
-fn inventory(store: &Store, input: &Value) -> Result<(String, Value)> {
+fn inventory(store: &Store, input: &Value) -> Result<(String, Value, Option<u64>)> {
     let mut summary = BTreeMap::new();
     let mut hash = Sha256::new();
     hash.update(digest(&store.workflow));
@@ -100,5 +116,36 @@ fn inventory(store: &Store, input: &Value) -> Result<(String, Value)> {
             lineage.as_array().expect("checked lineage").len() as u64,
         );
     }
-    Ok((format!("{:x}", hash.finalize()), json!(summary)))
+    let fingerprint = format!("{:x}", hash.finalize());
+    if input.get("subject").is_none() && input.get(SUBJECT_PROOF).is_none() {
+        return Ok((fingerprint, json!(summary), None));
+    }
+    let proof = &input[SUBJECT_PROOF];
+    let Some(expires) = proof["expires_at"]
+        .as_u64()
+        .filter(|expires| *expires > now())
+        .filter(|_| {
+            store.team && input["subject"].is_string() && proof["scope_digest"].is_string()
+        })
+    else {
+        return Err(Error::new(
+            "POLICY_DENIED",
+            "Subject withdrawal requires the team authority",
+        ));
+    };
+    if proof["inventory"] != fingerprint {
+        return Err(Error::new(
+            "STALE_PLAN",
+            "The trusted subject inventory changed",
+        ));
+    }
+    Ok((
+        digest(&json!([
+            "exclusive-subject-withdrawal-v1",
+            fingerprint,
+            proof
+        ])),
+        json!(summary),
+        Some(expires),
+    ))
 }

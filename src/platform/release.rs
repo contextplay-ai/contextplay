@@ -68,8 +68,16 @@ pub(super) fn review(store: &Store, input: Value) -> Result<Value> {
         "workflow_digest":store.workflow["discovery"]["workflow_digest"],
         "policy_digest":evidence.map(|claim| &claim["policy_digest"]),"worker_digest":evidence.map(|claim| &claim["worker_digest"]),
         "expires_at":evidence.map(|claim| &claim["expires_at"]),"created_at":now()});
-    if store.service.federated_reviewers.is_some() {
+    if store
+        .service
+        .team_reviewers
+        .as_ref()
+        .is_some_and(|(_, federated)| *federated)
+    {
         review["federated"] = json!(true);
+    }
+    if let Some(epoch) = &store.service.team_review_epoch {
+        review["review_epoch"] = json!(epoch);
     }
     governance::authorize_review(store, &input, &experiment, &current, &mut review)?;
     store.put("reviews", &review)?;
@@ -124,9 +132,14 @@ fn environment_state(store: &Store, environment: &str) -> Result<Value> {
 }
 
 fn reviewer_current(store: &Store, review: &Value) -> bool {
-    match &store.service.federated_reviewers {
-        Some(names) => {
-            review["federated"] == true
+    if let Some(epoch) = &store.service.team_review_epoch
+        && review["review_epoch"].as_str() != Some(epoch.as_str())
+    {
+        return false;
+    }
+    match &store.service.team_reviewers {
+        Some((names, federated)) => {
+            (review["federated"] == true) == *federated
                 && review["reviewer"]
                     .as_str()
                     .is_some_and(|actor| names.contains(actor))

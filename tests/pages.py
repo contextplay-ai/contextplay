@@ -38,6 +38,7 @@ def verify(root: Path) -> None:
     assert root / "docs/handbook/index.html" in pages
     errors = []
     for path, page in pages.items():
+        assert "language-mermaid" not in path.read_text(), path
         for link in page.links:
             parts = urlsplit(link)
             if parts.scheme in {"https", "http", "mailto"}:

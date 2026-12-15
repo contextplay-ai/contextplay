@@ -18,7 +18,7 @@ const unrelatedBytes = catalogBytes.replace(/^id: research$/m, "id: unrelated")
   .replace("system_prompt: Identify the evidence, finding and limitation.",
     'system_prompt: {"$include": "style"}')
   + "\nfragments:\n  style: Identify the evidence, finding and limitation.\ncomponent_ids:\n  style: editorial-style\n";
-const bin = "target/debug/contextplay";
+const bin = process.env.CONTEXTPLAY_GOVERNANCE_BIN || "target/debug/contextplay";
 const flow = "platform/workflows/research/";
 const binding = "research/analysis/analyze";
 const key = () => randomBytes(32).toString("base64");
@@ -54,6 +54,7 @@ const members = Object.entries({
   if (actor === "unrelated_owner") member.owns_bindings = ["research/writing/draft", "unrelated/analysis/analyze"];
   return member;
 });
+const reviewerRevocation = process.argv.includes("--reviewer-revocation");
 const teamConfig = {
   database_env: "CONTEXTPLAY_DB_URL",
   signing_key_env: "CONTEXTPLAY_SIGNING_KEY",
@@ -64,9 +65,10 @@ const teamConfig = {
   poll_ms: 500,
   tenants: [{name: "sandbox", key_env: "CONTEXTPLAY_SANDBOX_KEY", members}],
   objectives: {enabled: true},
-  governance: {enabled: true, followup_seconds: 86400, exception_seconds: 3600},
+  governance: {enabled: !reviewerRevocation, followup_seconds: 86400, exception_seconds: reviewerRevocation ? 0 : 3600},
 };
 const appConfig = readFileSync("config.yaml", "utf8")
+  .replace("web_dir: web/dist", "web_dir: " + JSON.stringify(resolve("web/dist")))
   .replace("research: workflows/research.yaml",
     "research: " + JSON.stringify(catalog) + "\n    unrelated: " + JSON.stringify(unrelatedCatalog))
   .replace("executable: .venv/bin/python", "executable: " + JSON.stringify(resolve(".venv/bin/python")))
@@ -135,7 +137,18 @@ async function request(actor, path, body, status = 200, id = randomUUID(), endpo
   return reply;
 }
 
-try {
+const browserEngine = process.env.CONTEXTPLAY_GOVERNANCE_BROWSER;
+function browserAction(actor, operation, body, options = {}) {
+  const output = execFileSync(process.env.PLAYWRIGHT_PYTHON || "python3", ["web/tests/governance_browser.py"], {
+    env: {...env, CONTEXTPLAY_GOVERNANCE_BROWSER_FIXTURE: JSON.stringify({
+      engine: browserEngine, origin: new URL(base).origin, flow: base, token: tokens[actor],
+      operation, body, ...options,
+    })}, encoding: "utf8", timeout: 60000, stdio: ["ignore", "pipe", "inherit"],
+  });
+  return JSON.parse(output);
+}
+
+fixture: try {
   run("initdb", "-U", "contextplay", "-D", cluster, "-A", "trust", "--no-locale", "-E", "UTF8");
   run("pg_ctl", "-D", cluster, "-l", join(root, "postgres.log"), "-o",
     "-k " + root + " -c listen_addresses='' -c shared_buffers=16MB", "-w", "start");
@@ -144,19 +157,23 @@ try {
   writeFileSync(catalog, catalogBytes);
   writeFileSync(unrelatedCatalog, unrelatedBytes);
   await start();
-  writeFileSync(catalog, catalogBytes + "\n# Changed after binding, before initial registration.\n");
-  const mutatedCatalog = await request("author", "", undefined, 403, randomUUID(), base.replace("research/", ""));
-  assert.equal(mutatedCatalog.code, "POLICY_DENIED");
-  writeFileSync(catalog, catalogBytes);
+  if (!reviewerRevocation) {
+    writeFileSync(catalog, catalogBytes + "\n# Changed after binding, before initial registration.\n");
+    const mutatedCatalog = await request("author", "", undefined, 403, randomUUID(), base.replace("research/", ""));
+    assert.equal(mutatedCatalog.code, "POLICY_DENIED");
+    writeFileSync(catalog, catalogBytes);
+  }
   const research = await request("author", "");
   const baseline = research.default_version;
-  const imported = await request("author", "", {id: "governance-untrusted", manifest: {
-    ...research.manifest, id: "governance-untrusted",
-  }}, 200, randomUUID(), base.replace("research/", ""));
-  assert.equal(imported.trusted_catalog, false);
-  const untrusted = await request("runtime", "resolve", {environment: "production"}, 403,
-    randomUUID(), base.replace("research/", "governance-untrusted/"));
-  assert.equal(untrusted.code, "POLICY_DENIED");
+  if (!reviewerRevocation) {
+    const imported = await request("author", "", {id: "governance-untrusted", manifest: {
+      ...research.manifest, id: "governance-untrusted",
+    }}, 200, randomUUID(), base.replace("research/", ""));
+    assert.equal(imported.trusted_catalog, false);
+    const untrusted = await request("runtime", "resolve", {environment: "production"}, 403,
+      randomUUID(), base.replace("research/", "governance-untrusted/"));
+    assert.equal(untrusted.code, "POLICY_DENIED");
+  }
   const dataset = (split, query) => request("author", "datasets", {
     name: "synthetic-" + split, split,
     cases: [{
@@ -182,6 +199,32 @@ try {
   }
 
   const routine = await evaluate("system_prompt", "Separate observations from assumptions.");
+  if (reviewerRevocation) {
+    const reviewBody = {experiment:routine.id,environment:"staging",decision:"approve",expected_generation:0};
+    const earlier = await request("reviewer", "reviews", reviewBody);
+    assert.equal(earlier.federated, undefined);
+    const stage = {environment:"staging",action:"stage",expected_generation:0,review:earlier.id};
+    const noReviewer = {...teamConfig,tenants:teamConfig.tenants.map(tenant => ({
+      ...tenant,members:tenant.members.map(member => member.actor === "reviewer"
+        ? {...member,roles:member.roles.filter(role => role !== "reviewer")} : member),
+    }))};
+    await start(noReviewer);
+    await request("reviewer", "reviews", reviewBody, 403);
+    assert.equal((await request("publisher", "transitions", stage, [403, 422])).code,"POLICY_DENIED");
+    assert.equal((await request("publisher", "environments")).items.find(item => item.id === "staging")?.generation ?? 0,0);
+    const noMember = {...noReviewer,tenants:noReviewer.tenants.map(tenant => ({
+      ...tenant,members:tenant.members.filter(member => member.actor !== "reviewer"),
+    }))};
+    await start(noMember);
+    await request("reviewer", "reviews", reviewBody, 401);
+    assert.equal((await request("publisher", "transitions", stage, [403, 422])).code,"POLICY_DENIED");
+    await start(teamConfig);
+    assert.equal((await request("publisher", "transitions", stage, [403, 422])).code,"POLICY_DENIED");
+    const fresh = await request("secondary_reviewer", "reviews", reviewBody);
+    assert.equal((await request("publisher", "transitions", {...stage,review:fresh.id})).generation,1);
+    console.log("Static registered reviewer revocation blocked an earlier review after restart");
+    break fixture;
+  }
   const data = await evaluate("memory", []);
   const shared = await evaluate("few_shot", []);
   assert.equal(new Set([routine.id, data.id, shared.id]).size, 3);
@@ -210,21 +253,25 @@ try {
     assert.equal(denied.code, code);
   };
 
+  if (browserEngine) browserAction("author", "scopes", {});
   await deny("author", "reviews", review(routine, "staging", 0));
   await deny("binding_owner", "signoffs", signoff(routine, "binding_owner", sharedPlan));
   await deny("author", "signoffs", signoff(shared, "binding_owner", sharedPlan));
   await deny("unrelated_owner", "signoffs", signoff(shared, "binding_owner", sharedPlan));
   await deny("reviewer", "reviews", review(shared, "staging", 0, {plan: sharedPlan}));
   const sharedSignoffBody = signoff(shared, "binding_owner", sharedPlan);
-  const sharedReceipt = randomUUID();
-  const owner = await request("binding_owner", "signoffs", sharedSignoffBody, 200, sharedReceipt);
+  const ownerResponse = browserEngine ? browserAction("binding_owner", "signoffs", sharedSignoffBody) : null;
+  const sharedReceipt = ownerResponse?.key ?? randomUUID();
+  const owner = ownerResponse?.result ?? await request("binding_owner", "signoffs", sharedSignoffBody, 200, sharedReceipt);
   assert.equal(owner.change_class, "shared");
   assert.equal(owner.duty, "binding_owner");
   assert.deepEqual(await request("binding_owner", "signoffs", sharedSignoffBody, 200, sharedReceipt), owner);
   await deny("reviewer", "reviews", review(shared, "staging", 0, {
     plan: {compatibility_plan: "A different compatibility plan."},
   }));
-  const sharedReview = await request("reviewer", "reviews", review(shared, "staging", 0, {plan: sharedPlan}));
+  const sharedReviewBody = review(shared, "staging", 0, {plan: sharedPlan});
+  const sharedReview = browserEngine ? browserAction("reviewer", "reviews", sharedReviewBody).result
+    : await request("reviewer", "reviews", sharedReviewBody);
   assert.equal(sharedReview.change_class, "shared");
   assert.deepEqual(sharedReview.signoffs, [owner.id]);
   await request("binding_owner", "signoffs", {...sharedSignoffBody, decision: "reject"});
@@ -240,7 +287,14 @@ try {
   const canary = transition("canary", "production", 0, {review: productionReview.id, percent: 50});
   const promote = generation => transition("promote", "production", generation, {review: productionReview.id});
   await deny("publisher", "transitions", canary);
-  assert.equal((await request("publisher", "transitions", stage)).version, stagedReview.version);
+  if (browserEngine) {
+    const stale = browserAction("secondary_reviewer", "reviews", {...review(routine, "staging", 0), decision:"reject"}, {
+      status:[409, 412], before_submit: {operation:"transitions", body:stage, token:tokens.publisher, key:randomUUID()},
+    });
+    assert.equal(stale.result.code, "STALE_GENERATION");
+  } else {
+    assert.equal((await request("publisher", "transitions", stage)).version, stagedReview.version);
+  }
   await deny("publisher", "transitions", promote(0));
 
   const canaryReceipt = randomUUID();
@@ -290,6 +344,10 @@ try {
   assert.equal(updated.version, live.version);
   assert.deepEqual(await signal(updated), {recorded:true});
   assert.deepEqual(await signal(updated), {recorded:false});
+  const rejectBody = {...review(shared, "staging", 1), decision:"reject"};
+  const rejected = browserEngine ? browserAction("secondary_reviewer", "reviews", rejectBody).result
+    : await request("secondary_reviewer", "reviews", rejectBody);
+  assert.equal(rejected.decision, "reject");
   const received = (await distribution())[0];
   assert.deepEqual([received.generation, received.eligible, received.acknowledged], [2,1,1]);
   console.log("Governed promotion acknowledgement passed");
@@ -300,8 +358,9 @@ try {
   });
   await deny("publisher", "transitions", rollback);
   await deny("on_call", "transitions", transition("rollback", "production", 2, {version: baseline}));
-  const rollbackReceipt = randomUUID();
-  const restored = await request("on_call", "transitions", rollback, 200, rollbackReceipt);
+  const rollbackResponse = browserEngine ? browserAction("on_call", "transitions", rollback) : null;
+  const rollbackReceipt = rollbackResponse?.key ?? randomUUID();
+  const restored = rollbackResponse?.result ?? await request("on_call", "transitions", rollback, 200, rollbackReceipt);
   assert.equal(restored.version, baseline);
   assert.equal(restored.generation, 3);
   assert.equal(restored.pending_followups.length, 1);
@@ -323,7 +382,8 @@ try {
   const dataOwner = await request("data_owner", "signoffs", signoff(data, "data_owner", plan, 1));
   signoffs.push(dataOwner.id);
   await deny("service_owner", "reviews", dataReviewBody);
-  const dataReview = await request("reviewer", "reviews", dataReviewBody);
+  const dataReview = browserEngine ? browserAction("reviewer", "reviews", dataReviewBody, {signed_plan:dataOwner.id}).result
+    : await request("reviewer", "reviews", dataReviewBody);
   assert.equal(dataReview.change_class, "data");
   assert.deepEqual([...dataReview.signoffs].sort(), signoffs.sort());
   const nextStage = transition("stage", "staging", 1, {review: dataReview.id});
@@ -332,8 +392,10 @@ try {
   const followup = {incident_id: incidentId, notes: "Checked the restored release and recorded the cause."};
   await deny("observer", "followups", followup, "FORBIDDEN");
   await deny("on_call", "followups", followup);
-  await request("secondary_reviewer", "followups", followup);
-  const dataStage = await request("publisher", "transitions", nextStage);
+  if (browserEngine) browserAction("secondary_reviewer", "followups", followup);
+  else await request("secondary_reviewer", "followups", followup);
+  const dataStage = browserEngine ? browserAction("publisher", "transitions", nextStage).result
+    : await request("publisher", "transitions", nextStage);
   assert.equal(dataStage.version, dataReview.version);
   assert.equal(dataStage.generation, 2);
   await deny("binding_owner", "signoffs", signoff(data, "binding_owner", plan, 1), "STALE_GENERATION");
@@ -359,7 +421,8 @@ try {
   };
   await deny("publisher", "revoke", revoke);
   writeFileSync(unrelatedCatalog, unrelatedBytes + "\n# Unregistered catalog changed outside this emergency scope.\n");
-  const revoked = await request("on_call", "revoke", revoke);
+  const revoked = browserEngine ? browserAction("on_call", "revoke", revoke).result
+    : await request("on_call", "revoke", revoke);
   writeFileSync(unrelatedCatalog, unrelatedBytes);
   assert.equal(revoked.generation, 4);
   assert.equal(revoked.state.version, baseline);
@@ -377,7 +440,7 @@ try {
   const sha256 = value => createHash("sha256").update(canonical(value)).digest("hex");
   const decisions = await request("reviewer", "decisions");
   const {items: audit, checkpoint} = decisions;
-  assert.equal(audit.length, 19);
+  assert.equal(audit.length, 20);
   for (const [index, entry] of audit.entries()) {
     const {digest, ...body} = entry;
     assert.equal(sha256(body), digest);

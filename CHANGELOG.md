@@ -1,6 +1,15 @@
 # ContextPlay changelog
 
-## Unreleased
+## 0.1.0
+
+- Install the Python SDK, scoped Node.js SDK, Rust planner and CLI separately. On Linux or macOS, `contextplay init` creates a local studio in an empty directory. Install the matching Python worker extra in its `.venv` before replay.
+- The planner fingerprint now covers the packaged planner sources, manifest and resolved dependency lock. Refresh pending plans and worker attestations before upgrading a pilot.
+
+- Team promotions recheck reviewer access. The console carries the reviewed generation through decisions and supports governed rollout, rollback, revocation and follow-up.
+- Trusted workers use private scratch space, bounded output and process group cleanup. Reissue worker attestations and regenerate pending previews after updating. Metered local model evidence remains ineligible for release.
+- Operators can enroll workflows dedicated to a single subject for scoped withdrawal. Shared workflows remain ineligible.
+- Copy an individual workflow from any of the six example tracks and run it with installed dependencies. Use `python -m examples.runner TRACK LESSON` for the optional comparison lab. Handbook and example diagrams render as static SVG.
+- Release verification now includes the extended suite, disposable container drills, a software inventory and signed artifact attestations.
 
 - Clone recursively to include the handbook, examples and benchmark tools. The website and interactive docs share one GitHub Pages deployment.
 

@@ -417,11 +417,21 @@ class Health:
 
 
 def _kill(process: subprocess.Popen[bytes]) -> None:
+    # The unreaped, privately launched CLI pins the process-group identity.
     try:
         os.killpg(process.pid, signal.SIGKILL)
     except ProcessLookupError:
         pass
+    except PermissionError:
+        # Darwin may report EPERM for a group containing only the exited leader.
+        if not _exited(process):
+            raise
     process.wait()
+
+
+def _exited(process: subprocess.Popen[bytes]) -> bool:
+    """Observe completion without releasing the process-group identity."""
+    return os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None
 
 
 def _json_object(raw: bytes) -> Document:
@@ -436,7 +446,8 @@ def _cli(
 ) -> Document:
     checkpoint()
     env = {"HOME": str(directory), "TMPDIR": str(directory),
-           "XDG_CACHE_HOME": str(directory / "cache"), "LC_ALL": "C"}
+           "XDG_CACHE_HOME": str(directory / "cache"), "LC_ALL": "C",
+           "CONTEXTPLAY_SUPERVISED_WORKER_GROUP": "1"}
     process = subprocess.Popen(
         [str(directory / "contextplay"), "--config", str(directory / "slides.yaml"), *arguments],
         cwd=directory, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -457,14 +468,16 @@ def _cli(
                 output.extend(chunk)
                 if len(output) > MAX_OUTPUT:
                     raise Rejected("EXECUTION_FAILED")
-        while process.poll() is None:
+        while not _exited(process):
             checkpoint()
             time.sleep(0.02)
+        _kill(process)
         if process.returncode != 0:
             raise Rejected("EXECUTION_FAILED")
         return _json_object(bytes(output))
     except BaseException:
-        _kill(process)
+        if process.returncode is None:
+            _kill(process)
         raise
     finally:
         if process.stdout is not None:

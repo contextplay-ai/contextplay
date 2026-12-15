@@ -11,13 +11,8 @@ mod tool_evidence;
 mod visit;
 use contextplay_plan::registered::Decision;
 use sha2::{Digest, Sha256};
-use std::{
-    io::{Read, Write},
-    process::{Command, Stdio},
-    time::Duration,
-};
+use std::{io::Read, process::Command, time::Duration};
 pub(super) use visit::normalized as normalized_context;
-use wait_timeout::ChildExt;
 
 pub(super) const MAX_REQUEST: usize = 2 * 1024 * 1024;
 const MAX_RESPONSE: usize = 8 * 1024 * 1024;
@@ -48,8 +43,7 @@ fn invoke_for(
     }
     let worker = &service.config.worker;
     crate::worker_auth::verify(worker)?;
-    let directory = tempfile::tempdir().map_err(worker_failure)?;
-    let mut stdin = tempfile::tempfile().map_err(worker_failure)?;
+    let directory = crate::worker_auth::scratch()?;
     let bytes = serde_json::to_vec(input).map_err(worker_failure)?;
     if bytes.len() > MAX_REQUEST {
         return Err(Error::new(
@@ -57,10 +51,6 @@ fn invoke_for(
             "The worker input exceeds the configured transport capacity",
         ));
     }
-    stdin.write_all(&bytes).map_err(worker_failure)?;
-    std::io::Seek::rewind(&mut stdin).map_err(worker_failure)?;
-    let stdout = tempfile::tempfile().map_err(worker_failure)?;
-    let mut readback = stdout.try_clone().map_err(worker_failure)?;
     let mut command = Command::new(&worker.executable);
     command.env_clear();
     if let Some((host, arms)) = dispatch {
@@ -81,41 +71,15 @@ fn invoke_for(
     if binding_deadline <= now() {
         return Err(binding::stale());
     }
-    let mut child = command
-        .stdin(Stdio::from(stdin))
-        .stdout(Stdio::from(stdout))
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(worker_failure)?;
-
-    let status = match child.wait_timeout(remaining) {
-        Ok(Some(status)) => status,
-        waited => {
-            let _ = child.kill();
-            let _ = child.wait();
-            return match waited {
-                Ok(None) => Err(Error::new(
-                    "BUDGET_EXCEEDED",
-                    "Workflow worker exceeded the configured runtime limit",
-                )),
-                Err(error) => Err(worker_failure(error)),
-                Ok(Some(_)) => unreachable!(),
-            };
-        }
-    };
+    let (status, bytes) = crate::worker_auth::run(
+        &mut command,
+        directory,
+        &bytes,
+        MAX_RESPONSE,
+        remaining,
+        "Workflow worker exceeded the configured runtime limit",
+    )?;
     crate::worker_auth::admitted(worker)?;
-    std::io::Seek::rewind(&mut readback).map_err(worker_failure)?;
-    let mut bytes = Vec::new();
-    readback
-        .take((MAX_RESPONSE + 1) as u64)
-        .read_to_end(&mut bytes)
-        .map_err(worker_failure)?;
-    if bytes.len() > MAX_RESPONSE {
-        return Err(Error::new(
-            "BUDGET_EXCEEDED",
-            "Workflow worker output exceeds the transport capacity",
-        ));
-    }
     let response: Value =
         contextplay_plan::render::decode_unique(&bytes).map_err(worker_failure)?;
     let result = worker_result(&response)?;
@@ -656,9 +620,10 @@ pub(super) fn lookup_boundary(store: &Store, input: &Value) -> Result<Option<Val
 }
 
 pub(super) fn planner_digest() -> String {
-    let files: [&[u8]; 20] = [
+    let files: [&[u8]; 14] = [
         include_bytes!("../worker_auth.rs"),
         include_bytes!("../worker_auth/supply.rs"),
+        include_bytes!("../worker_auth/launch.rs"),
         include_bytes!("runtime.rs"),
         include_bytes!("adoption.rs"),
         include_bytes!("bindings.rs"),
@@ -670,15 +635,28 @@ pub(super) fn planner_digest() -> String {
         include_bytes!("runtime/sources.rs"),
         include_bytes!("runtime/messages.rs"),
         include_bytes!("runtime/discovery.rs"),
-        include_bytes!("../../crates/contextplay-plan/src/registered.rs"),
-        include_bytes!("../../crates/contextplay-plan/Cargo.toml"),
-        include_bytes!("../../crates/contextplay-plan/src/render.rs"),
-        include_bytes!("../../crates/contextplay-plan/src/render/input.rs"),
-        include_bytes!("../../crates/contextplay-plan/src/render/history.rs"),
-        include_bytes!("../../crates/contextplay-plan/src/render/template.rs"),
-        include_bytes!("../../crates/contextplay-plan/src/render/unicode.rs"),
     ];
-    digest(&files.map(|file| format!("{:x}", Sha256::digest(file))))
+    let mut hashes = files
+        .iter()
+        .chain(contextplay_plan::FINGERPRINT_INPUTS)
+        .map(|file| format!("{:x}", Sha256::digest(file)))
+        .collect::<Vec<_>>();
+    // Cargo only adds registry provenance to the local planner package when
+    // packaging this crate. The planner source is already measured above.
+    let lock = include_str!("../../Cargo.lock")
+        .split("[[package]]")
+        .flat_map(|entry| {
+            let planner = entry
+                .lines()
+                .any(|line| line == "name = \"contextplay-plan\"");
+            entry.lines().filter(move |line| {
+                !planner || !(line.starts_with("source = ") || line.starts_with("checksum = "))
+            })
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    hashes.push(format!("{:x}", Sha256::digest(lock)));
+    digest(&hashes)
 }
 
 fn stale_plan(message: &str) -> Error {
@@ -859,6 +837,18 @@ pub(super) fn execute_plan(store: &Store, input: Value) -> Result<Value> {
         "baseline":baseline_result,"diff":changes,"first_divergence":first_divergence,
         "status":if failures == 0 { "completed" } else { "failed" },"failed_arms":failures,
         "actual_calls":actual,"call_count_complete":failures == 0,"actor":store.actor,"created_at":now()});
+    if let Some(dispatch) = plan["dispatch_digest"].as_str() {
+        if accounting::identity(store)?.as_deref() != Some(dispatch) {
+            return Err(stale_plan(
+                "Operator dispatch profile changed before recording the run",
+            ));
+        }
+        if failures == 0
+            && let Some(evidence) = accounting::provider_evidence(&plan, &run)
+        {
+            run["provider_evidence"] = evidence;
+        }
+    }
     if let Some(resolved) = resolved {
         run["binding_resolution"] = resolved.clone();
     }

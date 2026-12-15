@@ -7,7 +7,8 @@ pub(super) fn notice(path: &str, result: &Value) -> Option<Value> {
     let ["platform", "workflows", workflow, op] = parts.as_slice() else {
         return None;
     };
-    let (env, generation) = match *op {
+    let op = if *op == "subject-erase" { "erase" } else { *op };
+    let (env, generation) = match op {
         "transitions" => (&result["id"], &result["generation"]),
         "reviews" => (&result["environment"], &result["expected_generation"]),
         "revoke" => (&result["environment"], &result["generation"]),
@@ -17,7 +18,7 @@ pub(super) fn notice(path: &str, result: &Value) -> Option<Value> {
     };
     let mut value =
         json!({"workflow":workflow,"kind":op,"environment":env,"generation":generation});
-    if *op == "revoke" {
+    if op == "revoke" {
         value["record"] = json!({"environment":env,"generation":generation,"workflow_digest":result["workflow_digest"],
             "version":result["version"],"actor":result["actor"],"state":{"id":env,"generation":generation}});
     }

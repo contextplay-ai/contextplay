@@ -24,6 +24,8 @@ crew="$work/crew/bin/python"
 "$crew" -I -c 'import crewai.events'
 "$standard" -I -m pytest -q -rs sdk/python/tests/test_integrations.py -k 'not crewai'
 "$crew" -I -m pytest -q -rs sdk/python/tests/test_crewai_native.py sdk/python/tests/test_integrations.py -k crewai
+"$standard" -m examples.check --http python langgraph langchain deepagents adk
+"$crew" -m examples.check --http crewai
 "$standard" -I tests/standalone.py --python "$standard" --crew-python "$crew"
 "$standard" -I tests/replay.py --python "$standard" --crew-python "$crew"
 node tests/observe.mjs "$standard" "$crew"

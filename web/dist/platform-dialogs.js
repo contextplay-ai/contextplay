@@ -123,16 +123,32 @@ export function dialogForm(model, state) {
         ${objectiveRow(0,'quality', 'maximize', '')}${optimize ? objectiveRow(1,'tokens','minimize','') : ''}</div></section>
         <p class="hint" id="study-reservation" role="status"></p>${queueOption(state)}`};
     }
-    case 'review': {
+    case 'review':
+    case 'signoff': {
+      const signoff = model.type === 'signoff';
       const choices = (state.inventory.experiments ?? []).map(experiment => [experiment.id,
         `${shortId(experiment.id)} · ${experiment.evidence ? 'Evidence ready' : 'No release evidence'}`]);
       if (!choices.length) return {title:'Review evidence',body:empty('No experiments','A completed matrix or optimization with matching holdout evidence supports release approval.','flask')};
-      return {title:'Review release evidence', submit:'Record review', body:
-        select('review-experiment','Experiment',choices,model.value || choices[0][0]) +
-        `<div class="control-pair">${select('review-env','Environment',[['staging','Staging'],['production','Production']],'staging')}
-        ${select('review-decision','Decision',[['approve','Approve'],['reject','Reject']],'approve')}</div>` +
-        area('review-notes','Review notes','',3,'Record why this exact candidate should or should not advance.',false) +
-        `<div id="review-summary">${evidenceSummary(state,model.value || choices[0][0])}</div>`};
+      const experiment = model.value || choices[0][0];
+      const generation = model.generations.staging ?? 0;
+      const governed = state.inventory.governance;
+      const environments = [...new Set(['staging','production',...Object.keys(model.generations)])];
+      return {title:signoff ? 'Record specialist signoff' : 'Review release evidence', submit:signoff ? 'Record signoff' : 'Record review', body:
+        select('review-experiment','Experiment',choices,experiment) +
+        `<div class="control-pair">${select('review-env','Environment',environments.map(env => [env,nameOf(env)]),'staging')}
+        ${select('review-decision','Decision',[['approve','Approve'],['reject','Reject']],'approve')}</div>
+        <p class="hint">Destination generation <strong id="review-generation">${generation}</strong></p>` +
+        (signoff
+          ? select('signoff-duty','Signoff duty',governed.signoff_duties.map(duty => [duty,nameOf(duty)]),governed.signoff_duties[0])
+          : area('review-notes','Review notes','',3,'Record why this exact candidate should or should not advance.',false)) +
+        (governed ? releasePlan(state,experiment,generation) : '') +
+        `<div id="review-summary">${evidenceSummary(state,experiment)}</div>`};
+    }
+    case 'followup': {
+      const incident = state.inventory.incidents.find(item => item.id === model.value);
+      return {title:'Record incident follow-up',submit:'Record follow-up',body:
+        `<p>${escape(incident.incident)} · ${escape(nameOf(incident.environment))}</p>` +
+        area('followup-notes','Follow-up notes','',4,'Record the cause and the result of the recovery checks.',false,'required maxlength="2048"')};
     }
     case 'transition': {
       const env = model.environment;
@@ -140,7 +156,7 @@ export function dialogForm(model, state) {
       const generation = record?.generation ?? 0;
       const action = model.value;
       const label = action === 'rollback' ? 'Roll back' : nameOf(action);
-      const list = (state.inventory.reviews ?? []).filter(item => item.environment === env && item.decision === 'approve')
+      const list = (state.inventory.reviews ?? []).filter(item => item.environment === env && item.decision === 'approve' && (item.expected_generation === generation || record?.canary?.review === item.id))
         .map(item => [item.id,`${shortId(item.id)} · ${shortId(item.version)} · generation ${item.expected_generation}`]);
       const rollbackVersions = [...new Set([record?.previous, state.workflow.default_version,
         ...(state.inventory.audit ?? []).filter(event => event.environment === env && !event.state.canary).map(event => event.state.version)])]
@@ -149,6 +165,7 @@ export function dialogForm(model, state) {
         `<p>Apply this transition to generation <strong>${generation}</strong>. It affects future runs.</p>` +
         (action === 'rollback' ? select('transition-version','Version',[['','Previous approved stable version'],...rollbackVersions.map(value => [value,shortId(value)])],'') :
           select('transition-review','Approved review',list,list[0]?.[0])) +
+        (action === 'rollback' && state.inventory.governance ? emergencyFields() : '') +
         (action === 'canary' ? input('transition-percent','Cohort allocation (%)',Math.min(99,(record?.canary?.percent ?? 0) + 10),'type="number" min="1" max="99" required') : '')};
     }
     case 'revoke': {
@@ -164,7 +181,8 @@ export function dialogForm(model, state) {
       return {title:`Revoke version in ${nameOf(env)}`,submit:'Revoke version',body:
         `<p>Revocation advances generation ${generation}, clears canary allocation and can interrupt runtime leases for the selected version.</p>` +
         select('revoke-version','Version to revoke',choices,choices[0][0]) +
-        input('revoke-reason','Reason','','required maxlength="500"')};
+        input('revoke-reason','Reason','','required maxlength="500"') +
+        (state.inventory.governance ? emergencyFields() : '')};
     }
     case 'resolve':
       return {title:'Resolve environment pin', submit:'Resolve pin', body:
@@ -177,6 +195,33 @@ export function dialogForm(model, state) {
     case 'discard':
       return {title:'Discard unsaved draft?', submit:'Discard and switch', body:'<p>Switching replaces the open draft with the selected saved context.</p>'};
   }
+}
+
+export const releasePlanFields = [
+  ['compatibility_plan','Compatibility plan'], ['purpose','Purpose'], ['data_flow','Data flow'],
+  ['destination','Destination'], ['permissions','Permissions'], ['isolation_test','Isolation test'],
+  ['rollback_test','Rollback test'],
+];
+
+export function releasePlanChoices(state,experiment,environment,generation) {
+  return [['','Enter plan or leave blank for a routine review'],
+    ...(state.inventory.signoffs ?? []).filter(item => item.decision === 'approve' &&
+      item.experiment === experiment && item.environment === environment && item.expected_generation === generation)
+      .map(item => [item.id,`${nameOf(item.duty)} · ${shortId(item.plan_digest)}`])];
+}
+
+function releasePlan(state,experiment,generation) {
+  const plans = select('release-signed-plan','Reuse a signed plan',releasePlanChoices(state,experiment,'staging',generation),'');
+  return `<section class="compound"><h3>Release plan</h3>${plans}
+    <p class="hint">Shared changes require the compatibility plan. Data-sensitive changes require all seven fields. Use identical text for every signer.</p>
+    ${releasePlanFields.map(([key,label]) => area('release-' + key,label,'',2,'',false,'maxlength="1024"')).join('')}</section>`;
+}
+
+function emergencyFields() {
+  return input('incident-reference','Incident reference','','required maxlength="100"') +
+    input('health-observed-at','Observation time (Unix seconds)','','type="number" min="0" required','Enter the time the health readings were observed, within the last five minutes.') +
+    input('health-error-rate','Observed error rate (0 to 1)','','type="number" min="0" max="1" step="any" required') +
+    input('health-latency-ms','Observed latency (ms)','','type="number" min="0" max="86400000" step="any" required');
 }
 
 function queueOption(state) {

@@ -39,7 +39,8 @@ pub struct Service {
     pub(crate) config: Arc<Config>,
     pub(crate) db: Arc<Mutex<Connection>>,
     pub(crate) work: Arc<tokio::sync::Semaphore>,
-    pub(crate) federated_reviewers: Option<Arc<std::collections::BTreeSet<String>>>,
+    pub(crate) team_reviewers: Option<(Arc<BTreeSet<String>>, bool)>,
+    pub(crate) team_review_epoch: Option<String>,
     pub(crate) study_journal: Option<Arc<dyn crate::StudyJournal>>,
 }
 
@@ -133,7 +134,8 @@ impl Service {
             config: Arc::new(config),
             db: Arc::new(Mutex::new(db)),
             work,
-            federated_reviewers: None,
+            team_reviewers: None,
+            team_review_epoch: None,
             governance: None,
             governance_deadline: Arc::new(AtomicU64::new(u64::MAX)),
             kit_worker: None,
@@ -141,9 +143,20 @@ impl Service {
         })
     }
 
-    /// Limit provisional allocations to live federated reviewers in this tenant.
-    pub fn with_reviewers(mut self, reviewers: std::collections::BTreeSet<String>) -> Self {
-        self.federated_reviewers = Some(Arc::new(reviewers));
+    /// Limit release decisions to live federated reviewers in this tenant.
+    pub fn with_reviewers(self, reviewers: BTreeSet<String>) -> Self {
+        self.with_team_reviewers(reviewers, true)
+    }
+
+    /// Limit release decisions to eligible team reviewers using the current identity mode.
+    pub fn with_team_reviewers(mut self, reviewers: BTreeSet<String>, federated: bool) -> Self {
+        self.team_reviewers = Some((Arc::new(reviewers), federated));
+        self
+    }
+
+    /// Bind issued and provisional team approvals to a persisted reviewer authority epoch.
+    pub fn with_review_epoch(mut self, epoch: String) -> Self {
+        self.team_review_epoch = Some(epoch);
         self
     }
 
@@ -166,8 +179,8 @@ impl Service {
         self
     }
 
-    // Slides previews expire independently of optional registered workflow governance.
-    fn require_plan_until_commit(&self, deadline: u64) {
+    // Plan previews can expire independently of optional workflow governance.
+    pub(crate) fn require_plan_until_commit(&self, deadline: u64) {
         self.governance_deadline
             .fetch_min(deadline, Ordering::AcqRel);
     }

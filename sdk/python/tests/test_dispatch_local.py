@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import signal
+import sqlite3
 import subprocess
 import sys
 from base64 import b64encode
@@ -97,10 +98,10 @@ def campaign(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Campai
                           "content_type": self.headers.get("Content-Type")})
             reached.set()
             reply = mode["reply"]
-            if reply == "stall":
-                release.wait(10)
-                discarded.set()
-                return
+            if reply in {"stall", "settle_after_expiry"}:
+                if not release.wait(10) or reply == "stall":
+                    discarded.set()
+                    return
             if reply == "failure":
                 self.send_error(503)
                 return
@@ -141,7 +142,7 @@ def campaign(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Campai
             "database": "campaign.sqlite", "tenant": "tenant", "project": "project", "workflow": "slides",
             "campaign": "local", "provider": "ollama-loopback", "model": "qwen2.5:0.5b", "endpoint": endpoint,
             "max_calls": 4, "max_tokens": 10_000, "max_units": 20_000, "input_units_per_token": 1,
-            "output_units_per_token": 2, "lease_seconds": 3, "reconcile_key_env": KEY_ENV,
+            "output_units_per_token": 2, "lease_seconds": 30, "reconcile_key_env": KEY_ENV,
         }))
         policy.chmod(0o600)
         state = Campaign(profile, policy, executable, key, calls, mode, reached, release, discarded)
@@ -205,6 +206,40 @@ def test_live_dispatch_holds_unconfirmed_usage(campaign: Campaign, mode: str, co
     assert len(campaign.calls) == 1
 
 
+def expire_pending(campaign: Campaign, run_id: str) -> None:
+    """Move a dispatched fixture attempt to the current ledger clock boundary."""
+    with sqlite3.connect(campaign.policy.with_name("campaign.sqlite")) as connection:
+        result = connection.execute(
+            "UPDATE attempts SET expires_at = unixepoch() "
+            "WHERE run_id = ? AND state = 'pending'",
+            (run_id,),
+        )
+        assert result.rowcount == 1
+
+
+def test_live_dispatch_rejects_settlement_after_lease_expiry(campaign: Campaign) -> None:
+    """A complete reply arriving after expiry cannot settle or reopen its operation."""
+    campaign.mode["reply"] = "settle_after_expiry"
+    with campaign.launch("prompt", "--run-id", "expired") as worker:
+        try:
+            assert campaign.reached.wait(5)
+            expire_pending(campaign, "expired")
+            campaign.release.set()
+            result = report(worker)
+        finally:
+            if worker.poll() is None:
+                worker.kill()
+    assert result["status"] == "uncertain" and result["code"] == "STALE_FENCE", result
+    assert "candidate" not in result
+    ledger = campaign.ledger(op="status", run_id="expired")
+    attempt, = ledger["attempts"]
+    assert attempt["state"] == "uncertain" and ledger["totals"]["pending_units"] > 0
+    assert report(campaign.launch("prompt", "--run-id", "expired"))["code"] == "DISPATCH_BLOCKED"
+    assert len(campaign.calls) == 1
+    assert campaign.reconcile_absent(attempt["intent"])["ok"]
+    assert campaign.ledger(op="status", run_id="expired")["totals"]["pending_units"] == 0
+
+
 def test_live_dispatch_survives_worker_kill_and_requires_signed_absence(campaign: Campaign) -> None:
     """Kill after the stub sees HTTP, fence concurrent retries and reconcile through the CLI."""
     campaign.mode["reply"] = "stall"
@@ -220,6 +255,7 @@ def test_live_dispatch_survives_worker_kill_and_requires_signed_absence(campaign
 
         campaign.release.set()
         assert campaign.discarded.wait(5)
+        expire_pending(campaign, "crash")
         deadline = monotonic() + 6
         while monotonic() < deadline:
             attempt = campaign.ledger(op="status", run_id="crash")["attempts"][0]

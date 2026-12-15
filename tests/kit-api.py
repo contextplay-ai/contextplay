@@ -10,8 +10,10 @@ import os
 import secrets
 import shlex
 import subprocess
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
+from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
@@ -98,15 +100,20 @@ class Pilot:
             query,
         )
 
-    def start(self, ttl: int = 900, executable: Path | None = None) -> None:
+    def start(
+        self, ttl: int = 900, executable: Path | None = None,
+        *, workflows: dict[str, str] | None = None, timeout_ms: int | None = None,
+    ) -> None:
         """Boot the test worker and service configuration with the same plan TTL."""
         cfg = yaml.safe_load(Path("config.yaml").read_text())
         cfg["seed_demo_invocation"] = False
-        cfg["platform"].update(plan_ttl_seconds=ttl, workflows={})
+        cfg["platform"].update(plan_ttl_seconds=ttl, workflows=workflows or {})
         cfg["worker"].update(
             executable=str(executable or Path.cwd() / ".venv/bin/python"),
             pythonpath=str(Path.cwd() / "sdk/python"),
         )
+        if timeout_ms is not None:
+            cfg["worker"]["timeout_ms"] = timeout_ms
         self.config.write_text(yaml.safe_dump(cfg))
         self.server = subprocess.Popen(
             [
@@ -485,6 +492,169 @@ def scenarios(pilot: Pilot) -> None:
     )
 
 
+def two_scope(pilot: Pilot) -> None:
+    """Compare opposite scope orders with cross-tenant replay and failure fences."""
+    policy = json.loads(pilot.team.read_text())
+    pilot.actors["second"] = token()
+    pilot.env.update(SECOND_TOKEN=pilot.actors["second"], SECOND_KEY=token())
+    policy["tenants"].append({
+        "name": "second", "key_env": "SECOND_KEY",
+        "members": [dict(policy["tenants"][0]["members"][0], token_env="SECOND_TOKEN")],
+    })
+    pilot.team.write_text(json.dumps(policy))
+
+    def grants(*tenants: str) -> None:
+        temporary = pilot.root / "grants.next"
+        temporary.write_text(json.dumps({"grants": [
+            {"project": "studio", "tenant": tenant, "region": "lab",
+             "workflow": workflow, "actors": ["author"], "expires_at": int(time.time()) + 900}
+            for tenant in tenants for workflow in ("@slides", "paired")
+        ]}))
+        temporary.replace(pilot.root / "grants.yaml")
+
+    grants("sandbox", "second")
+    manifest = pilot.root / "paired.json"
+    model = {"id": "offline", "max_output_tokens": 256}
+    parameters = {"type": "object", "properties": {"layout": {"type": "string"}},
+                  "required": ["layout"], "additionalProperties": False}
+    arguments = {"layout": "single line"}
+    layout = {"name": "layout", "description": "Read the reviewed layout.", "parameters": parameters}
+    layout_result = {"columns": 1}
+    manifest_hash = sha256(rfc8785.dumps(parameters)).hexdigest()
+    manifest.write_text(json.dumps({
+        "format": 1, "id": "paired", "entry_schema": {"type": "object"},
+        "models": {"offline": {"provider": "offline", "name": "offline-pair:1"}},
+        "tool_bindings": {"layout": "fixture"},
+        "fixtures": [{"agent": "title", "call": "write", "name": "layout", "occurrence": 1,
+                      "schema_digest": manifest_hash, "arguments": arguments,
+                      "version": "reviewed-layout-v1", "result": layout_result}],
+        "output_agent": "title", "agents": [
+            {"id": "outline", "calls": [{"id": "extract", "context": {
+                "model": model, "system_prompt": "Extract the topic.",
+                "user_prompt": "{{ entry.topic }}",
+            }, "offline_output": "{{ entry.topic }}"}]},
+            {"id": "title", "depends_on": ["outline"], "calls": [{"id": "write", "context": {
+                "model": model, "system_prompt": "Write a short title.",
+                "user_prompt": "{{ upstream.outline }}", "tools": [layout],
+            }, "offline_output": "Title for {{ upstream.outline }}",
+                "offline_tools": [{"name": "layout", "arguments": arguments}]}]},
+        ],
+    }))
+    wrapper = pilot.root / "selective-worker"
+    stall = pilot.root / "stall"
+    launched = pilot.root / "stalled"
+    interpreter = Path.cwd() / ".venv/bin/python"
+    wrapper.write_text(
+        "#!/bin/sh\n"
+        f"if [ -f {shlex.quote(str(stall))} ]; then\n"
+        f"  echo started >> {shlex.quote(str(launched))}\n"
+        f"  while [ -f {shlex.quote(str(stall))} ]; do /bin/sleep 0.025; done\nfi\n"
+        f'exec {shlex.quote(str(interpreter))} "$@"\n'
+    )
+    wrapper.chmod(0o700)
+    pilot.start(executable=wrapper, workflows={"paired": str(manifest)}, timeout_ms=4_000)
+    base = "platform/workflows/paired"
+    actors = ("author", "second")
+    channel = {actor: pilot.call(base + "/environments", explicit=False, actor=actor).json() for actor in actors}
+
+    def request(actor: str, route: str, body: Any = None, **options: Any) -> Any:
+        return pilot.call(route, body, explicit=False, actor=actor, **options).json()
+
+    def exercise(actor: str, order: tuple[str, str]) -> dict[str, Any]:
+        topic = "tenant-specific-" + actor
+        baseline = request(actor, base)["default_version"]
+        candidate = request(actor, base + "/versions", {
+            "context": {"title": {"write": {"system_prompt": "Write a precise beginner title."}}},
+        }, key="candidate")["id"]
+        results = {}
+        for scope in order:
+            body = {"candidate": candidate, "baseline": baseline, "scope": scope, "input": {"topic": topic}}
+            if scope == "prompt":
+                body.update(target="title", call="write", direct_upstream={"outline": topic})
+            plan = request(actor, base + "/plans", body, key=scope + "-plan")
+            run = request(actor, base + "/runs", {"plan": plan["id"]}, key=scope + "-run")
+            assert run["status"] == "completed", run
+            assert run["actual_calls"] == (2 if scope == "prompt" else 4)
+            for arm in ("baseline", "candidate"):
+                execution = run[arm]
+                assert execution["counts"]["write"] == 0 and not execution["effects"]
+                assert execution["steps"] == (["title"] if scope == "prompt" else ["outline", "title"])
+                assert execution["output"] == "Title for " + topic
+                reads = [event for event in execution["trace"] if event["kind"] == "fixture_read"]
+                if scope == "prompt":
+                    assert reads == [] and execution["counts"]["tool"] == 0
+                else:
+                    read, = reads
+                    assert execution["counts"]["tool"] == 1
+                    assert read["causal_parent"] == "title/write:1" and read["tool"] == "layout"
+                    assert read["result_digest"] == sha256(rfc8785.dumps(layout_result)).hexdigest()
+            results[scope] = (body, plan, run)
+        for arm in ("baseline", "candidate"):
+            isolated = results["prompt"][2][arm]["calls"][0]
+            complete = results["workflow"][2][arm]["calls"]
+            assert len(complete) == 2
+            assert rfc8785.dumps(isolated["transport"]) == rfc8785.dumps(complete[1]["transport"])
+        complete = results["workflow"][2]
+        assert complete["baseline"]["calls"][0]["transport"] == complete["candidate"]["calls"][0]["transport"]
+        assert complete["baseline"]["calls"][1]["transport"] != complete["candidate"]["calls"][1]["transport"]
+        return results
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(exercise, "author", ("prompt", "workflow"))
+        second = pool.submit(exercise, "second", ("workflow", "prompt"))
+        a, b = first.result(), second.result()
+    for scope in ("workflow", "prompt"):
+        assert a[scope][2]["id"] != b[scope][2]["id"]
+        request("second", base + "/runs/" + a[scope][2]["id"], code=404)
+
+    queued = {}
+    for actor, results in zip(actors, (a, b), strict=True):
+        queued[actor] = request(actor, base + "/jobs", {
+            "operation": "runs", "request": {"plan": results["workflow"][1]["id"]},
+        }, code=202, key="same-job")["id"]
+    assert queued["author"] != queued["second"]
+    grants("second")
+    request("author", base + "/plans", a["workflow"][0], code=403, key="workflow-plan")
+    request("second", base + "/plans", b["workflow"][0], key="workflow-plan")
+    stall.touch()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        for future in (pool.submit(pilot.worker), pool.submit(pilot.worker)):
+            future.result()
+    assert launched.read_text().splitlines() == ["started"]
+    grants("sandbox", "second")
+    for actor, expected in zip(actors, ("SOURCE_DENIED", "BUDGET_EXCEEDED"), strict=True):
+        outcome = request(actor, "jobs/" + queued[actor])
+        assert outcome["state"] == "failed" and outcome["result"]["code"] == expected, outcome
+        assert "provider_evidence" not in outcome["result"] and "candidate" not in outcome["result"]
+        assert request(actor, base + "/environments") == channel[actor]
+        assert len(request(actor, base + "/runs")["items"]) == 2
+
+    # Revoke an already-running job while its worker is blocked before Python.
+    launched.unlink()
+    inflight = request("author", base + "/jobs", {
+        "operation": "runs", "request": {"plan": a["workflow"][1]["id"]},
+    }, code=202, key="in-flight")["id"]
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        work = pool.submit(pilot.worker)
+        try:
+            deadline = time.monotonic() + 3
+            while not launched.exists() and not work.done() and time.monotonic() < deadline:
+                time.sleep(0.025)
+            assert launched.exists() and not work.done()
+            grants("second")
+            request("author", "jobs/" + inflight, code=403)
+        finally:
+            stall.unlink()
+        work.result()
+    grants("sandbox", "second")
+    outcome = request("author", "jobs/" + inflight)
+    assert outcome["state"] == "failed" and outcome["result"]["code"] == "SOURCE_DENIED", outcome
+    assert len(request("author", base + "/runs")["items"]) == 2
+    assert request("author", base + "/environments") == channel["author"]
+    LOG.info("Two-scope regression passed · opposite tenant orders, exact second request, grant loss and timeout")
+
+
+
 def main() -> None:
     """Run with a private PostgreSQL socket and ephemeral project credentials."""
     for schema in SCHEMAS.values():
@@ -514,10 +684,13 @@ def main() -> None:
             "start",
         )
         try:
-            pilot.start()
-            scenarios(pilot)
+            if sys.argv[1:] == ["--two-scope"]:
+                two_scope(pilot)
+            else:
+                pilot.start()
+                scenarios(pilot)
         finally:
-            if pilot.server.poll() is None:
+            if hasattr(pilot, "server") and pilot.server.poll() is None:
                 pilot.stop()
             pilot.command(*pilot.control, "-m", "fast", "-w", "stop")
 

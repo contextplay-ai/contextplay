@@ -13,6 +13,7 @@ pub(super) fn sensitive(post: bool, path: &str) -> bool {
                 "reviews"
                     | "transitions"
                     | "erase"
+                    | "subject-erase"
                     | "revision-scan"
                     | "revision-collect"
                     | "revoke"
@@ -173,22 +174,41 @@ impl Team {
         self.current(&a, false).await.then_some(a)
     }
 
+    /// Load eligible reviewers for the scope and workflow from the current identity and grants.
     pub(super) async fn reviewers(&self, scope: &str, workflow: &str) -> Option<BTreeSet<String>> {
-        let federation = self.settings.federation.as_ref()?;
-        let names = self
-            .settings
-            .collector
-            .authority(federation.reviewers(&self.members, scope))
-            .await?;
-        let grants = self.grants().await;
+        let policy = self.grants().await;
+        self.reviewers_with_grants(scope, workflow, policy.as_ref())
+            .await
+    }
+
+    /// Compute reviewer eligibility against a grant snapshot already read for admission.
+    pub(super) async fn reviewers_with_grants(
+        &self,
+        scope: &str,
+        workflow: &str,
+        policy: Option<&grants::Grants>,
+    ) -> Option<BTreeSet<String>> {
+        let names = if let Some(federation) = &self.settings.federation {
+            Some(
+                self.settings
+                    .collector
+                    .authority(federation.reviewers(&self.members, scope))
+                    .await?,
+            )
+        } else {
+            None
+        };
         Some(
             self.members
                 .iter()
                 .filter(|m| {
                     m.scope == scope
-                        && names.contains(&m.actor)
+                        && m.can("reviewer")
+                        && names
+                            .as_ref()
+                            .map_or_else(|| m.token.is_some(), |names| names.contains(&m.actor))
                         && (workflow == grants::SLIDES || m.can("payload"))
-                        && grants.as_ref().is_none_or(|g| g.permits(self, m, workflow))
+                        && policy.is_none_or(|g| g.permits(self, m, workflow))
                 })
                 .map(|m| m.actor.clone())
                 .collect(),

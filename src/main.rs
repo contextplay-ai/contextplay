@@ -1,4 +1,5 @@
 //! One JSON contract for the embedded lab, the web app and remote clients.
+mod init;
 mod platform_cli;
 mod team;
 
@@ -55,6 +56,8 @@ enum Scope {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Create an offline starter workspace in the empty current directory.
+    Init,
     /// Discover workflows, preview runs, compare contexts and manage a release.
     #[command(subcommand)]
     Platform(platform_cli::Action),
@@ -322,7 +325,22 @@ fn build_request(cmd: &Command) -> Result<(String, Option<Value>)> {
 }
 
 async fn run(args: Args) -> Result<bool> {
-    let cfg = Config::load(&args.config)?;
+    if matches!(args.command, Command::Init) {
+        init::create()?;
+        println!(
+            "{}",
+            json!({
+                "status": "initialized",
+                "config": "config.yaml",
+                "worker": format!("contextplay[worker]=={}", env!("CARGO_PKG_VERSION")),
+            })
+        );
+        return Ok(true);
+    }
+    let mut cfg = Config::load(&args.config)?;
+    if args.remote.is_none() && args.routing.is_none() {
+        init::resolve_worker(&mut cfg)?;
+    }
     if args.routing.is_some() {
         ensure!(
             !matches!(

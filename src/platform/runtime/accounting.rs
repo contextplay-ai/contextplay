@@ -91,6 +91,32 @@ impl Host {
     }
 }
 
+/// Record only complete local provider attempts admitted by the host.
+pub(super) fn provider_evidence(plan: &Value, run: &Value) -> Option<Value> {
+    let attempts = ["baseline", "candidate"]
+        .into_iter()
+        .flat_map(|arm| {
+            run[arm]["calls"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|call| call["provenance"]["boundary"] == "ollama_chat")
+                .map(move |call| {
+                    json!({"arm":arm,"invocation":call["id"],
+                        "request_digest":call["provenance"]["request_digest"],
+                        "requested_model":call["transport"]["model"],
+                        "observed_model":call["response"]["observed_model"],
+                        "usage":call["response"]["usage"]})
+                })
+        })
+        .collect::<Vec<_>>();
+    (!attempts.is_empty()).then(|| {
+        json!({"format":"contextplay-local-provider-evidence-v1",
+            "profile_digest":plan["dispatch_digest"],"worker_digest":plan["worker_digest"],
+            "plan_digest":plan["plan_digest"],"release_eligible":false,"attempts":attempts})
+    })
+}
+
 /// Include campaign and application identity in the immutable study, with a stable retry key.
 pub(in crate::platform) fn study(store: &Store, key: &str, input: &Value) -> Result<Value> {
     let Some(host) = Host::load(store)? else {

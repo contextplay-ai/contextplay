@@ -10,7 +10,7 @@ import {badge, dimensions, readEditor, readJson, shortId, updateRows} from './pl
 import {shell, tabs} from './platform-views.js';
 import {attachGraph} from './platform-graph.js';
 import {
-  defaultStudyValues, dimensionRow, evidenceSummary, objectiveRow, renderDialog,
+  defaultStudyValues, dimensionRow, evidenceSummary, objectiveRow, releasePlanChoices, releasePlanFields, renderDialog,
 } from './platform-dialogs.js';
 
 const root = document.querySelector('#platform');
@@ -27,7 +27,7 @@ const state = {
   bindingUI:bindingSession(), bindingChoice:'',
 };
 const metadataResources = ['branches','environments','audit','graphs'];
-const resources = ['versions','branches','plans','runs','datasets','experiments','reviews','environments','audit','graphs','rollouts','revocations',...bindingResources];
+const resources = ['versions','branches','plans','runs','datasets','experiments','reviews','environments','audit','graphs','rollouts','revocations','signoffs','incidents','followups',...bindingResources];
 const workflowPath = id => '/platform/workflows/' + encodeURIComponent(id);
 const resourcePath = resource => workflowPath(state.workflow.id) + '/' + resource;
 const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
@@ -84,6 +84,9 @@ function errorModal(error) {
 
 function showModel(model, {retainFocus = false} = {}) {
   modal = {...model, serial:++modalSerial, records:new Map(), controller:new AbortController(), busy:false};
+  if (['review','signoff','transition','revoke'].includes(modal.type)) {
+    modal.generations = Object.fromEntries((state.inventory.environments ?? []).map(item => [item.id,item.generation]));
+  }
   if (!retainFocus) modalFocus = snapshotFocus();
   renderDialog(dialog,modal,state);
   if (modal.type === 'study') reservation();
@@ -123,7 +126,10 @@ async function refreshInventory(workflow, connection = state.connection) {
   for (const [index, result] of results.entries()) {
     const resource = readable[index];
     if (bindingResources.includes(resource)) continue;
-    if (result.status === 'fulfilled') inventory[resource] = result.value.items ?? [];
+    if (result.status === 'fulfilled') {
+      inventory[resource] = result.value.items ?? [];
+      if (resource === 'incidents') inventory.governance = result.value.governance;
+    }
     else if (result.reason.status !== 403) throw result.reason;
   }
   if (workflow.discovery) {
@@ -871,24 +877,46 @@ async function submitModel(model) {
       announce('Experiment completed.');
       break;
     }
-    case 'review': {
-      const result = await idempotent(model,'reviews',{
-        experiment:dvalue('review-experiment'),environment:dvalue('review-env'),
-        decision:dvalue('review-decision'),notes:dvalue('review-notes'),
-      });
-      remember('reviews',result);
+    case 'review':
+    case 'signoff': {
+      const signoff = model.type === 'signoff';
+      const environment = dvalue('review-env');
+      const generation = model.generations[environment] ?? 0;
+      const body = {experiment:dvalue('review-experiment'),environment,
+        decision:dvalue('review-decision'),expected_generation:generation};
+      if (!signoff) body.notes = dvalue('review-notes');
+      if (signoff) body.duty = dvalue('signoff-duty');
+      if (state.inventory.governance && (signoff || body.decision === 'approve')) {
+        const exact = dvalue('release-signed-plan');
+        const plan = exact
+          ? state.inventory.signoffs.find(item => item.id === exact)?.plan
+          : Object.fromEntries(releasePlanFields.map(([key]) => [key,dvalue('release-' + key).trim()]).filter(([,value]) => value));
+        if (plan && Object.keys(plan).length) body.plan = plan;
+      }
+      const resource = signoff ? 'signoffs' : 'reviews';
+      remember(resource,await idempotent(model,resource,body,generation));
       closeModel();
       routeTo('releases');
-      announce('Review recorded.');
+      announce(signoff ? 'Signoff recorded.' : 'Review recorded.');
+      break;
+    }
+    case 'followup': {
+      remember('followups',await idempotent(model,'followups',{
+        incident_id:model.value,notes:dvalue('followup-notes').trim(),
+      }));
+      closeModel();
+      routeTo('releases');
+      announce('Incident follow-up recorded.');
       break;
     }
     case 'transition': {
       const environment = model.environment;
       const action = model.value;
-      const generation = state.inventory.environments?.find(item => item.id === environment)?.generation ?? 0;
+      const generation = model.generations[environment] ?? 0;
       const body = {environment,expected_generation:generation,action};
       if (action === 'rollback') {
         if (dvalue('transition-version')) body.version = dvalue('transition-version');
+        if (state.inventory.governance) Object.assign(body,emergencyObservation());
       } else {
         body.review = dvalue('transition-review');
         if (action === 'canary') body.percent = dnumber('transition-percent');
@@ -906,9 +934,10 @@ async function submitModel(model) {
     }
     case 'revoke': {
       const environment = model.environment;
-      const generation = state.inventory.environments?.find(item => item.id === environment)?.generation ?? 0;
+      const generation = model.generations[environment] ?? 0;
       const response = await idempotent(model,'revoke',{environment,expected_generation:generation,
-        version:dvalue('revoke-version'),reason:dvalue('revoke-reason').trim()},generation);
+        version:dvalue('revoke-version'),reason:dvalue('revoke-reason').trim(),
+        ...(state.inventory.governance ? emergencyObservation() : {})},generation);
       remember('environments',response.state);
       remember('revocations',response);
       closeModel();
@@ -934,6 +963,13 @@ async function submitModel(model) {
       break;
     }
   }
+}
+
+function emergencyObservation() {
+  return {incident:dvalue('incident-reference').trim(),health:{
+    observed_at:dnumber('health-observed-at'), error_rate:dnumber('health-error-rate'),
+    latency_ms:dnumber('health-latency-ms'),
+  }};
 }
 
 dialog.addEventListener('submit',async event => {
@@ -1043,8 +1079,15 @@ dialog.addEventListener('change',async event => {
   if (node.matches('[data-search-path]')) {
     node.closest('[data-dimension-row]').querySelector('[data-search-values]').value = defaultStudyValues(state,node.value);
     reservation();
-  } else if (node.id === 'review-experiment') {
-    field('review-summary').innerHTML = evidenceSummary(state,node.value);
+  } else if (node.id === 'review-env' || node.id === 'review-experiment') {
+    field('review-summary').innerHTML = evidenceSummary(state,dvalue('review-experiment'));
+    field('review-generation').textContent = modal.generations[dvalue('review-env')] ?? 0;
+    const select = field('release-signed-plan');
+    if (select) {
+      const previous = select.value;
+      const choices = releasePlanChoices(state,dvalue('review-experiment'),dvalue('review-env'),Number(field('review-generation').textContent));
+      select.replaceChildren(...choices.map(([id,label]) => new Option(label,id,false,id === previous)));
+    }
   } else if (node.id === 'workflow-file') {
     const model = modal;
     const editor = field('workflow-manifest');
@@ -1320,6 +1363,8 @@ async function action(target) {
     case 'merge':
     case 'compare':
     case 'review':
+    case 'signoff':
+    case 'followup':
     case 'transition':
     case 'revoke':
     case 'resolve':

@@ -36,6 +36,14 @@ def check_workflows() -> None:
                     assert job["permissions"] == {"pages": "write", "id-token": "write"}
                     deploy, = job["steps"]
                     assert deploy["uses"].startswith("actions/deploy-pages@")
+                elif path.name == "package.yml" and name == "attest":
+                    assert job["needs"] == "package"
+                    assert job["permissions"] == {"contents": "read", "id-token": "write", "attestations": "write"}
+                    assert [step["uses"].split("@")[0] for step in job["steps"]] == [
+                        "actions/download-artifact", "actions/download-artifact", "actions/attest", "actions/attest"]
+                    assert all(s["with"]["digest-mismatch"] == "error" for s in job["steps"][:2])
+                    assert all(s["with"]["subject-path"] == "packages/*" for s in job["steps"][2:])
+                    assert job["steps"][3]["with"]["sbom-path"] == "inventory/sbom.spdx.json"
                 else:
                     assert not job.get("permissions"), path
             steps = [step for job in config["jobs"].values() for step in job.get("steps", [])]
@@ -62,8 +70,21 @@ def check_workflows() -> None:
     assert {item["suite"] for item in shards} == {"core", "browser", "clients", "native", "frameworks"}
     release = yaml.load((ROOT / ".github/workflows/package.yml").read_text(), Loader=yaml.BaseLoader)
     assert release["jobs"]["verify"]["uses"] == "./.github/workflows/ci.yml"
-    assert release["jobs"]["package"]["needs"] == "verify"
+    jobs = release["jobs"]
+    assert set(jobs["package"]["needs"]) == {"verify", "extended", "recovery"}
+    assert all(jobs[job]["needs"] == "ancestry" for job in ("verify", "extended", "recovery"))
+    assert jobs["extended"]["uses"] == "./.github/workflows/extended.yml"
+    check = jobs["ancestry"]["steps"][-1]["run"]
+    assert 'test "$GITHUB_REF_PROTECTED" = true' in check
+    assert 'git merge-base --is-ancestor "$GITHUB_SHA" refs/remotes/origin/main' in check
+    assert any("deploy/drill.py --profile both" in step.get("run", "") for step in jobs["recovery"]["steps"])
+    assert any(step.get("uses", "").startswith("anchore/sbom-action@") for step in jobs["package"]["steps"])
+    assert "attest" in jobs
 
+    tags = json.loads((ROOT / "ops/release-tags.ruleset.json").read_text())
+    assert tags["target"] == "tag" and tags["enforcement"] == "active" and not tags["bypass_actors"]
+    assert tags["conditions"] == {"ref_name": {"include": ["refs/tags/v*"], "exclude": []}}
+    assert {r["type"] for r in tags["rules"]} == {"deletion", "update"}
     policy = json.loads((ROOT / "ops/main.ruleset.json").read_text())
     assert policy["conditions"] == {"ref_name": {"include": ["refs/heads/main"], "exclude": []}}
     assert policy["target"] == "branch" and policy["enforcement"] == "active" and not policy["bypass_actors"]

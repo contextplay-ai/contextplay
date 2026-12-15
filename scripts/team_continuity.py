@@ -53,6 +53,9 @@ GOVERNANCE = """
                                      r.federated)
             FROM cp_reviews r WHERE r.scope = g.scope
             UNION ALL
+            SELECT jsonb_build_array('review-epoch',r.scope,r.evidence,to_jsonb(r)->>'review_epoch')
+            FROM cp_reviews r WHERE r.scope = g.scope AND to_jsonb(r)->>'review_epoch' IS NOT NULL
+            UNION ALL
             SELECT jsonb_build_array('staging', s.scope, s.evidence, s.generation)
             FROM cp_staging s WHERE s.scope = g.scope
             UNION ALL
