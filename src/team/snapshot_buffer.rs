@@ -1,10 +1,7 @@
 //! Snapshot-only buffer reuse for the existing AES-GCM envelope.
 
 use super::{Access, Result, anyhow, ensure};
-use aes_gcm::{
-    Aes256Gcm, Nonce, Tag,
-    aead::{AeadCore, AeadInPlace, OsRng},
-};
+use aes_gcm::{Aes256Gcm, Nonce, Tag, aead::AeadInOut};
 use std::{fs::File, io::Read, path::Path};
 
 const NONCE_BYTES: usize = 12;
@@ -55,11 +52,11 @@ pub(super) fn open(access: &Access, purpose: &str, mut bytes: Vec<u8>) -> Result
     let aad = format!("{}:{purpose}", access.scope);
     access
         .cipher
-        .decrypt_in_place_detached(
-            Nonce::from_slice(nonce),
+        .decrypt_inout_detached(
+            <&Nonce<_>>::try_from(&*nonce).map_err(|_| anyhow!("invalid artifact"))?,
             aad.as_bytes(),
-            ciphertext,
-            Tag::from_slice(tag),
+            ciphertext.into(),
+            <&Tag>::try_from(&*tag).map_err(|_| anyhow!("invalid artifact"))?,
         )
         .map_err(|_| anyhow!("invalid artifact"))?;
     bytes.copy_within(NONCE_BYTES..end, 0);
@@ -73,9 +70,10 @@ fn seal(cipher: &Aes256Gcm, aad: &str, mut file: File) -> Result<Vec<u8>> {
     bytes.resize(NONCE_BYTES, 0);
     file.read_to_end(&mut bytes)?;
 
-    let nonce = Aes256Gcm::generate_nonce(&mut OsRng);
+    let mut nonce = Nonce::default();
+    getrandom::fill(&mut nonce).map_err(|_| anyhow!("Nonce generation failed"))?;
     let tag = cipher
-        .encrypt_in_place_detached(&nonce, aad.as_bytes(), &mut bytes[NONCE_BYTES..])
+        .encrypt_inout_detached(&nonce, aad.as_bytes(), (&mut bytes[NONCE_BYTES..]).into())
         .map_err(|_| anyhow!("sealing failed"))?;
     bytes[..NONCE_BYTES].copy_from_slice(&nonce);
     bytes.extend_from_slice(&tag);

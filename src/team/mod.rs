@@ -26,8 +26,8 @@ mod storage;
 mod study;
 mod subject_lineage;
 use aes_gcm::{
-    Aes256Gcm,
-    aead::{Aead, AeadCore, OsRng, Payload},
+    Aes256Gcm, Nonce,
+    aead::{Aead, Payload},
 };
 use anyhow::{Context, Result, anyhow, ensure};
 use axum::{
@@ -156,7 +156,8 @@ impl Access {
         self.roles.iter().any(|r| r == role)
     }
     fn seal(&self, purpose: &str, bytes: &[u8]) -> Result<Vec<u8>> {
-        let nonce = Aes256Gcm::generate_nonce(&mut OsRng);
+        let mut nonce = Nonce::default();
+        getrandom::fill(&mut nonce).map_err(|_| anyhow!("Nonce generation failed"))?;
         let aad = format!("{}:{purpose}", self.scope);
         let data = self
             .cipher
@@ -175,7 +176,7 @@ impl Access {
         let aad = format!("{}:{purpose}", self.scope);
         self.cipher
             .decrypt(
-                data[..12].into(),
+                <&Nonce<_>>::try_from(&data[..12]).map_err(|_| anyhow!("invalid artifact"))?,
                 Payload {
                     msg: &data[12..],
                     aad: aad.as_bytes(),

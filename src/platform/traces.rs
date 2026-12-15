@@ -189,7 +189,7 @@ pub(super) fn capture(store: &Store, input: Value) -> Result<Value> {
                     revision: 0,
                     count: 0,
                     bytes: 0,
-                    cursor_key: cursor::key(),
+                    cursor_key: cursor::key()?,
                     index_offset: 0,
                 },
             };
