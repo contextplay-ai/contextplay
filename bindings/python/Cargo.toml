@@ -1,0 +1,19 @@
+[package]
+name = "contextplay-plan-python"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+publish = false
+
+[workspace]
+
+[lib]
+name = "contextplay_plan_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+contextplay-plan = { path = "../../crates/contextplay-plan" }
+pyo3 = { version = "0.30.1", features = ["abi3-py311", "extension-module"] }
+
+[build-dependencies]
+pyo3-build-config = "0.30.1"

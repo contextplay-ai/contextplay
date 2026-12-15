@@ -1,0 +1,20 @@
+.auth-screen {
+  min-height:100vh; min-height:100dvh; display:grid; place-items:center;
+  padding:20px; background:#f7f6fa; color:#211f31; line-height:1.5;
+}
+.auth-screen section {
+  width:min(400px,100%); min-width:0; background:white; padding:clamp(22px,6vw,38px);
+  border:1px solid #e6e2ec; border-radius:20px; box-shadow:0 10px 30px #2419580a;
+}
+.auth-brand {display:flex;align-items:center;gap:10px;font-size:18px;font-weight:680}
+.auth-screen h1 {font-size:25px; line-height:1.2; letter-spacing:-.7px; margin:32px 0 12px}
+.auth-screen p,.auth-screen small {color:#605b70;overflow-wrap:anywhere}
+.auth-screen p {margin:10px 0 22px}
+.auth-screen small {display:block;font-size:12px; margin-top:18px}
+.auth-screen button {
+  border:0; color:white; background:#5942c8; min-height:46px; padding:10px 14px;
+  font:inherit; font-weight:600; border-radius:10px; cursor:pointer; width:100%;
+}
+.auth-screen button:hover {background:#4832ae}
+.auth-screen button[hidden],.auth-screen p:empty {display:none}
+.auth-screen button:focus-visible {outline:3px solid #9a8be3;outline-offset:3px}

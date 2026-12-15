@@ -1,0 +1,41 @@
+# Opt-in overlay. Generate the policy file in the private state directory first.
+x-split-policy: &split-policy
+  type: bind
+  source: "${CONTEXTPLAY_STATE:?Set CONTEXTPLAY_STATE to an absolute private directory}/collector-team.yaml"
+  target: /run/contextplay/team.yaml
+  read_only: true
+  bind:
+    create_host_path: false
+
+services:
+  api:
+    volumes: [*split-policy]
+
+  runner:
+    volumes: [*split-policy]
+
+  backup:
+    volumes: [*split-policy]
+
+  collector:
+    extends:
+      file: compose.yaml
+      service: api
+    command: [collect]
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 64
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=128m,mode=1777
+    healthcheck:
+      test: [CMD, .venv/bin/python, /opt/contextplay/check-health.py, collector]
+    volumes: [*split-policy]
+
+  gateway:
+    volumes:
+      - type: bind
+        source: ./nginx.collector.conf
+        target: /etc/nginx/nginx.conf
+        read_only: true
+        bind:
+          create_host_path: false

@@ -1,0 +1,363 @@
+{
+  "PlanRequest": {
+    "oneOf": [
+      {
+        "type": "object",
+        "required": [
+          "base",
+          "edit",
+          "compare",
+          "max_calls",
+          "effect_policy",
+          "scope",
+          "input"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "edit": {
+            "type": "object",
+            "required": [
+              "binding",
+              "slot",
+              "operation",
+              "expected_digest",
+              "value"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "binding": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$"
+              },
+              "slot": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$"
+              },
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "replace"
+                ]
+              },
+              "expected_digest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 65536
+              }
+            }
+          },
+          "compare": {
+            "type": "boolean"
+          },
+          "max_calls": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000000
+          },
+          "effect_policy": {
+            "type": "string",
+            "enum": [
+              "inert"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "prompt"
+            ]
+          },
+          "input": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "snapshot_id"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "snapshot_id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "typed_input_id"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "typed_input_id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": "object",
+        "required": [
+          "base",
+          "edit",
+          "compare",
+          "max_calls",
+          "effect_policy",
+          "scope",
+          "input"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "base": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "edit": {
+            "type": "object",
+            "required": [
+              "binding",
+              "slot",
+              "operation",
+              "expected_digest",
+              "value"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "binding": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$"
+              },
+              "slot": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$"
+              },
+              "operation": {
+                "type": "string",
+                "enum": [
+                  "replace"
+                ]
+              },
+              "expected_digest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 65536
+              }
+            }
+          },
+          "compare": {
+            "type": "boolean"
+          },
+          "max_calls": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000000
+          },
+          "effect_policy": {
+            "type": "string",
+            "enum": [
+              "inert",
+              "fixtures"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "workflow"
+            ]
+          },
+          "input": {
+            "type": "object",
+            "required": [
+              "entry_id",
+              "build_digest"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "entry_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$"
+              },
+              "build_digest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  "Plan": {
+    "type": "object",
+    "required": [
+      "id",
+      "digest",
+      "expires_at",
+      "max_calls"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$"
+      },
+      "digest": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "expires_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "max_calls": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000000000
+      }
+    }
+  },
+  "Submit": {
+    "type": "object",
+    "required": [
+      "plan_id",
+      "digest"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "plan_id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$"
+      },
+      "digest": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    }
+  },
+  "Experiment": {
+    "type": "object",
+    "required": [
+      "id",
+      "state"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$"
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "running",
+          "suspended",
+          "completed",
+          "failed",
+          "blocked",
+          "cancelled",
+          "uncertain"
+        ]
+      }
+    }
+  },
+  "Move": {
+    "type": "object",
+    "required": [
+      "operation",
+      "manifest",
+      "evidence_id"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "operation": {
+        "type": "string",
+        "enum": [
+          "promote",
+          "rollback"
+        ]
+      },
+      "manifest": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "evidence_id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$"
+      }
+    }
+  },
+  "Channel": {
+    "type": "object",
+    "required": [
+      "channel",
+      "generation",
+      "manifest"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "channel": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$"
+      },
+      "generation": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000000000
+      },
+      "manifest": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    }
+  },
+  "Error": {
+    "type": "object",
+    "required": [
+      "code",
+      "retryable",
+      "trace_id",
+      "detail",
+      "remedy"
+    ],
+    "additionalProperties": false,
+    "properties": {
+      "code": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$"
+      },
+      "retryable": {
+        "type": "boolean"
+      },
+      "trace_id": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$"
+      },
+      "detail": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 65536
+      },
+      "remedy": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 65536
+      }
+    }
+  }
+}

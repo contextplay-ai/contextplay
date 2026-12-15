@@ -1,0 +1,17 @@
+{
+  "base": "0000000000000000000000000000000000000000000000000000000000000000",
+  "edit": {
+    "binding": "slides/title",
+    "slot": "instruction",
+    "operation": "replace",
+    "expected_digest": "1111111111111111111111111111111111111111111111111111111111111111",
+    "value": "Write a short title."
+  },
+  "compare": false,
+  "max_calls": 1,
+  "effect_policy": "inert",
+  "scope": "prompt",
+  "input": {
+    "typed_input_id": "synthetic-title-input"
+  }
+}

@@ -1,0 +1,44 @@
+name: Release packages
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: packages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify package commit
+    uses: ./.github/workflows/ci.yml
+
+  package:
+    name: Package Linux x86-64 and SDKs
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-contextplay
+      - uses: ./.github/actions/setup-clients
+      - name: Build and checksum packages
+        run: bash scripts/ci/package.sh "$RUNNER_TEMP/contextplay-release"
+      - name: Upload checked packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: contextplay-${{ github.sha }}-linux-x86_64
+          path: ${{ runner.temp }}/contextplay-release/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0

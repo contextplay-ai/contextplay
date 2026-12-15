@@ -1,0 +1,41 @@
+# Operator-owned worker catalog. Keep the installed file mode at 0600.
+client:
+  # Use one pinned HTTPS origin. Plain HTTP is limited to literal loopback tests.
+  url: http://127.0.0.1:8460
+  tenant: sandbox
+  project: studio
+  region: local
+  actor: customer-slides
+  # Store the worker private key in this environment variable. The child never inherits it.
+  signing_key_env: CONTEXTPLAY_CUSTOMER_WORKER_KEY
+  control_public_key: REPLACE_WITH_INDEPENDENTLY_PINNED_BASE64_ED25519_PUBLIC_KEY
+inventory:
+  # Replace with measured CLI and application pins from a reviewed offline installation.
+  application: '0000000000000000000000000000000000000000000000000000000000000000'
+  cli: '0000000000000000000000000000000000000000000000000000000000000000'
+  # The worker supports exactly this offline framework and codec.
+  framework: contextplay-0.1.0
+  codec: slides-v1
+  cpu: 1
+  memory_mb: 1024
+  slots: 1
+local:
+  cli: /opt/contextplay/bin/contextplay
+  # The venv interpreter can be a symlink. Use the virtualenv path, not its target.
+  interpreter: /opt/contextplay/venv/bin/python
+  pythonpath: /opt/contextplay/sdk/python
+  # Create a dedicated mode-0700 directory owned by the workload identity.
+  scratch: /var/lib/contextplay-customer/scratch
+  timeout_seconds: 30
+policy:
+  allowed_scopes: [prompt, workflow]
+  allow_compare: true
+  max_calls: 4
+  # Set an approved future Unix expiry and declare it as policy_expires_at in each task.
+  # A grant cannot run past this time. The example is intentionally expired.
+  expires_at: 1
+artifacts:
+  # These are customer-local values. Send only the approved entry's digest.
+  - brief: "Keyboard shortcuts: Use the keys to navigate faster."
+    audience: beginners
+    instruction: Write a short title.

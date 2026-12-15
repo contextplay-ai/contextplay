@@ -1,0 +1,2 @@
+# Install from the repository root alongside the local ContextPlay package.
+langchain==1.7.0

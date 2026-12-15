@@ -1,0 +1,5 @@
+# CrewAI needs an isolated dependency set.
+crewai==1.15.52
+openai==2.54.0
+pytest==9.2.0
+pytest-asyncio==1.5.0

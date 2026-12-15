@@ -1,0 +1,95 @@
+{
+  "request": {
+    "model": "offline-fixture",
+    "messages": [
+      {
+        "role": "system",
+        "content": "Treat café as a literal word."
+      },
+      {
+        "role": "assistant",
+        "content": null,
+        "tool_calls": [
+          {
+            "id": "tool-1",
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "arguments": "{}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "tool-1",
+        "content": [
+          {
+            "type": "text",
+            "text": "fixture"
+          }
+        ]
+      }
+    ],
+    "temperature": 0.4,
+    "provider_extension": {
+      "unicode": "🌿",
+      "explicit_null": null,
+      "order": [
+        2,
+        1
+      ]
+    }
+  },
+  "normalized": {
+    "model": "offline-fixture",
+    "messages": [
+      {
+        "role": "system",
+        "parts": [
+          {
+            "type": "text",
+            "text": "Treat café as a literal word."
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "tool_calls": [
+          {
+            "id": "tool-1",
+            "type": "function",
+            "function": {
+              "name": "lookup",
+              "arguments": "{}"
+            }
+          }
+        ],
+        "parts": null
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "tool-1",
+        "parts": [
+          {
+            "type": "text",
+            "text": "fixture"
+          }
+        ]
+      }
+    ],
+    "extensions": {
+      "temperature": 0.4,
+      "provider_extension": {
+        "unicode": "🌿",
+        "explicit_null": null,
+        "order": [
+          2,
+          1
+        ]
+      }
+    }
+  },
+  "request_digest": "514b5d17397751b045f8c4b0e36be6fd3d11bd62f94a7133e7a0f14a6fd614d9",
+  "normalized_digest": "d50a40dd9467df3051ab7054583b2780bfa98e73230380f37e9fbbcd14c88d24"
+}

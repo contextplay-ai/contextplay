@@ -1,0 +1,75 @@
+{
+  "release": {
+    "outline": {
+      "instruction": "Extract the topic."
+    },
+    "title": {
+      "instruction": "Write a descriptive title.",
+      "include_audience": true
+    }
+  },
+  "invocation": {
+    "step": "title",
+    "inputs": {
+      "topic": "Keyboard shortcuts",
+      "audience": "beginners"
+    },
+    "request": {
+      "model": "offline",
+      "messages": [
+        {
+          "role": "system",
+          "content": "Write a descriptive title."
+        },
+        {
+          "role": "user",
+          "content": "Audience: beginners"
+        },
+        {
+          "role": "user",
+          "content": "Keyboard shortcuts"
+        }
+      ]
+    },
+    "response": "A practical introduction to keyboard shortcuts for beginners",
+    "release": "93fda5c69e0d3907dcebbe69ef8d4ed471bd6ddd462367e7781cc72787030bb5"
+  },
+  "candidate": {
+    "outline": {
+      "instruction": "Extract the topic."
+    },
+    "title": {
+      "instruction": "Write a short title.",
+      "include_audience": true
+    }
+  },
+  "candidate_request": {
+    "model": "offline",
+    "messages": [
+      {
+        "role": "system",
+        "content": "Write a short title."
+      },
+      {
+        "role": "user",
+        "content": "Audience: beginners"
+      },
+      {
+        "role": "user",
+        "content": "Keyboard shortcuts"
+      }
+    ]
+  },
+  "candidate_revision": "15e40f5ae311e450b3f9e394a88d903bd43956b1195033fa5474040e22b4eff8",
+  "edge": {
+    "😀": "astral",
+    "": "bmp",
+    "order": [
+      null,
+      false,
+      "é"
+    ],
+    "temperature": 0
+  },
+  "edge_digest": "601891d7ef531748a08c2ea83e576540b5498540250d44d15c0393526f7640d1"
+}

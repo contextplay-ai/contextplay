@@ -1,0 +1,2 @@
+# Install from the repository root alongside the local ContextPlay package.
+google-adk==2.16.1

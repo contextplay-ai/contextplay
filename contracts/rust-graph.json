@@ -1,0 +1,153 @@
+{
+  "format": 1,
+  "rust_version": "1.89",
+  "local_manifests": {
+    "contextplay": "Cargo.toml",
+    "contextplay-plan": "crates/contextplay-plan/Cargo.toml",
+    "contextplay-plan-node": "bindings/node/Cargo.toml",
+    "contextplay-plan-python": "bindings/python/Cargo.toml"
+  },
+  "projects": {
+    "Cargo.toml": {
+      "members": [
+        "contextplay",
+        "contextplay-plan"
+      ],
+      "direct": {
+        "contextplay": [
+          "aes-gcm",
+          "anyhow",
+          "axum",
+          "base64",
+          "clap",
+          "contextplay-plan",
+          "ed25519-dalek",
+          "futures-util",
+          "hmac",
+          "reqwest",
+          "rusqlite",
+          "rustix",
+          "serde",
+          "serde_json",
+          "serde_json_canonicalizer",
+          "serde_yaml",
+          "sha2",
+          "tempfile",
+          "tokio",
+          "tokio-postgres",
+          "tower",
+          "tower-http",
+          "uuid",
+          "wait-timeout"
+        ],
+        "contextplay-plan": [
+          "base64",
+          "serde",
+          "serde_json",
+          "serde_json_canonicalizer",
+          "sha2"
+        ]
+      },
+      "default": "be0a75ac3bf9f08f07add46b797356bca38df98ac7f5e8d7a3aa7cbae7028b32",
+      "all_features": "be0a75ac3bf9f08f07add46b797356bca38df98ac7f5e8d7a3aa7cbae7028b32",
+      "unified_pure_packages": [
+        "bumpalo",
+        "futures-core",
+        "futures-sink",
+        "futures-task",
+        "futures-util",
+        "getrandom",
+        "js-sys",
+        "pin-project-lite",
+        "rand_core",
+        "rustversion",
+        "slab",
+        "wasi",
+        "wasm-bindgen",
+        "wasm-bindgen-macro",
+        "wasm-bindgen-macro-support",
+        "wasm-bindgen-shared"
+      ]
+    },
+    "bindings/node/Cargo.toml": {
+      "members": [
+        "contextplay-plan-node"
+      ],
+      "direct": {
+        "contextplay-plan": [
+          "base64",
+          "serde",
+          "serde_json",
+          "serde_json_canonicalizer",
+          "sha2"
+        ],
+        "contextplay-plan-node": [
+          "contextplay-plan",
+          "napi",
+          "napi-build",
+          "napi-derive"
+        ]
+      },
+      "native": "contextplay-plan-node",
+      "default": "bc14edc6bec470c5c8da1a8825a3624eaaf8d276854236e53ef555bb995987b0",
+      "all_features": "bc14edc6bec470c5c8da1a8825a3624eaaf8d276854236e53ef555bb995987b0"
+    },
+    "bindings/python/Cargo.toml": {
+      "members": [
+        "contextplay-plan-python"
+      ],
+      "direct": {
+        "contextplay-plan": [
+          "base64",
+          "serde",
+          "serde_json",
+          "serde_json_canonicalizer",
+          "sha2"
+        ],
+        "contextplay-plan-python": [
+          "contextplay-plan",
+          "pyo3",
+          "pyo3-build-config"
+        ]
+      },
+      "native": "contextplay-plan-python",
+      "default": "091034f1b2fbc93b6940a4931f15a90170ec25d3c20bc3f862ef3a2373bedd13",
+      "all_features": "091034f1b2fbc93b6940a4931f15a90170ec25d3c20bc3f862ef3a2373bedd13"
+    }
+  },
+  "source_lints": {
+    "bindings/node/src/lib.rs": "deny",
+    "bindings/python/src/lib.rs": "forbid",
+    "crates/contextplay-plan/src/lib.rs": "forbid",
+    "crates/contextplay-plan/src/main.rs": "forbid",
+    "src/bin/contextplay-customer.rs": "forbid",
+    "src/bin/contextplay-dispatch.rs": "forbid",
+    "src/bin/contextplay-sidecar.rs": "forbid"
+  },
+  "standalone_pure_packages": [
+    "base64",
+    "block-buffer",
+    "cfg-if",
+    "cpufeatures",
+    "crypto-common",
+    "digest",
+    "generic-array",
+    "itoa",
+    "libc",
+    "memchr",
+    "proc-macro2",
+    "quote",
+    "ryu-js",
+    "serde",
+    "serde_core",
+    "serde_derive",
+    "serde_json",
+    "serde_json_canonicalizer",
+    "sha2",
+    "syn",
+    "typenum",
+    "unicode-ident",
+    "version_check",
+    "zmij"
+  ]
+}

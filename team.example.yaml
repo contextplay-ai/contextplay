@@ -1,0 +1,127 @@
+# Environment variable names only. Use a private PostgreSQL instance and shared private volume.
+# The default pilot uses environment-backed member credentials.
+# To use an organization issuer, follow docs/federation.md. Add federation
+# and replace every static member with an identity mapping in the same edit.
+# Provision a separate issuer public key file for both API and worker.
+# Optional live grant file, relative to this file. Specify both fields to enable.
+# region: us-east
+# Optional signed placement. Set region and enroll before startup (docs/placement.md).
+# placement:
+#   cell: cell-a                # The local destination, never supplied by the client.
+#   authority: lab              # Pinned directory authority.
+#   public_key: "<Base64>"      # Dedicated Ed25519 public key, 32 bytes.
+#   routes: active-1.json       # Relative to this file, read only during installation.
+# source_grants: grants.yaml  # Grant "@slides" separately from named workflows.
+database_env: CONTEXTPLAY_DB_URL
+signing_key_env: CONTEXTPLAY_SIGNING_KEY
+# Enable both for v2 signatures. Provision SDK trust first (docs/signing.md).
+# signing_key_id: pilot_a
+# signing_epoch: 1
+objects: .contextplay/objects
+manifest_seconds: 300
+review_seconds: 3600
+lease_seconds: 60
+poll_ms: 500
+# Optional shared capture limits. Read docs/collector.md before enrollment.
+# Configure all API, worker and collector processes together. Defaults shown.
+# collector:
+#   enabled: false            # First enabled startup pins this scope.
+#   split: false              # Enable with a separate collect listener.
+#   epoch: 1                  # Increment by one to replace a pinned policy.
+#   replaces: {}              # Previous trusted SHA-256 by tenant on rotation.
+#   batches_per_minute: 120   # Shared trailing window with a timing allowance.
+#   events_per_minute: 1200   # Submitted records in accepted batches.
+#   bytes_per_minute: 8388608 # Includes JSON whitespace.
+#   # Registry ciphertext has a separate allowance of the same size, up to 2 MiB per row.
+#   snapshot_bytes: 67108864  # Active encrypted project plus receipt responses.
+#   batch_bytes: 262144       # Uncompressed request maximum, up to 1048576.
+#   batch_events: 128         # Slides has an additional ceiling of 100.
+#   concurrent: 8             # Concurrent captures per process.
+#   per_tenant: 2             # Per tenant and project in that process.
+#   body_timeout_ms: 2000     # Upload deadline.
+#   authority_timeout_ms: 750 # Per live grant or trust read, 1 to 1000.
+#   lock_timeout_ms: 250      # Wait for the project row on a capture.
+# Opt in to server measurements and signed runtime acknowledgements.
+# Read docs/objectives.md. Use matching settings on the API and workers.
+# objectives:
+#   enabled: true
+#   cell: local                # Bounded operator labels, no customer identifiers.
+#   deployment: "0.1.0"       # Defaults to the service package version.
+#   registry_success: 0.9995   # Fraction of eligible requests.
+#   registry_ms: 150           # Read latency target and histogram boundary.
+#   plan_success: 0.95
+#   plan_ms: 500               # Handler duration including server waits.
+#   capture_success: 0.999
+#   capture_ms: 60000          # Server storage entry through commit.
+#   queue_ms: 10000            # Interactive admission through first claim.
+#   short_minutes: 5
+#   long_minutes: 60           # Longer than short_minutes, at most 43200.
+#   min_requests: 20           # Minimum per burn window.
+#   burn_multiple: 14.4        # Both windows must reach this multiple.
+#   buffer: 4096               # Nonblocking pending samples, 1 through 65536.
+#   distribution:
+#     health_seconds: 120      # Pre-publication process activity.
+#     ack_seconds: 60          # Ordinary release acknowledgement deadline.
+#     heartbeat_seconds: 10    # Coalesce repeated signals for one generation.
+#     retention_seconds: 3600  # Greater than health_seconds plus ack_seconds.
+#     max_processes: 128       # Per workflow environment.
+#     max_signals: 10000       # Per tenant and project.
+#     report_limit: 30         # Recent publications before grouping by region.
+# Optional registered release governance. Requires platform.rollout.enabled.
+# governance:
+#   enabled: true
+#   binding_archives: false  # Opt-in, one-way per scope. Upgrade every service and worker first.
+#   followup_seconds: 86400  # Required emergency review window, 1 through 604800 seconds.
+#   exception_seconds: 0    # Max exception lifetime. 0 disables, max 86400.
+#   epoch: 1                 # Increase for each authority policy change.
+#   replaces: {}             # For rotation, map a tenant to its current trusted policy SHA-256.
+# Optional local worker pool. See docs/autoscaling.md before enabling.
+# autoscaling:
+#   enabled: true       # Off by default. The --once worker still claims at most one job.
+#   max_slots: 4        # At most 64 and at most queue.running. Omit for min(8, queue.running).
+#   scale_up_step: 2    # Add 1 through 64 slots at most once per poll interval.
+#   idle_ms: 5000       # Retire idle slots down to one after 1 through 300000 ms.
+# Shared by every API and worker for this project. All values are positive.
+# Drain every project worker before changing scheduler limits.
+queue:
+  # Bounds per tenant and project, including active jobs and expired leases.
+  require_for_runs: false  # When true, use jobs for slide experiments and workflow runs and studies.
+  outstanding_jobs: 128
+  outstanding_bytes: 33554432  # Encrypted request bytes.
+  outstanding_calls: 8192
+  calls_per_minute: 2048  # Rolling reservation window for offline attempts.
+  running_per_tenant: 1
+  # Project-wide leases. A lower batch ceiling leaves room for interactive runs.
+  running: 8
+  running_batch: 4
+  # Deficit round robin grants this many model calls times the tenant weight.
+  quantum_calls: 1
+  retry_seconds: 5  # Retry-After on temporary admission pressure.
+# Each tenant has an independent random AES-256 key. All keys use standard Base64.
+# Optional envelope mode uses a nonempty region above and one envelope block
+# instead of the tenant's direct key. Follow docs/team-keys.md before migration.
+# The envelope path is relative to this file. Pin the exact file digest.
+# Example tenant fields, indented under the tenant name
+#    envelope:
+#      path: private/sandbox-v1.json
+#      key_env: CONTEXTPLAY_SANDBOX_KEK_V1  # Base64 wrapping key from the operator.
+#      key_id: sandbox_v1                 # Unique for this scope.
+#      epoch: 1                           # Increase on every rewrap.
+#      sha256: "<operator-verified digest>"
+tenants:
+  - name: sandbox
+    queue_weight: 1  # Integer 1 through 100. Default 1.
+    key_env: CONTEXTPLAY_SANDBOX_KEY
+    members:
+      - actor: author
+        token_env: CONTEXTPLAY_AUTHOR_TOKEN
+        roles: [viewer, editor, payload, replay, labeler]
+      - actor: reviewer
+        token_env: CONTEXTPLAY_REVIEWER_TOKEN
+        roles: [viewer, payload, reviewer, publisher]
+      # Add dedicated governance authorities when enabling the policy. A binding
+      # owner needs both payload and binding_owner and lists exact owned bindings.
+      # - actor: analyst
+      #   token_env: CONTEXTPLAY_ANALYST_TOKEN
+      #   roles: [viewer, payload, binding_owner]
+      #   owns_bindings: [research/analysis/analyze]

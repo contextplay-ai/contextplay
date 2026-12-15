@@ -1,0 +1,12 @@
+# Optional delivery settings for synthetic observations.
+# The sink endpoint and collector credential remain in application configuration.
+capacity: 128                 # Pending events, in addition to one in-flight batch
+batch: 32                     # Maximum export events per request
+max_event_bytes: 65536        # Maximum encoded event body
+max_queue_bytes: 1048576      # Sum of pending primary and fallback event bytes
+max_batch_bytes: 524288       # Maximum sampled event bytes per network batch
+required: false               # When true, acknowledge before inference and before returning success
+acknowledgement_seconds: 1.0
+late_error_capacity: 0        # Enable explicitly to retain recent lost failure metadata
+late_error_bytes: 65536
+late_error_seconds: 60.0

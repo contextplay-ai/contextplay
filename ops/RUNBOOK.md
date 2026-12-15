@@ -1,0 +1,24 @@
+# Repository operations
+
+## Prepare a candidate locally
+
+1. Read the [verification prerequisites](../README.md#verify). Install from the locks and run the [CI suites](../docs/ci.md).
+2. Run `.venv/bin/python tests/repository.py` to check source paths, documentation links, action pins and merge policy. Review the file list and contents before distribution. These structural checks do not detect every secret.
+3. Create a clean ZIP with `python3 scripts/package_source.py output/contextplay-source.zip`. Extract to a fresh directory and run verification there. The archive omits local evidence, state, credentials directories and original design attachments.
+4. Compare artifacts with `shasum -a 256 -c SHA256SUMS` inside the package directory. Validate the selected commit and signer independently for [restricted hosts](../docs/restricted-host.md).
+
+## Protect main after repository setup
+
+[The ruleset](main.ruleset.json) is an unapplied GitHub.com branch policy. The file alone has no effect. It requires linear history, a pull request, one independent approval after the latest push, resolved review conversations and an up-to-date **Required checks** result from GitHub Actions. It dismisses stale approvals and blocks deletion and force pushes. There are no bypass actors.
+
+Before enabling it, confirm that the repository supports rulesets, that another reviewer has access and that squash or rebase merging is enabled. A solo maintainer cannot self-approve. Assign real organization teams as code owners for workflows and release infrastructure before enabling mandatory owner review. Keep default workflow token permissions read-only and disable Actions approval of pull requests. Use hosted runners for untrusted contributions.
+
+Once an owner authorizes setup, complete the first reviewed import and verify CI on the default branch. Check that the check run has the name `Required checks` and its app is `github-actions` with ID `15368`. Review inherited rules first. An administrator can use GitHub's [repository ruleset API](https://docs.github.com/en/rest/repos/rules#create-a-repository-ruleset) to create the policy from the JSON, or update an existing ruleset by ID. Re-read the effective rules for `main`. Avoid duplicate rulesets.
+
+Use a disposable PR to verify blocking on a failed job, missing review and unresolved conversation. Push a fix and confirm the stale review is dismissed. Require a new approval, rerun on the latest base and verify the merge queue event if enabled. Record the run URL and policy ID. See [GitHub ruleset behavior](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
+
+## Release and recovery
+
+The [package workflow](../.github/workflows/package.yml) produces a checksummed candidate after verification. A tag name alone does not establish that the commit came from reviewed main. Check ancestry and protect release tags before relying on them. Distribution, signing and deployment require a separately authorized environment. No registry tokens are needed here.
+
+For a failed candidate, keep the existing version active, open a correction through the same review path, and build a fresh artifact. For an incident involving a running installation, follow [release governance](../docs/governance.md), [backup and restore](../docs/operations.md) and [recovery drills](../docs/deployment.md). Preserve the independent recovery checkpoint and stop writers before restoring.

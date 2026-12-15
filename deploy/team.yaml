@@ -1,0 +1,27 @@
+# Credentials are injected from individually mounted files by contextplay-start.
+database_env: CONTEXTPLAY_DB_URL
+signing_key_env: CONTEXTPLAY_SIGNING_KEY
+objects: /var/lib/contextplay/objects
+manifest_seconds: 300
+review_seconds: 3600
+lease_seconds: 60
+poll_ms: 500
+tenants:
+  - name: sandbox
+    key_env: CONTEXTPLAY_SANDBOX_KEY
+    members:
+      - actor: author
+        token_env: CONTEXTPLAY_AUTHOR_TOKEN
+        roles: [viewer, editor, payload, replay, labeler]
+      - actor: reviewer
+        token_env: CONTEXTPLAY_REVIEWER_TOKEN
+        roles: [viewer, payload, reviewer]
+      - actor: publisher
+        token_env: CONTEXTPLAY_PUBLISHER_TOKEN
+        roles: [viewer, publisher]
+      - actor: operator
+        token_env: CONTEXTPLAY_OPERATOR_TOKEN
+        roles: [operator]
+      - actor: runtime
+        token_env: CONTEXTPLAY_RUNTIME_TOKEN
+        roles: [runtime]

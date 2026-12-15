@@ -1,0 +1,51 @@
+name: Extended verification
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '27 4 * * 1'
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: extended-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  LANGSMITH_TRACING: 'false'
+  LANGCHAIN_TRACING_V2: 'false'
+  RUST_BACKTRACE: '1'
+
+jobs:
+  extended:
+    name: Full offline integration suite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-contextplay
+        with:
+          postgres: 'true'
+      - name: Install Chromium and WebKit
+        run: bash scripts/ci/setup-browser.sh
+      - name: Run complete local verification
+        run: bash scripts/verify.sh --compose --browsers
+
+  frameworks:
+    name: Six standalone tracks and native integrations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-contextplay
+      - name: Test isolated framework environments
+        run: bash scripts/ci/frameworks.sh

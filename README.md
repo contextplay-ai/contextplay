@@ -1,0 +1,153 @@
+# ContextPlay
+
+**Change one prompt. See what changes downstream.**
+
+ContextPlay lets you inspect the context behind a model call, try an edit in isolation, then run the same edit through the whole workflow. Compare outputs, tool activity, and cost before deciding whether to keep the change.
+
+[Quick start](#run-locally) · [Interactive guide](site/README.md) · [Examples](examples/standalone.md) · [Handbook](docs/README.md) · [CI and releases](docs/ci.md)
+
+## Your first experiment
+
+A survey team has a two-step workflow. The first step extracts a tide time. The second writes instructions for the field team. Change **Open** to **Close** and run either experiment first.
+
+| Run | Steps executed | Candidate |
+| --- | --- | --- |
+| This prompt | Writer | Close the survey gate at 06:40. |
+| Full workflow | Extract → Writer | Close the survey gate at 06:40. |
+
+The same answer can hide very different work. Inspect each trace to see exactly what ran. Add `--compare` to include the original answer. No recorded history, model key or server is required for this example.
+
+```sh
+uv sync --locked --python 3.13
+cargo build --locked -p contextplay-plan
+.venv/bin/python scripts/replay.py langgraph prompt
+.venv/bin/python scripts/replay.py langgraph workflow --compare
+```
+
+Read the [standalone LangGraph application](examples/langgraph/standalone/chain.py) beside its [replay profile](examples/langgraph/standalone/replay.yaml). The app has no ContextPlay imports. Follow the [walkthrough](examples/replay.md) to change the input, save a synthetic handoff or try a different framework.
+
+## Run locally
+
+Use Rust 1.89 or newer, Python 3.11 or newer, and uv. The standalone replay launcher needs CPython 3.12+. Start from this directory. The first install needs network access for dependencies.
+
+```sh
+uv sync --locked
+cargo run --locked -- serve
+```
+
+Open [ContextPlay on localhost](http://127.0.0.1:8417). No web build, account, model key or database server is required. The server creates a SQLite file in `.contextplay/`. The default settings are in [config.yaml](config.yaml). Paths resolve from the YAML directory.
+
+## Learn with runnable examples
+
+For an existing application, [install only the SDK and adapters you use](docs/python-install.md). The base Python wheel works without a graph framework. See the [experiment isolation contract](docs/experiment-isolation.md) for callback and comparison behavior.
+
+Start with [24 independent scripts](examples/standalone.md). Each runs as an ordinary Python or framework application. After installing the SDK, add observation by changing the command only. With the default project environment on CPython 3.12 or newer, try both runs.
+
+```sh
+.venv/bin/python examples/langgraph/standalone/team.py
+.venv/bin/python scripts/observe.py langgraph examples/langgraph/standalone/team.py
+```
+
+The answer is identical. The observer records the graph, three model entries and one tool entry. See the [separate folder for each framework](examples/README.md) and [isolated-file checks](docs/standalone-tests.md).
+
+### Optional museum replay lab
+
+Explore [24 instrumented examples](examples/README.md#optional-lab-for-prompt-editing-and-replay). Start with the [Python SDK](examples/python/quickstart.py), then choose [LangGraph](examples/langgraph/README.md), [LangChain](examples/langchain/README.md), [Deep Agents](examples/deepagents/README.md), [Google ADK](examples/adk/README.md) or [CrewAI](examples/crewai/README.md). The lessons use real framework execution with synthetic responses. They run independently of the studio server.
+
+```sh
+uv sync --locked
+.venv/bin/python -m examples.python.quickstart
+.venv/bin/python -m examples.langgraph.api team --scope prompt --compare
+.venv/bin/python -m examples.langgraph.api team --scope workflow --compare
+```
+
+The same edit reaches the writer in both runs. Only the full team reads the exhibit catalog and stages a message.
+
+Run `.venv/bin/python -m examples.matrix langgraph --exercise` to check each lesson against your installed framework. The [compatibility table](examples/STARTUP.md) shows which versions passed, which workflows were blocked and how to use the [Python startup checks](docs/adapter-startup.md) in your application.
+
+For applications written in [Go](examples/go/README.md) or [Java](examples/jvm/README.md), follow the four additional museum lessons in each language. They show how to observe your own callbacks and provider attempts without sending data. See the [package and team guide](docs/remote-clients.md) for explicit export.
+
+## Investigate an analysis step
+
+Open the research workflow and select Analysis. Change the first system prompt to “Separate observations from assumptions.” Keep the query as `battery storage`. The example uses synthetic responses so you can inspect propagation offline. Compare with the original to see the first changed step, output, usage and staged effects. A full run supplies verified upstream outputs for a subsequent isolated test. You can also supply explicit upstream values.
+
+| Scope | What executes for this example | Calls per arm |
+| --- | --- | ---: |
+| Prompt | Analyze once | 1 |
+| Agent | Analyze, then verify | 2 |
+| Downstream | Analysis, Writing and Editing | 4 |
+| Workflow | Both branches feeding Analysis and all descendants | 8 |
+
+Explore the [workflow manifest](workflows/research.yaml), [runtime guide](docs/runtime.md) and [CLI walkthrough](docs/platform-cli.md). Run a matrix over a development dataset, optionally rerank with a selection split and evaluate the frozen winner once on the holdout. Promotion requires separate review. The service never sends a slide or research report to an external recipient.
+
+## Try the slide experiment
+
+Open [Slides Studio](http://127.0.0.1:8417/slides.html) to run the original companion example.
+
+To start without a saved example, set `seed_demo_invocation: false` before opening a fresh project. Use direct inputs for prompt runs and the brief for workflow runs. Both actions can run first.
+
+The recorded title is **A practical introduction to keyboard shortcuts for beginners**. The short instruction is already in the editor.
+
+1. Choose **Run this prompt** to generate “Keyboard shortcuts for beginners” in one call.
+2. Enable **Compare with baseline** and choose **Run full workflow**. Both runs start at the brief. The original title uses 60 characters. The draft uses 32 and fits the 36-character layout budget.
+3. Turn off **Include audience** and evaluate the shorter wording. It fits but loses the audience. The holdout gate blocks it.
+4. Save a version, evaluate it on the holdout, then review the evidence in **Versions**. The local production channel is a synthetic pointer. A rollback advances the generation again.
+
+The offline profile recognizes three instructions. Layout is a character-count heuristic. For free-form instructions with an installed local model, see the [Ollama profile](docs/adapters.md#opt-in-local-model-experiment). The Python and TypeScript SDKs also support caller-owned renderers, providers and workflows.
+
+## Use the same engine from a terminal
+
+```sh
+target/debug/contextplay platform show
+target/debug/contextplay platform show research branches
+target/debug/contextplay platform --help
+# Slides Studio compatibility commands
+target/debug/contextplay replay --dry-run
+target/debug/contextplay replay
+target/debug/contextplay replay --mode workflow --compare
+echo '{"topic":"Colors","audience":"artists"}' | target/debug/contextplay replay --inputs -
+target/debug/contextplay search
+target/debug/contextplay evaluate --compare --check
+```
+
+## Verify
+
+Use Node 24 or newer for the kit’s TypeScript examples. Install npm and PostgreSQL 15 or newer with `initdb`, `pg_ctl`, `psql`, `pg_dump` and `pg_restore` on PATH. Use an unprivileged account. The tests create temporary clusters with private sockets. They do not use a running database.
+
+```sh
+uv sync --locked
+npm ci --prefix sdk/typescript
+scripts/verify.sh
+```
+
+[The verification script](scripts/verify.sh) builds the Rust workspace and runs the Rust, Python, TypeScript, CLI, worker signature, documentation, repository policy and PostgreSQL suites. It exercises both orderings with an empty history, a provider timeout, durable dispatch accounting, a withdrawn source grant, simultaneous tenants, signing key changes, weighted queue admission, forced worker exits on either side of commit and deletion checks during restore. Optional framework dependencies are covered in the [integration test guide](docs/integrations.md).
+
+For a larger local check, add the following switches together or individually.
+
+```sh
+scripts/verify.sh --native --packages --compose --browsers --remote
+```
+
+* `--handoff` adds the independent appendix checks for maintainers with the [original design materials](docs/sources.md). The regular build uses [public contracts](docs/kit-public.md).
+* `--remote` verifies the [Go and Java clients](docs/remote-clients.md). Install Go 1.22 or later with race detection and a C compiler, plus JDK 25 or later. The tests use loopback and disposable PostgreSQL data.
+* `--native` builds and exercises the Python and Node native planner and renderer bindings and installs their [optional packages](docs/native-packages.md) in disposable environments on compatible glibc Linux x86-64 and macOS arm64 hosts.
+* `--packages` builds the Python wheel and npm archive, verifies a disposable signed distribution, tests authenticated socket clients, installs the SDKs in a temporary directory and checks the slide fixture and shared planner and renderer cases.
+* `--compose` validates the private pilot configuration and checks the recovery logic without starting containers. On a local Linux Docker engine, run `.venv/bin/python deploy/drill.py` for [two disposable recovery trials](docs/deployment.md#automated-local-drill) with real queues, signed workers, backup and restore.
+* `--browsers` exercises the UI with Chromium and WebKit and checks the team UI against PostgreSQL. Install Python Playwright, cryptography 40 or newer and both browsers first. The [organization sign-in test](docs/identity-browser-tests.md) uses an ephemeral issuer on loopback. Set `PLAYWRIGHT_PYTHON` if its interpreter differs from `python3`.
+
+For Rust changes, run `cargo fmt --all -- --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`.
+
+## Repository map
+
+| Path | Start here when you want to… |
+| --- | --- |
+| [site](site/) | Explore the interactive docs offline or serve them on localhost |
+| [docs](docs/README.md) | Follow a learning path or look up a contract |
+| [examples](examples/README.md) | Run a single file, then try a tool or a multi-agent team |
+| [src](src/) and [crates](crates/) | Inspect the Rust application and deterministic planner |
+| [sdk](sdk/) and [bindings](bindings/) | Integrate Python, TypeScript, Go or JVM apps |
+| [web](web/) and [workflows](workflows/) | Explore the studio and research workflow |
+| [contracts](contracts/) and [tests](tests/) | Check schemas, parity and end-to-end behavior |
+| [ops](ops/RUNBOOK.md) and [deploy](deploy/) | Review branch rules, package a build or rehearse recovery |
+
+See [what changed](docs/changelog.md), the [platform design](docs/platform-architecture.md), [local verification](docs/verification.md) and [independent review](docs/acceptance-review.md) for coverage and open issues. The default workspace runs synthetic examples locally. The authenticated team service is a pilot. Production capacity and model quality need separate testing.

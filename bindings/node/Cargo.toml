@@ -1,0 +1,20 @@
+[package]
+name = "contextplay-plan-node"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+publish = false
+
+[workspace]
+
+[lib]
+name = "contextplay_plan_node"
+crate-type = ["cdylib"]
+
+[dependencies]
+contextplay-plan = { path = "../../crates/contextplay-plan" }
+napi = { version = "3.17.0", default-features = false, features = ["napi8"] }
+napi-derive = "3"
+
+[build-dependencies]
+napi-build = "2.7.0"

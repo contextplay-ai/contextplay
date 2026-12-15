@@ -1,0 +1,111 @@
+[
+  {
+    "format": "contextplay-plan-v1",
+    "ok": true,
+    "actions": [],
+    "inferences": -1
+  },
+  {
+    "format": "contextplay-plan-v1",
+    "ok": true,
+    "actions": [
+      {
+        "kind": "infer_one",
+        "patch": {
+          "binding": "slides/title",
+          "slot": "title.instruction",
+          "expected": "expected",
+          "value": "new"
+        }
+      }
+    ],
+    "inferences": 2
+  },
+  {
+    "format": "contextplay-plan-v1",
+    "ok": true,
+    "actions": [
+      {
+        "kind": "execute_tool",
+        "patch": {
+          "binding": "slides/title",
+          "slot": "title.instruction",
+          "expected": "expected",
+          "value": "new"
+        }
+      }
+    ],
+    "inferences": 1
+  },
+  {
+    "format": "contextplay-plan-v1",
+    "ok": true,
+    "actions": [
+      {
+        "kind": "infer_one",
+        "patch": null
+      }
+    ],
+    "inferences": 1
+  },
+  {
+    "format": "contextplay-plan-v1",
+    "ok": true,
+    "actions": [
+      {
+        "kind": "infer_one",
+        "patch": {
+          "unexpected": "value"
+        }
+      }
+    ],
+    "inferences": 1
+  },
+  {
+    "format": "contextplay-plan-v1",
+    "ok": true,
+    "actions": [
+      {
+        "kind": "run_root",
+        "build": "v1",
+        "patch": null
+      },
+      {
+        "kind": "run_root",
+        "build": "v2",
+        "patch": {
+          "binding": "slides/title",
+          "slot": "title.instruction",
+          "expected": "expected",
+          "value": "new"
+        }
+      }
+    ],
+    "inferences": 4
+  },
+  {
+    "format": "contextplay-plan-v1",
+    "ok": true,
+    "actions": [
+      {
+        "kind": "infer_one",
+        "patch": {
+          "binding": "slides/title",
+          "slot": "title.instruction",
+          "expected": "expected",
+          "value": "new"
+        }
+      },
+      {
+        "kind": "infer_one",
+        "patch": {
+          "binding": "slides/title",
+          "slot": "title.instruction",
+          "expected": "expected",
+          "value": "new"
+        }
+      }
+    ],
+    "inferences": 2
+  }
+]

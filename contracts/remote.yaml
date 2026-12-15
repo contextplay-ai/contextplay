@@ -1,0 +1,28 @@
+# Project-relative live HTTP operations. Each row is method, route, accepted status.
+# All POSTs take JSON and an Idempotency-Key. Transitions also require If-Match.
+# The kit OpenAPI is a distinct transport profile and is never a fallback.
+version: 1
+required: [project_scope, bearer, idempotency, conditional_write]
+operations:
+  workspace: [GET, workspace, 200]
+  draft: [POST, drafts, 200]
+  preview: [POST, 'replays:plan', 200]
+  run: [POST, experiments, 200]
+  experiment: [GET, 'experiments/{id}', 200]
+  invocation: [GET, 'invocations/{id}', 200]
+  capture: [POST, 'events:batch', 200]
+  version: [POST, versions, 200]
+  evaluate: [POST, evaluations, 200]
+  manifest: [GET, channels/production/manifest, 200]
+  transition: [POST, channels/production/transitions, 200]
+  enqueue: [POST, jobs, 202]
+  job: [GET, 'jobs/{id}', 200]
+  cancel: [POST, 'jobs/{id}/cancel', 200]
+  workflow: [GET, 'platform/workflows/{workflow}', 200]
+  planWorkflow: [POST, 'platform/workflows/{workflow}/plans', 200]
+  runWorkflow: [POST, 'platform/workflows/{workflow}/runs', 200]
+  getRun: [GET, 'platform/workflows/{workflow}/runs/{id}', 200]
+  enqueueWorkflow: [POST, 'platform/workflows/{workflow}/jobs', 202]
+  # Explicit metadata batches and their projected graph. These routes do not start a replay.
+  observeWorkflow: [POST, 'platform/workflows/{workflow}/observations', 200]
+  observedGraph: [GET, 'platform/workflows/{workflow}/graphs/{id}', 200]

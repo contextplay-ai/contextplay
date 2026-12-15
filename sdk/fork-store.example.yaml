@@ -1,0 +1,8 @@
+# Optional encrypted storage for paused native test workflows. Enable in operator-owned settings.
+enabled: false
+# Relative paths resolve beside this file. Provision the parent with mode 0700 on local disk.
+database: ../.contextplay/forks/paused.sqlite3
+# Generate a dedicated 32-byte key and inject it as canonical standard Base64.
+encryption_key_env: CONTEXTPLAY_FORK_STORE_KEY
+# Per-pause strict JSON plaintext limit before encryption. Accepted range is 1–16777216 bytes.
+max_payload_bytes: 4194304

@@ -1,0 +1,42 @@
+# Place in its own mode-0700 directory. Keep each signing seed with its role.
+listen: 127.0.0.1:8460
+database: control.sqlite
+signing_key_env: CONTEXTPLAY_CUSTOMER_CONTROL_KEY
+tenant: sandbox
+project: studio
+region: local
+operators:
+  operator: REPLACE_WITH_OPERATOR_BASE64_ED25519_PUBLIC_KEY
+workers:
+  customer-slides:
+    public_key: REPLACE_WITH_WORKER_BASE64_ED25519_PUBLIC_KEY
+    inventory:
+      # Use the reviewed measurements from customer_worker.py --describe.
+      application: &application '0000000000000000000000000000000000000000000000000000000000000000'
+      cli: &cli '0000000000000000000000000000000000000000000000000000000000000000'
+      framework: contextplay-0.1.0
+      codec: slides-v1
+      cpu: 1
+      memory_mb: 1024
+      slots: 1
+# Copy each authorized task as a standalone mapping to the operator client.
+tasks:
+  - application: *application
+    cli: *cli
+    framework: contextplay-0.1.0
+    codec: slides-v1
+    cpu: 1
+    memory_mb: 1024
+    # Replace these with one approved artifact hash and the policy hash.
+    artifact: '0000000000000000000000000000000000000000000000000000000000000000'
+    policy: '0000000000000000000000000000000000000000000000000000000000000000'
+    policy_expires_at: 1  # Match the worker policy. Expired until configured.
+    scope: prompt
+    compare: false
+    max_calls: 1  # Workflow takes two. Comparison doubles either count.
+# Heartbeats refresh availability. Grants have an independent fixed expiry.
+heartbeat_seconds: 10
+lease_seconds: 60
+max_attempts: 2
+max_running: 1
+max_jobs: 128  # Includes terminal jobs and their idempotency receipts.

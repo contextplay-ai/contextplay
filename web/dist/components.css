@@ -1,0 +1,26 @@
+/* Branch context and server-rendered change evidence in the Versions dialog. */
+.component-panel { margin-bottom: 20px; }
+.component-panel h3, .component-panel .badge, dialog:has(.component-impact,.component-changes) {
+  overflow-wrap: anywhere;
+}
+.component-panel .card-body { gap: 8px; }
+.component-impact {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 12px;
+  background: var(--canvas);
+  min-width: 0;
+}
+.component-impact .rows { margin-top: 10px; max-height: min(34vh, 320px); overflow: auto; font-size: 13px; }
+.component-impact .rows .meta { margin-bottom: 4px; }
+.component-changes article { margin: 10px 0 14px; }
+.component-changes .control-pair { margin-top: 8px; }
+.component-changes .control-pair > div { min-width: 0; }
+.component-changes pre { padding: 9px; margin-top: 3px; }
+.component-changes .before pre { background: #fff2f5; border-color: #f2dce4; }
+.component-changes .after pre { background: #eaf8f1; border-color: #d9eee5; }
+#dialog:has(.component-changes,.component-impact) .card-body { grid-template-columns: minmax(0,1fr); }
+@media (max-width: 540px) {
+  .component-changes .control-pair { grid-template-columns: minmax(0,1fr); }
+  .component-panel .card-head .btn { width: 100%; }
+}

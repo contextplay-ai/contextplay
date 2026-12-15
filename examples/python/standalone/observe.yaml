@@ -1,0 +1,10 @@
+# The shipping examples already define these functions. Replace the keys with
+# your own function names to label them without editing application source.
+python:
+  script:
+    model: model
+    extract: model
+    write: model
+    lookup: tool
+    researcher: agent
+    writer: agent

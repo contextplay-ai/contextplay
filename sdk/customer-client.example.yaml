@@ -1,0 +1,8 @@
+# Store the operator seed only in this identity's environment.
+url: http://127.0.0.1:8460
+tenant: sandbox
+project: studio
+region: local
+actor: operator
+signing_key_env: CONTEXTPLAY_CUSTOMER_OPERATOR_KEY
+control_public_key: REPLACE_WITH_INDEPENDENTLY_PINNED_BASE64_ED25519_PUBLIC_KEY

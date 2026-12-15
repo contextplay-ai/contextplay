@@ -1,0 +1,35 @@
+# Optional, explicitly initialized ledger. Keep this YAML and its parent private.
+# Use one new campaign and database together. All relative paths start beside this file.
+database: ./receipts/campaign.sqlite3
+# To keep accounting independent of restored client files, replace database above
+# with the following mapping for a NEW campaign. Provision the authority first.
+# postgres:
+#   socket_dir: /absolute/path/to/private/socket-directory
+#   # Optional checkpoint directory. Keep it private and outside the database backup.
+#   witness_dir: /absolute/path/to/private/witness-directory
+#   # Optional SHA-256 from contextplay_dispatch.quota_pin. Install all rules first.
+#   # The first pinned initialization freezes the catalog, including an empty one.
+#   quota_sha256: "<approved lowercase quota digest>"
+#   port: 5432
+#   dbname: contextplay
+#   user: dispatch_runtime
+#   authority_id: "<independently recorded lowercase UUIDv4>"
+tenant: sandbox
+project: studio
+workflow: slides
+campaign: local-evidence-1
+# The ledger checks all three fields. Only the host selects the destination.
+provider: ollama-loopback
+model: qwen2.5:0.5b
+endpoint: http://127.0.0.1:11434/api/chat
+# Hard totals across all workers and arms, including unknown outcomes.
+max_calls: 20
+max_tokens: 50000
+max_units: 65000
+# Synthetic integer units, not a provider price list.
+input_units_per_token: 1
+output_units_per_token: 4
+# Allow time to finish the bounded call and confirm usage.
+lease_seconds: 90
+# Raw 32-byte Base64 Ed25519 public key only. Hold the private seed separately.
+reconcile_key_env: CONTEXTPLAY_RECONCILE_PUBLIC_KEY

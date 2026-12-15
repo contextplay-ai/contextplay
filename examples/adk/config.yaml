@@ -1,0 +1,6 @@
+# Synthetic input shared by both scopes. No service or key is required.
+exhibit: Orbit
+room: Hall B
+opening: "10:30"  # Local museum time, HH:MM
+prefix: "Visitor information: "  # Unchanged release
+draft: "Today: "                 # Only the answer binding changes

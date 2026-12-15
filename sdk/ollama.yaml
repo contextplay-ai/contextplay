@@ -1,0 +1,21 @@
+# Opt-in example. Start Ollama and install this model locally before running.
+endpoint: http://127.0.0.1:11434/api/chat
+model: qwen2.5:0.5b
+# Prompt uses one call and workflow uses two. A comparison doubles those counts.
+max_calls: 4
+max_output_tokens: 96
+context_tokens: 2048
+timeout_seconds: 60
+layout_limit: 36
+# Synthetic slide inputs. This profile has no access to Studio fixtures or credentials.
+brief: "Keyboard shortcuts: Use the keys to navigate faster."
+audience: "beginners"
+title_instruction: "Return one descriptive slide title about the topic for the audience. Include the audience. Return only the title."
+draft_instruction: "Write a short slide title about the topic for the audience. Include the audience. Return only the title."
+# Optional durable per-call accounting. Provision a ledger with the operator CLI first.
+# Both paths are absolute and controlled by the application operator.
+# dispatch:
+#   executable: /absolute/path/contextplay-dispatch
+#   config: /absolute/path/campaign.yaml
+#   # Optional independently provisioned SHA-256 of the exact policy file.
+#   config_sha256: "<64 lowercase hex digits>"

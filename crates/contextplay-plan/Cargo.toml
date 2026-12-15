@@ -1,0 +1,13 @@
+[package]
+name = "contextplay-plan"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+base64 = "0.22"
+sha2 = "0.10"
+serde_json_canonicalizer = "0.4.1"

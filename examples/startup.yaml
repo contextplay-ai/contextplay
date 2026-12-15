@@ -1,0 +1,157 @@
+# Trusted local museum fixture. The HTTP request never controls these pins or imports.
+# These are exact package versions and admitted Python major.minor versions.
+provider: museum-offline
+call_type: model
+mutable: false
+recursion_guard: contextvar
+stream_mode: none
+retry_owner: none
+renderer_revision: museum-v1
+
+tracks:
+  python:
+    adapter: python
+    package: contextplay
+    version: "0.1.0"
+    python_versions: &base_python ["3.11", "3.12", "3.13", "3.14"]
+    hooks: [provider_request]
+    lessons:
+      prompt: &python_model
+        hooks: [before_model, provider_request, after_model]
+      chain: *python_model
+      tools: &python_tools
+        hooks: [on_step_enter, provider_request, before_tool, after_tool]
+      team: *python_tools
+  langgraph:
+    adapter: langgraph
+    package: langgraph
+    version: "1.3.3"
+    python_versions: *base_python
+    hooks: [on_step_enter, provider_request]
+    observe:
+      - contextplay.integrations.langgraph:capture_node
+      - langgraph.config:get_config
+      - langgraph.runtime:get_runtime
+    workflow:
+      - langgraph.graph:StateGraph.add_node
+      - langgraph.graph:StateGraph.add_edge
+      - langgraph.graph:StateGraph.compile
+      - langgraph.graph.state:CompiledStateGraph.ainvoke
+    lessons:
+      chain:
+        workflow: [contextplay.integrations.langgraph:discover]
+      tools:
+        workflow: [langgraph.prebuilt:ToolNode.ainvoke, langchain_core.tools:tool]
+        hooks: &graph_tool_hooks [on_step_enter, provider_request, before_tool, after_tool]
+      team:
+        hooks: *graph_tool_hooks
+        workflow:
+          - langgraph.prebuilt:ToolNode.ainvoke
+          - langchain_core.tools:tool
+          - langgraph.checkpoint.memory:InMemorySaver
+          - langgraph.graph.state:CompiledStateGraph.aget_state
+          - langgraph.graph.state:CompiledStateGraph.aupdate_state
+          - contextplay.integrations.langgraph:fork_checkpoint
+  langchain:
+    adapter: langchain
+    package: langchain
+    version: "1.7.0"
+    python_versions: &native_python ["3.13"]
+    hooks: &model_hooks [before_model, provider_request, after_model]
+    observe: &middleware_checks
+      - langchain.agents.middleware:AgentMiddleware.wrap_model_call
+      - contextplay.integrations.langchain:CaptureMiddleware.wrap_model_call
+    workflow:
+      - langchain.agents:create_agent
+      - langchain_core.language_models.chat_models:BaseChatModel.invoke
+    lessons:
+      chain:
+        workflow: [langchain_core.runnables:RunnableLambda.invoke]
+      tools: &middleware_tools_lesson
+        hooks: &model_tool_hooks [before_model, provider_request, after_model, before_tool, after_tool]
+        observe: &middleware_tools
+          - langchain.agents.middleware:AgentMiddleware.wrap_tool_call
+          - contextplay.integrations.langchain:CaptureMiddleware.wrap_tool_call
+        workflow: [langchain_core.tools:tool]
+      team: *middleware_tools_lesson
+  deepagents:
+    adapter: deepagents
+    package: deepagents
+    version: "0.7.53"
+    python_versions: *native_python
+    additional_packages: {langchain: "1.7.0"}
+    hooks: *model_hooks
+    observe: *middleware_checks
+    workflow:
+      - deepagents:create_deep_agent
+      - langchain_core.language_models.chat_models:BaseChatModel.invoke
+    lessons:
+      tools:
+        hooks: *model_tool_hooks
+        observe: *middleware_tools
+        workflow: [langchain_core.tools:tool, contextplay.integrations.deepagents:approved_read]
+      team:
+        hooks: *model_tool_hooks
+        observe: *middleware_tools
+        workflow: [langchain_core.tools:tool, contextplay.integrations.deepagents:instrument]
+  adk:
+    adapter: google-adk
+    package: google-adk
+    version: "2.16.1"
+    python_versions: *native_python
+    hooks: [before_model, provider_request, after_model, on_error]
+    observe:
+      - contextplay.integrations.google_adk:Callbacks.before_model_callback
+      - contextplay.integrations.google_adk:Callbacks.after_model_callback
+      - contextplay.integrations.google_adk:Callbacks.on_model_error_callback
+      - contextplay.integrations.google_adk:Callbacks.observe_events
+    # ADK binds these callbacks using Pydantic model fields.
+    callback_fields: [before_model_callback, after_model_callback, on_model_error_callback]
+    workflow:
+      - google.adk.agents:LlmAgent
+      - google.adk.models:BaseLlm.generate_content_async
+      - google.adk.runners:InMemoryRunner.run_async
+    lessons:
+      chain:
+        workflow: [google.adk.agents:SequentialAgent]
+      tools: &adk_tools_lesson
+        hooks: &adk_tool_hooks [before_model, provider_request, after_model, before_tool, after_tool, on_error]
+        observe: &adk_tools
+          - contextplay.integrations.google_adk:Callbacks.before_tool_callback
+          - contextplay.integrations.google_adk:Callbacks.after_tool_callback
+        callback_fields: &adk_tool_fields [before_tool_callback, after_tool_callback]
+      team:
+        hooks: *adk_tool_hooks
+        observe: *adk_tools
+        callback_fields: *adk_tool_fields
+        workflow: [google.adk.agents:SequentialAgent, google.adk.events:Event]
+  crewai:
+    adapter: crewai
+    package: crewai
+    version: "1.15.52"
+    python_versions: *native_python
+    additional_packages: {openai: "2.54.0"}
+    hooks: [on_run_start, on_step_enter, before_model, provider_request, after_model, on_error, on_run_end]
+    observe:
+      - contextplay.integrations.crewai:Listener.handle
+      - contextplay.integrations.crewai:listen
+      - crewai.events:crewai_event_bus._register_inline_handler
+      - crewai.events:crewai_event_bus.off
+      - crewai.events:CrewKickoffStartedEvent
+      - crewai.events:CrewKickoffCompletedEvent
+      - crewai.events:CrewKickoffFailedEvent
+      - crewai.events:TaskStartedEvent
+      - crewai.events:LLMCallStartedEvent
+      - crewai.events:LLMCallCompletedEvent
+    workflow:
+      - crewai:Crew.kickoff
+      - crewai:Agent
+      - crewai:Task
+      - crewai.llms.providers.openai.completion:OpenAICompletion
+      - openai:OpenAI
+    lessons:
+      tools: &crew_tools_lesson
+        hooks: [on_run_start, on_step_enter, before_model, provider_request, after_model, before_tool, after_tool, on_error, on_run_end]
+        observe: [crewai.events:ToolUsageStartedEvent, crewai.events:ToolUsageFinishedEvent]
+        workflow: [crewai.tools:tool]
+      team: *crew_tools_lesson

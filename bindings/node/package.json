@@ -1,0 +1,11 @@
+{
+  "name": "contextplay-plan-native",
+  "version": "0.1.0",
+  "description": "Optional local ContextPlay planner and renderer for Node.js",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": { "node": ">=20" },
+  "main": "./index.cjs",
+  "exports": "./index.cjs",
+  "files": ["index.cjs", "contextplay_plan.node"]
+}

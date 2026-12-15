@@ -1,0 +1,95 @@
+"""Check public documentation, GitHub Actions and branch policy together, offline."""
+
+from __future__ import annotations
+
+import json
+import logging
+from pathlib import Path
+import re
+import sys
+from urllib.parse import unquote, urlsplit
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from package_source import sources
+
+
+def check_workflows() -> None:
+    """Require pinned, read-only workflows and a merge gate covering every CI shard."""
+    for path in (ROOT / ".github").rglob("*.yml"):
+        content = path.read_text()
+        config = yaml.load(content, Loader=yaml.BaseLoader)
+        if path.name == "dependabot.yml":
+            assert {update["package-ecosystem"] for update in config["updates"]} == {
+                "github-actions", "cargo", "npm", "uv"}
+            continue
+        if "jobs" in config:
+            assert config["permissions"] == {"contents": "read"}, path
+            assert "pull_request_target" not in config["on"], path
+            assert all(not job.get("permissions") for job in config["jobs"].values()), path
+            steps = [step for job in config["jobs"].values() for step in job.get("steps", [])]
+        else:
+            steps = config["runs"]["steps"]
+        for step in steps:
+            ref = step.get("uses", "")
+            if not ref or ref.startswith("./"):
+                continue
+            assert re.fullmatch(r"[\w./-]+@[a-f0-9]{40}", ref), (path, ref)
+            if ref.startswith("actions/checkout@"):
+                assert step["with"]["persist-credentials"] == "false", path
+
+    ci = yaml.load((ROOT / ".github/workflows/ci.yml").read_text(), Loader=yaml.BaseLoader)
+    assert {"push", "pull_request", "merge_group"} <= set(ci["on"])
+    assert not ci["on"]["pull_request"] and ci["on"]["push"] == {"branches": ["main"]}
+    assert ci["on"]["merge_group"]["types"] == ["checks_requested"]
+    gate = ci["jobs"]["required"]
+    assert set(gate["needs"]) == set(ci["jobs"]) - {"required"} == {"lint", "test"}
+    assert gate["if"] == "${{ always() }}" and gate["name"] == "Required checks"
+    shards = ci["jobs"]["test"]["strategy"]["matrix"]["include"]
+    assert {item["suite"] for item in shards} == {"core", "browser", "clients", "native", "frameworks"}
+    release = yaml.load((ROOT / ".github/workflows/package.yml").read_text(), Loader=yaml.BaseLoader)
+    assert release["jobs"]["verify"]["uses"] == "./.github/workflows/ci.yml"
+    assert release["jobs"]["package"]["needs"] == "verify"
+
+    policy = json.loads((ROOT / "ops/main.ruleset.json").read_text())
+    assert policy["conditions"] == {"ref_name": {"include": ["refs/heads/main"], "exclude": []}}
+    assert policy["target"] == "branch" and policy["enforcement"] == "active" and not policy["bypass_actors"]
+    rules = {item["type"]: item.get("parameters", {}) for item in policy["rules"]}
+    assert {"non_fast_forward", "deletion", "required_linear_history"} <= rules.keys()
+    review = rules["pull_request"]
+    assert review["required_approving_review_count"] >= 1
+    assert all(review[key] for key in ("dismiss_stale_reviews_on_push", "require_last_push_approval",
+                                       "required_review_thread_resolution"))
+    checks = rules["required_status_checks"]
+    assert checks["strict_required_status_checks_policy"]
+    assert checks["required_status_checks"] == [{"context": gate["name"], "integration_id": 15368}]
+
+
+def check_sources() -> None:
+    """Resolve repository links using only the files present in the public package."""
+    paths = set(sources())
+    directories = {parent for path in paths for parent in path.parents}
+    broken = []
+    for path in sorted(paths):
+        assert not set(path.parts).intersection({"references", "output", "tmp", ".contextplay", ".git"})
+        assert path.suffix.lower() not in {".key", ".pem", ".zip", ".pdf", ".db", ".sqlite"}
+        if path.suffix != ".md":
+            continue
+        body = re.sub(r"(?ms)^```.*?^```[^\n]*", "", (ROOT / path).read_text())
+        for href in re.findall(r"\]\(([^)\s]+)\)", body):
+            link = urlsplit(href)
+            if link.scheme or not link.path:
+                continue
+            dest = (ROOT / path.parent / unquote(link.path)).resolve().relative_to(ROOT)
+            if dest not in paths and dest not in directories:
+                broken.append((str(path), href))
+    assert not broken, broken
+    logging.info("Checked %d public source files and their Markdown links", len(paths))
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    check_workflows()
+    check_sources()

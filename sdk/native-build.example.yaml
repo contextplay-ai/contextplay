@@ -1,0 +1,8 @@
+# Optional host verification. Keep the receipt outside the read-only application.
+application: replay-app   # Graph sources, uv.lock and non-secret settings.json
+attestation: native-build.json
+verify_key_env: CONTEXTPLAY_NATIVE_BUILD_PUBLIC_KEY  # Base64 Ed25519 public key
+# Match these to the authenticated host registration.
+tenant: sandbox
+project: studio
+workflow: research

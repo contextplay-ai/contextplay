@@ -1,0 +1,12 @@
+# Each operation contains the method, project-relative route and success status.
+version: 1
+source_sha256: 5a0a2a9ca5748ea995285972fed761b2ec791b9b04726b286ea8d152d5ffbe54
+operations:
+  referencePreview: [POST, plans, 200]
+  referenceSubmit: [POST, experiments, 202]
+  referenceStatus: [GET, 'experiments/{id}', 200]
+  referenceChannel: [GET, 'channels/{channel}', 200]
+  referenceTransition: [POST, 'channels/{channel}/transitions', 200]
+# Service discovery used by the pilot to prepare synthetic requests.
+service_extensions:
+  referenceInputs: [GET, plan-inputs, 200]

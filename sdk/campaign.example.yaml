@@ -1,0 +1,23 @@
+# Synthetic capacity benchmark. Rates and times use the accelerated logical clock.
+cases: 10000
+variants: 4
+repeats: 2
+max_inflight: 80
+max_trial_slots: 80
+max_attempts: 90000
+attempts_per_trial: 3
+calls_per_second: 40
+call_burst: 1
+tokens_per_second: 10240
+token_burst: 1024
+base_backoff_ms: 125
+reconcile_ms: 250
+reconcile_polls: 3
+unknown_hold_ms: 1000
+fault_seed: 17
+trace_limit: 0
+tenants:
+  - {id: tenant-1, max_active: 20, max_attempts: 30000}
+  - {id: tenant-2, max_active: 20, max_attempts: 30000}
+  - {id: tenant-3, max_active: 20, max_attempts: 30000}
+  - {id: tenant-4, max_active: 20, max_attempts: 30000}

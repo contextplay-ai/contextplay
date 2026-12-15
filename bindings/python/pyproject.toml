@@ -1,0 +1,13 @@
+[build-system]
+requires = ["maturin==1.16.0"]
+build-backend = "maturin"
+
+[project]
+name = "contextplay-plan-native"
+description = "Optional local ContextPlay planner and renderer for CPython"
+requires-python = ">=3.11"
+dynamic = ["version"]
+
+[tool.maturin]
+bindings = "pyo3"
+module-name = "contextplay_plan_native"

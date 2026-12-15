@@ -1,0 +1,189 @@
+# Registered synthetic research workflow. The manifest is converted to JSON and
+# pinned by digest before execution. All reads and effects are declared inline.
+format: 1
+id: research
+entry_schema:
+  type: object
+  properties:
+    query: {type: string, minLength: 1, maxLength: 160}
+  required: [query]
+  additionalProperties: false
+output_agent: editing
+models:
+  offline: {provider: offline, name: "offline-standard:1", style: standard}
+  compact: {provider: offline, name: "offline-compact:1", style: compact}
+  # Selecting this model still requires explicit operator enablement.
+  local: {provider: ollama, name: "qwen2.5:0.5b"}
+limits:
+  model_calls: 16
+  tool_calls: 8
+  total_tokens: 65536
+  timeout_seconds: 30
+tool_bindings:
+  catalog: fixture
+  draft_note: stage
+fixtures:
+  - agent: research
+    call: gather
+    name: catalog
+    schema_digest: 6e713f3c66c3f95ed0571affbc63c3f9a343ba69f5f42338c2a949691f0143ac
+    arguments: {topic: battery storage}
+    occurrence: 1
+    version: synthetic-catalog-v1
+    result: "Synthetic catalog: storage economics depend on duty cycle and charging conditions."
+  - agent: research
+    call: gather
+    name: catalog
+    schema_digest: 6e713f3c66c3f95ed0571affbc63c3f9a343ba69f5f42338c2a949691f0143ac
+    arguments: {topic: grid storage}
+    occurrence: 1
+    version: synthetic-grid-v1
+    result: "Synthetic catalog: grid storage supports peak demand and can defer some network upgrades."
+  - agent: research
+    call: gather
+    name: catalog
+    schema_digest: 6e713f3c66c3f95ed0571affbc63c3f9a343ba69f5f42338c2a949691f0143ac
+    arguments: {topic: heat pumps}
+    occurrence: 1
+    version: synthetic-heat-v1
+    result: "Synthetic catalog: heat pump performance varies by temperature and building insulation."
+agents:
+  - id: research
+    output_schema:
+      type: object
+      required: [finding, evidence]
+      properties:
+        finding: {type: string}
+        evidence: {type: string}
+    calls:
+      - id: gather
+        context:
+          system_prompt: Gather candidate evidence for a synthetic research report.
+          user_prompt: "Research {{ entry.query }}."
+          model: {id: offline, max_output_tokens: 512}
+          tools:
+            - name: catalog
+              description: Read a synthetic catalog entry for an approved topic.
+              parameters:
+                type: object
+                properties: {topic: {type: string}}
+                required: [topic]
+                additionalProperties: false
+          rag:
+            query: "{{ entry.query }}"
+            top_k: 2
+            min_score: 1
+            chunks:
+              - id: dispatch
+                document: synthetic-grid
+                version: v1
+                text: "Battery storage dispatch can shift available output from midday to late afternoon."
+              - id: cost
+                document: synthetic-cost
+                version: v2
+                text: "Battery storage cost per delivered unit varies with charge losses."
+              - id: lighting
+                document: synthetic-lighting
+                version: v1
+                text: "Adaptive lighting prioritizes visual comfort."
+        offline_output: "Evidence pool for {{ entry.query }}."
+        offline_tools:
+          - name: catalog
+            arguments: {topic: "{{ entry.query }}"}
+            when:
+              source: entry.query
+              one_of: [battery storage, grid storage, heat pumps]
+      - id: synthesize
+        context:
+          system_prompt: Summarize the source and qualify uncertainty.
+          user_prompt: "{{ internal.gather.output }} Catalog results {{ internal.gather.tool_results }}"
+          model: {id: offline, max_output_tokens: 512}
+        offline_output:
+          finding: "{{ internal.gather.output }}"
+          evidence: "Catalog results {{ internal.gather.tool_results }}."
+  - id: source_review
+    calls:
+      - id: review
+        visits: 2
+        context:
+          system_prompt: Identify source limitations.
+          user_prompt: "Check evidence limits for {{ entry.query }}."
+          model: {id: offline, max_output_tokens: 256}
+        offline_output: "Synthetic sources provide illustrative evidence for {{ entry.query }}."
+  - id: analysis
+    depends_on: [research, source_review]
+    output_schema:
+      type: object
+      required: [analysis, model]
+      properties:
+        analysis: {type: string}
+        model: {type: string}
+    calls:
+      - id: analyze
+        context:
+          system_prompt: Identify the evidence, finding and limitation.
+          user_prompt: "{{ upstream.research.finding }} {{ upstream.research.evidence }} {{ upstream.source_review }}"
+          few_shot:
+            - user: "Topic is grid optimization."
+              assistant: "State the evidence and qualify the conclusion."
+          memory:
+            - key: report-style
+              version: v1
+              text: Cite evidence and name limitations.
+          history:
+            - role: user
+              content: Keep recommendations tied to the synthetic sources.
+            - role: assistant
+              content: I will state assumptions explicitly.
+          model: {id: offline, max_output_tokens: 1024}
+          output_schema:
+            type: object
+            required: [analysis, model]
+            properties:
+              analysis: {type: string}
+              model: {type: string}
+            additionalProperties: false
+          context_window:
+            max_tokens: 8192
+            truncate: drop
+            drop_order: [rag, memory, history, few_shot]
+        offline_output:
+          analysis: "{{ context.system_prompt }} {{ context.user_prompt }}"
+          model: "{{ context.model }}"
+      - id: verify
+        context:
+          system_prompt: Check that the analysis qualifies its synthetic sources.
+          user_prompt: "Verify the claim {{ internal.analyze.output.analysis }}."
+          model: {id: offline, max_output_tokens: 1024}
+        offline_output: "{{ internal.analyze.output }}"
+  - id: writing
+    depends_on: [analysis]
+    calls:
+      - id: draft
+        context:
+          system_prompt: Draft a report with a clear limitation.
+          user_prompt: "{{ upstream.analysis.analysis }}"
+          model: {id: offline, max_output_tokens: 1536}
+          tools:
+            - name: draft_note
+              description: Stage a short note for inspection.
+              parameters:
+                type: object
+                properties: {label: {type: string}}
+                required: [label]
+                additionalProperties: false
+        offline_output: "Draft report: {{ context.user_prompt }}"
+        offline_tools:
+          - name: draft_note
+            arguments: {label: "{{ entry.query }}"}
+  - id: editing
+    depends_on: [writing]
+    calls:
+      - id: edit
+        context:
+          system_prompt: Edit for clarity and retain evidence limitations.
+          user_prompt: "{{ upstream.writing }}"
+          model: {id: offline, max_output_tokens: 1536}
+        offline_output:
+          report: "{{ context.user_prompt }}"
+          model: "{{ context.model }}"

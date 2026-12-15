@@ -1,0 +1,23 @@
+# External registration for this reviewed offline app. Recheck the source before changing the pin.
+format: two-call-v1
+framework: python
+script: chain.py
+sha256: b5a8313ef76c961c468536cd403a5280a55fc45c67829feee330740b6adc10c7
+packages: {}
+binding: python/writer
+root: run
+first: extract
+writer: write
+policy: offline-no-tools
+# Only the writer instruction changes. Select a different candidate with --edit.
+base: FRAGILE
+draft: HANDLE GENTLY
+# Workflow starts at entry. The isolated writer starts at text.
+entry: '  glass laboratory jars  '
+text: Glass Laboratory Jars
+input_pattern: ' *[a-zA-Z]+(?: [a-zA-Z]+)* *'
+text_pattern: '[a-zA-Z]+(?: [a-zA-Z]+)*'
+# Saved input lifetime, per-arm deadline and total budget including comparison.
+ttl_seconds: 3600
+timeout_seconds: 45
+max_inferences: 4

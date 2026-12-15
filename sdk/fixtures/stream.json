@@ -1,0 +1,6 @@
+{
+  "policy": {"sample_per_million":500000,"chunks_per_part":2},
+  "digest":"a6295a26fcebb166261dc0088da4d39d2c0ca0ddc33c5b1a6b867ec90c7a387f",
+  "sampled":[true,true,false,false,false,true,false,false,true,false],
+  "kinds":["request","part","part","complete"]
+}

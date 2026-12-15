@@ -1,0 +1,572 @@
+[
+  {
+    "name": "captured",
+    "input": {
+      "format": "contextplay-plan-v1",
+      "request": {
+        "input": {
+          "kind": "captured",
+          "binding": "slides/title",
+          "complete": true
+        },
+        "patch": {
+          "binding": "slides/title",
+          "slot": "title.instruction",
+          "expected": "base-v1",
+          "value": "Écrivez un titre bref · 題名"
+        },
+        "max_inferences": 4
+      },
+      "environment": {
+        "bindings": [
+          {
+            "binding": "slides/title",
+            "slot": "title.instruction",
+            "current": "base-v1"
+          }
+        ],
+        "build": "slides-v1",
+        "inert_provider": true,
+        "isolated_root": true,
+        "root_inferences": 2
+      }
+    },
+    "expected": {
+      "format": "contextplay-plan-v1",
+      "ok": true,
+      "actions": [
+        {
+          "kind": "infer_one",
+          "patch": {
+            "binding": "slides/title",
+            "slot": "title.instruction",
+            "expected": "base-v1",
+            "value": "Écrivez un titre bref · 題名"
+          }
+        }
+      ],
+      "inferences": 1
+    }
+  },
+  {
+    "name": "full",
+    "input": {
+      "format": "contextplay-plan-v1",
+      "request": {
+        "input": {
+          "kind": "workflow",
+          "build": "slides-v1"
+        },
+        "patch": {
+          "binding": "slides/title",
+          "slot": "title.instruction",
+          "expected": "base-v1",
+          "value": "Écrivez un titre bref · 題名"
+        },
+        "max_inferences": 4
+      },
+      "environment": {
+        "bindings": [
+          {
+            "binding": "slides/title",
+            "slot": "title.instruction",
+            "current": "base-v1"
+          }
+        ],
+        "build": "slides-v1",
+        "inert_provider": true,
+        "isolated_root": true,
+        "root_inferences": 2
+      }
+    },
+    "expected": {
+      "format": "contextplay-plan-v1",
+      "ok": true,
+      "actions": [
+        {
+          "kind": "run_root",
+          "build": "slides-v1",
+          "patch": {
+            "binding": "slides/title",
+            "slot": "title.instruction",
+            "expected": "base-v1",
+            "value": "Écrivez un titre bref · 題名"
+          }
+        }
+      ],
+      "inferences": 2
+    }
+  },
+  {
+    "name": "direct",
+    "input": {
+      "format": "contextplay-plan-v1",
+      "request": {
+        "input": {
+          "kind": "direct",
+          "binding": "slides/title"
+        },
+        "patch": {
+          "binding": "slides/title",
+          "slot": "title.instruction",
+          "expected": "base-v1",
+          "value": "Écrivez un titre bref · 題名"
+        },
+        "max_inferences": 4
+      },
+      "environment": {
+        "bindings": [
+          {
+            "binding": "slides/title",
+            "slot": "title.instruction",
+            "current": "base-v1"
+          }
+        ],
+        "build": "slides-v1",
+        "inert_provider": true,
+        "isolated_root": true,
+        "root_inferences": 2
+      }
+    },
+    "expected": {
+      "format": "contextplay-plan-v1",
+      "ok": true,
+      "actions": [
+        {
+          "kind": "infer_one",
+          "patch": {
+            "binding": "slides/title",
+            "slot": "title.instruction",
+            "expected": "base-v1",
+            "value": "Écrivez un titre bref · 題名"
+          }
+        }
+      ],
+      "inferences": 1
+    }
+  },
+  {
+    "name": "paired_full",
+    "input": {
+      "format": "contextplay-plan-v1",
+      "request": {
+        "input": {
+          "kind": "workflow",
+          "build": "slides-v1"
+        },
+        "patch": {
+          "binding": "slides/title",
+          "slot": "title.instruction",
+          "expected": "base-v1",
+          "value": "Écrivez un titre bref · 題名"
+        },
+        "max_inferences": 4,
+        "compare": true
+      },
+      "environment": {
+        "bindings": [
+          {
+            "binding": "slides/title",
+            "slot": "title.instruction",
+            "current": "base-v1"
+          }
+        ],
+        "build": "slides-v1",
+        "inert_provider": true,
+        "isolated_root": true,
+        "root_inferences": 2
+      }
+    },
+    "expected": {
+      "format": "contextplay-plan-v1",
+      "ok": true,
+      "actions": [
+        {
+          "kind": "run_root",
+          "build": "slides-v1",
+          "patch": null
+        },
+        {
+          "kind": "run_root",
+          "build": "slides-v1",
+          "patch": {
+            "binding": "slides/title",
+            "slot": "title.instruction",
+            "expected": "base-v1",
+            "value": "Écrivez un titre bref · 題名"
+          }
+        }
+      ],
+      "inferences": 4
+    }
+  },
+  {
+    "name": "paired_prompt",
+    "input": {
+      "format": "contextplay-plan-v1",
+      "request": {
+        "input": {
+          "kind": "captured",
+          "binding": "slides/title",
+          "complete": true
+        },
+        "patch": {
+          "binding": "slides/title",
+          "slot": "title.instruction",
+          "expected": "base-v1",
+          "value": "Écrivez un titre bref · 題名"
+        },
+        "max_inferences": 4,
+        "compare": true
+      },
+      "environment": {
+        "bindings": [
+          {
+            "binding": "slides/title",
+            "slot": "title.instruction",
+            "current": "base-v1"
+          }
+        ],
+        "build": "slides-v1",
+        "inert_provider": true,
+        "isolated_root": true,
+        "root_inferences": 2
+      }
+    },
+    "expected": {
+      "format": "contextplay-plan-v1",
+      "ok": true,
+      "actions": [
+        {
+          "kind": "infer_one",
+          "patch": null
+        },
+        {
+          "kind": "infer_one",
+          "patch": {
+            "binding": "slides/title",
+            "slot": "title.instruction",
+            "expected": "base-v1",
+            "value": "Écrivez un titre bref · 題名"
+          }
+        }
+      ],
+      "inferences": 2
+    }
+  },
+  {
+    "name": "stale",
+    "input": {
+      "format": "contextplay-plan-v1",
+      "request": {
+        "input": {
+          "kind": "captured",
+          "binding": "slides/title",
+          "complete": true
+        },
+        "patch": {
+          "binding": "slides/title",
+          "slot": "title.instruction",
+          "expected": "stale",
+          "value": "Écrivez un titre bref · 題名"
+        },
+        "max_inferences": 4
+      },
+      "environment": {
+        "bindings": [
+          {
+            "binding": "slides/title",
+            "slot": "title.instruction",
+            "current": "base-v1"
+          }
+        ],
+        "build": "slides-v1",
+        "inert_provider": true,
+        "isolated_root": true,
+        "root_inferences": 2
+      }
+    },
+    "expected": {
+      "format": "contextplay-plan-v1",
+      "ok": false,
+      "code": "STALE"
+    }
+  },
+  {
+    "name": "misbound",
+    "input": {
+      "format": "contextplay-plan-v1",
+      "request": {
+        "input": {
+          "kind": "captured",
+          "binding": "slides/outline",
+          "complete": true
+        },
+        "patch": {
+          "binding": "slides/title",
+          "slot": "title.instruction",
+          "expected": "base-v1",
+          "value": "Écrivez un titre bref · 題名"
+        },
+        "max_inferences": 4
+      },
+      "environment": {
+        "bindings": [
+          {
+            "binding": "slides/title",
+            "slot": "title.instruction",
+            "current": "base-v1"
+          }
+        ],
+        "build": "slides-v1",
+        "inert_provider": true,
+        "isolated_root": true,
+        "root_inferences": 2
+      }
+    },
+    "expected": {
+      "format": "contextplay-plan-v1",
+      "ok": false,
+      "code": "WRONG_TARGET"
+    }
+  },
+  {
+    "name": "ambiguous",
+    "input": {
+      "format": "contextplay-plan-v1",
+      "request": {
+        "input": {
+          "kind": "captured",
+          "binding": "slides/title",
+          "complete": true
+        },
+        "patch": {
+          "binding": "slides/title",
+          "slot": "title.instruction",
+          "expected": "base-v1",
+          "value": "Écrivez un titre bref · 題名"
+        },
+        "max_inferences": 4
+      },
+      "environment": {
+        "bindings": [
+          {
+            "binding": "slides/title",
+            "slot": "title.instruction",
+            "current": "base-v1"
+          },
+          {
+            "binding": "slides/title",
+            "slot": "title.instruction",
+            "current": "base-v1"
+          }
+        ],
+        "build": "slides-v1",
+        "inert_provider": true,
+        "isolated_root": true,
+        "root_inferences": 2
+      }
+    },
+    "expected": {
+      "format": "contextplay-plan-v1",
+      "ok": false,
+      "code": "AMBIGUOUS"
+    }
+  },
+  {
+    "name": "incomplete",
+    "input": {
+      "format": "contextplay-plan-v1",
+      "request": {
+        "input": {
+          "kind": "captured",
+          "binding": "slides/title",
+          "complete": false
+        },
+        "patch": {
+          "binding": "slides/title",
+          "slot": "title.instruction",
+          "expected": "base-v1",
+          "value": "Écrivez un titre bref · 題名"
+        },
+        "max_inferences": 4
+      },
+      "environment": {
+        "bindings": [
+          {
+            "binding": "slides/title",
+            "slot": "title.instruction",
+            "current": "base-v1"
+          }
+        ],
+        "build": "slides-v1",
+        "inert_provider": true,
+        "isolated_root": true,
+        "root_inferences": 2
+      }
+    },
+    "expected": {
+      "format": "contextplay-plan-v1",
+      "ok": false,
+      "code": "MISSING_INPUT"
+    }
+  },
+  {
+    "name": "unsafe_root",
+    "input": {
+      "format": "contextplay-plan-v1",
+      "request": {
+        "input": {
+          "kind": "workflow",
+          "build": "slides-v1"
+        },
+        "patch": {
+          "binding": "slides/title",
+          "slot": "title.instruction",
+          "expected": "base-v1",
+          "value": "Écrivez un titre bref · 題名"
+        },
+        "max_inferences": 4
+      },
+      "environment": {
+        "bindings": [
+          {
+            "binding": "slides/title",
+            "slot": "title.instruction",
+            "current": "base-v1"
+          }
+        ],
+        "build": "slides-v1",
+        "inert_provider": true,
+        "isolated_root": false,
+        "root_inferences": 2
+      }
+    },
+    "expected": {
+      "format": "contextplay-plan-v1",
+      "ok": false,
+      "code": "EFFECT_RISK"
+    }
+  },
+  {
+    "name": "wrong_build",
+    "input": {
+      "format": "contextplay-plan-v1",
+      "request": {
+        "input": {
+          "kind": "workflow",
+          "build": "slides-v1"
+        },
+        "patch": {
+          "binding": "slides/title",
+          "slot": "title.instruction",
+          "expected": "base-v1",
+          "value": "Écrivez un titre bref · 題名"
+        },
+        "max_inferences": 4
+      },
+      "environment": {
+        "bindings": [
+          {
+            "binding": "slides/title",
+            "slot": "title.instruction",
+            "current": "base-v1"
+          }
+        ],
+        "build": "old",
+        "inert_provider": true,
+        "isolated_root": true,
+        "root_inferences": 2
+      }
+    },
+    "expected": {
+      "format": "contextplay-plan-v1",
+      "ok": false,
+      "code": "WRONG_BUILD"
+    }
+  },
+  {
+    "name": "undercounted",
+    "input": {
+      "format": "contextplay-plan-v1",
+      "request": {
+        "input": {
+          "kind": "workflow",
+          "build": "slides-v1"
+        },
+        "patch": {
+          "binding": "slides/title",
+          "slot": "title.instruction",
+          "expected": "base-v1",
+          "value": "Écrivez un titre bref · 題名"
+        },
+        "max_inferences": 1
+      },
+      "environment": {
+        "bindings": [
+          {
+            "binding": "slides/title",
+            "slot": "title.instruction",
+            "current": "base-v1"
+          }
+        ],
+        "build": "slides-v1",
+        "inert_provider": true,
+        "isolated_root": true,
+        "root_inferences": 2
+      }
+    },
+    "expected": {
+      "format": "contextplay-plan-v1",
+      "ok": false,
+      "code": "BUDGET_EXCEEDED"
+    }
+  },
+  {
+    "name": "unknown_protocol",
+    "input": {
+      "format": "future",
+      "request": {
+        "input": {
+          "kind": "captured",
+          "binding": "slides/title",
+          "complete": true
+        },
+        "patch": {
+          "binding": "slides/title",
+          "slot": "title.instruction",
+          "expected": "base-v1",
+          "value": "Écrivez un titre bref · 題名"
+        },
+        "max_inferences": 4
+      },
+      "environment": {
+        "bindings": [
+          {
+            "binding": "slides/title",
+            "slot": "title.instruction",
+            "current": "base-v1"
+          }
+        ],
+        "build": "slides-v1",
+        "inert_provider": true,
+        "isolated_root": true,
+        "root_inferences": 2
+      }
+    },
+    "expected": {
+      "format": "contextplay-plan-v1",
+      "ok": false,
+      "code": "INVALID_INPUT"
+    }
+  },
+  {
+    "name": "duplicate_budget",
+    "raw": "{\"format\": \"contextplay-plan-v1\", \"request\": {\"input\": {\"kind\": \"captured\", \"binding\": \"slides/title\", \"complete\": true}, \"patch\": {\"binding\": \"slides/title\", \"slot\": \"title.instruction\", \"expected\": \"base-v1\", \"value\": \"\\u00c9crivez un titre bref \\u00b7 \\u984c\\u540d\"}, \"max_inferences\": 4, \"max_inferences\": 5}, \"environment\": {\"bindings\": [{\"binding\": \"slides/title\", \"slot\": \"title.instruction\", \"current\": \"base-v1\"}], \"build\": \"slides-v1\", \"inert_provider\": true, \"isolated_root\": true, \"root_inferences\": 2}}",
+    "expected": {
+      "format": "contextplay-plan-v1",
+      "ok": false,
+      "code": "INVALID_INPUT"
+    }
+  }
+]

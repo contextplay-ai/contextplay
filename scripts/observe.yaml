@@ -1,0 +1,42 @@
+# Only these entry points are counted. Relative paths start at the installed
+# distribution root. Each value maps a Python qualified name to a fixed event
+# kind. The observer never reads arguments, results or frame locals.
+python:
+  # Python has no standard model interface. Observe only entry into the script.
+  # Use --config to label selected functions in an existing application.
+  script: {'<module>': task}
+langgraph:
+  langgraph: &graph
+    version: 1.3.3
+    files:
+      langgraph/pregel/main.py: {Pregel.invoke: graph, Pregel.ainvoke: graph}
+  langchain-core: &models
+    version: 1.9.5
+    files:
+      langchain_core/language_models/chat_models.py:
+        BaseChatModel.generate: model
+        BaseChatModel.agenerate: model
+      langchain_core/tools/base.py: {BaseTool.run: tool, BaseTool.arun: tool}
+langchain:
+  langchain: {version: 1.7.0, files: {}}
+  langchain-core: *models
+deepagents:
+  deepagents: {version: 0.7.53, files: {}}
+  langgraph: *graph
+  langchain-core: *models
+adk:
+  google-adk:
+    version: 2.16.1
+    files:
+      google/adk/agents/base_agent.py: {BaseAgent.run_async: agent}
+      google/adk/flows/llm_flows/core/_model_call.py: {call_llm_async: model}
+      google/adk/tools/function_tool.py: {FunctionTool.run_async: tool}
+crewai:
+  crewai:
+    version: 1.15.52
+    files:
+      crewai/crew.py: {Crew.kickoff: graph}
+      crewai/task.py: {Task.execute_sync: task, Task.execute_async: task}
+      crewai/agent/core.py: {Agent.execute_task: agent}
+      crewai/utilities/agent_utils.py: {get_llm_response: model, aget_llm_response: model}
+      crewai/tools/structured_tool.py: {CrewStructuredTool.invoke: tool, CrewStructuredTool.ainvoke: tool}

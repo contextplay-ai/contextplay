@@ -1,0 +1,108 @@
+# Local studio, bound to loopback. Artifacts contain synthetic fixtures only.
+project: studio
+listen: 127.0.0.1:8417
+database: .contextplay/studio.sqlite3
+web_dir: web/dist
+# Resolve catalog paths beside this file. Only an operator may enable a local model.
+platform:
+  workflows:
+    research: workflows/research.yaml
+  allow_ollama: false
+  # Optional revision collection. Leave absent to retain all configuration.
+  # Team enrollment requires governance and a policy rotation. Pause with workflows: [].
+  # revision_retention:
+  #   workflows: [research]         # Only new detached saves in these catalog workflows.
+  #   minimum_age_seconds: 2592000  # Revision lifetime from creation.
+  #   grace_seconds: 604800         # Include required receipt retention from the first scan.
+  #   max_scan_bytes: 67108864      # Reject an incomplete scan.
+  #   holds: []                     # Preserve every listed lowercase version SHA-256.
+  # Optional local campaign authority for the selected trusted catalog workflow.
+  # Paths are relative to this file. Keep the private policy and its database outside source.
+  # dispatch:
+  #   tenant: sandbox
+  #   executable: target/debug/contextplay-dispatch
+  #   config: .contextplay/private/research.yaml
+  #   # Lowercase SHA-256 of the exact policy bytes. Required for the PostgreSQL authority.
+  #   config_sha256: "<independently verified policy digest>"
+  max_trials: 128
+  max_cases: 64
+  # Up to 32 paired comparisons per page. The worker accepts at most 64 arms.
+  study_page_pairs: 32
+  # Maximum cumulative encrypted checkpoint bytes per queued offline study.
+  study_checkpoint_bytes: 67108864
+  review_seconds: 3600
+  # Registered workflow previews expire after this many seconds (1..86400).
+  plan_ttl_seconds: 900
+  # Active encrypted kit-v1 Slides previews per team project (1..4096). Uses the TTL above.
+  kit_max_plans: 128
+  # Seconds to fill sequence gaps after terminal acceptance. Zero permits duplicates only.
+  trace_grace_seconds: 300
+  # The tutorial accepts one labeled group. Set explicit slice, chronology and reuse limits for release studies.
+  evaluation:
+    min_independent_groups: 1
+    min_holdout_quality: 1.0
+    # Optional one-sided paired quality confidence floor. The lower bound must exceed it.
+    min_paired_quality_lower_bound: null
+    min_paired_quality_groups: 5
+    require_temporal_order: false
+    max_edit_dimensions: 16
+    # Governed study exceptions can only permit one otherwise excluded literal prompt edit.
+    allowed_edit_paths: [] # Empty accepts all valid dimensions. Use /agent/call/dimension with whole-segment *.
+    max_holdout_uses_per_case: 0 # Zero leaves reuse uncapped.
+    required_slices: {} # For example rare-domain: {min_cases: 4, min_quality: 1.0}
+  # Enable automatic canary gating when the runtime supplies measured cohort outcomes.
+  # Required for governed team releases. See docs/governance.md before team enrollment.
+  rollout:
+    enabled: false
+    min_samples: 20
+    max_error_rate: 0.05
+    max_latency_ratio: 1.5
+    max_cost_ratio: 1.2
+    min_quality: 0.95
+    pin_seconds: 120
+worker:
+  # Optional Ed25519 build verification. Set both fields after signing the installed build.
+  # attestation: worker-attestation.json
+  # verify_key_env: CONTEXTPLAY_WORKER_PUBLIC_KEY
+  # For v2 use the above pair with a v2 build AND the complete offline review below.
+  # Supply separate public keys and a read-only staged installation. See docs/worker-supply.md.
+  # admission:
+  #   site_packages: staged/lib/python3.14/site-packages
+  #   lockfile: staged/uv.lock
+  #   review: worker-review.json
+  #   review_key_env: CONTEXTPLAY_WORKER_REVIEW_PUBLIC_KEY
+  #   revocations: worker-revocations.yaml  # Live operator list outside service backups.
+  executable: .venv/bin/python
+  pythonpath: sdk/python
+  timeout_ms: 60000
+  max_inferences: 512
+  max_parallel: 4
+  # Slides only. Retry proven pre-dispatch failures up to this many total attempts (1..3).
+  slides_max_attempts: 1
+# Set false before creating a project to start with no title capture or synthetic inference.
+seed_demo_invocation: true
+# Changes to production resolve from the registry after first startup.
+baseline:
+  outline: {instruction: Extract the topic.}
+  title: {instruction: Write a descriptive title., include_audience: true}
+draft_prompt: Write a short title.
+available_prompts:
+  - Write a descriptive title.
+  - Write a short title.
+  - Write a question.
+layout_limit: 36
+entry: {brief: "Keyboard shortcuts: Use the keys to navigate faster.", audience: beginners}
+# Development cases are editable by appending approved captures. Holdout is fixed by this policy.
+datasets:
+  - id: titles-dev
+    split: development
+    cases:
+      - {id: d1, entry: {brief: "Keyboard shortcuts: Tips", audience: beginners}}
+      - {id: d2, entry: {brief: "Page layout: Tips", audience: beginners}}
+      - {id: d3, entry: {brief: "Color themes: Tips", audience: beginners}}
+  - id: titles-holdout
+    split: holdout
+    cases:
+      - {id: h1, entry: {brief: "Text styles: Tips", audience: beginners}}
+      - {id: h2, entry: {brief: "Chart labels: Tips", audience: beginners}}
+      - {id: h3, entry: {brief: "Font size: Tips", audience: beginners}}

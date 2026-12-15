@@ -1,0 +1,958 @@
+{
+  "base": {
+    "format": "contextplay-render-v1",
+    "tool_choice": "auto",
+    "provider": {
+      "name": "test:1",
+      "provider": "offline",
+      "style": "standard"
+    },
+    "context": {
+      "system_prompt": "",
+      "user_prompt": "{{ entry.topic }}",
+      "few_shot": [],
+      "rag": {
+        "query": "",
+        "top_k": 0,
+        "min_score": 0,
+        "chunks": []
+      },
+      "memory": [],
+      "tools": [],
+      "history": [],
+      "model": {
+        "id": "basic",
+        "temperature": 0,
+        "top_p": 1,
+        "seed": 0,
+        "max_output_tokens": 64
+      },
+      "upstream": {},
+      "output_schema": null,
+      "context_window": {
+        "max_tokens": 16384,
+        "truncate": "drop",
+        "drop_order": [
+          "rag",
+          "memory",
+          "history",
+          "few_shot"
+        ]
+      }
+    },
+    "sources": {
+      "entry": {
+        "topic": "한글 東京 😀",
+        "nullValue": null,
+        "empty": "",
+        "inert": "{{ entry.missing }}",
+        "escaped": "a\\b\n\"",
+        "unicode": "Straße İ Σς ẞ 東京 Ᲊ"
+      },
+      "upstream": {
+        "writer": "A changed draft"
+      },
+      "upstream_origins": {
+        "writer": "explicit_substitution"
+      },
+      "internal": {}
+    }
+  },
+  "cases": [
+    {
+      "name": "direct",
+      "context": {},
+      "code": null,
+      "report_sha256": "57fb60c2292617455236f62795da45fcac57f809736bb8b6b1938854058ae0f3"
+    },
+    {
+      "name": "empty-null-inert",
+      "context": {
+        "user_prompt": "{{ entry.empty }} | {{ entry.nullValue }} | {{ entry.inert }} | {{ entry.escaped }}"
+      },
+      "code": null,
+      "report_sha256": "94062b1e2afa1d3a632cdca69caef7ebaca87fffb8c6ac7d7c97c66f58b5dade"
+    },
+    {
+      "name": "source-map",
+      "context": {
+        "system_prompt": "{{ upstream.writer }}",
+        "history": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "{{ entry.topic }}",
+                "😀": "{{ entry.inert }}",
+                "": "{{ entry.escaped }}",
+                "z": null
+              }
+            ],
+            "name": null,
+            "tool_call_id": null,
+            "tool_calls": null
+          }
+        ],
+        "few_shot": [
+          {
+            "user": "✓",
+            "assistant": "example"
+          }
+        ],
+        "memory": [
+          {
+            "key": "last",
+            "text": "123",
+            "version": "r2"
+          }
+        ]
+      },
+      "code": null,
+      "report_sha256": "60c693facbb22c6335607734d0aade214f9178d594b7dc800bb9f6dadcc0f2cb"
+    },
+    {
+      "name": "ordered-fixtures",
+      "context": {
+        "history": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Résumé {{ entry.topic }}"
+              },
+              {
+                "type": "fixture_media",
+                "media_type": "image/png",
+                "revision": "icon-v1",
+                "transform": "identity",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+                "sha256": "431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460"
+              },
+              {
+                "type": "fixture_media",
+                "media_type": "application/pdf",
+                "revision": "handout-v3",
+                "transform": "identity",
+                "data": "JVBERi0xLjQKJSBzeW50aGV0aWMgaGVhZGVyIGZpeHR1cmUKJSVFT0YK",
+                "sha256": "875fee822e8856bda4e0e16f0c027d0b0ff54a8104051f1e32e5ea56c980ce53"
+              },
+              {
+                "type": "text",
+                "text": "Résumé {{ entry.topic }}"
+              }
+            ],
+            "name": null,
+            "tool_call_id": null,
+            "tool_calls": null
+          }
+        ]
+      },
+      "code": null,
+      "report_sha256": "592dea8bd7318596aec556cbd419348f87ead574d1f45c15bc317c6bdbf5e9aa"
+    },
+    {
+      "name": "reversed-fixtures",
+      "context": {
+        "history": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Résumé {{ entry.topic }}"
+              },
+              {
+                "type": "fixture_media",
+                "media_type": "application/pdf",
+                "revision": "handout-v3",
+                "transform": "identity",
+                "data": "JVBERi0xLjQKJSBzeW50aGV0aWMgaGVhZGVyIGZpeHR1cmUKJSVFT0YK",
+                "sha256": "875fee822e8856bda4e0e16f0c027d0b0ff54a8104051f1e32e5ea56c980ce53"
+              },
+              {
+                "type": "fixture_media",
+                "media_type": "image/png",
+                "revision": "icon-v1",
+                "transform": "identity",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+                "sha256": "431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460"
+              },
+              {
+                "type": "text",
+                "text": "Résumé {{ entry.topic }}"
+              }
+            ],
+            "name": null,
+            "tool_call_id": null,
+            "tool_calls": null
+          }
+        ]
+      },
+      "code": null,
+      "report_sha256": "628198d344f6620d3f179acb61fb17b364cc5a28f7beac05ee0df1fd918aebf7"
+    },
+    {
+      "name": "parallel-tool-history",
+      "context": {
+        "history": [
+          {
+            "role": "assistant",
+            "content": "",
+            "name": null,
+            "tool_call_id": null,
+            "tool_calls": [
+              {
+                "id": "A",
+                "type": "function",
+                "function": {
+                  "name": "read",
+                  "arguments": {
+                    "n": 0,
+                    "note": null
+                  }
+                }
+              },
+              {
+                "id": "B",
+                "type": "function",
+                "function": {
+                  "name": "read",
+                  "arguments": {
+                    "n": 1,
+                    "note": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "content": "B-result",
+            "name": null,
+            "tool_call_id": "B",
+            "tool_calls": null
+          },
+          {
+            "role": "tool",
+            "content": "A-result",
+            "name": null,
+            "tool_call_id": "A",
+            "tool_calls": null
+          }
+        ]
+      },
+      "code": null,
+      "report_sha256": "b08564c1ff2415e69ada5b1d7348882f1632ce754e2db755c7716dafe0aa7427"
+    },
+    {
+      "name": "drop-whole-exchange",
+      "context": {
+        "history": [
+          {
+            "role": "assistant",
+            "content": "",
+            "name": null,
+            "tool_call_id": null,
+            "tool_calls": [
+              {
+                "id": "A",
+                "type": "function",
+                "function": {
+                  "name": "read",
+                  "arguments": {
+                    "n": 0,
+                    "note": null
+                  }
+                }
+              },
+              {
+                "id": "B",
+                "type": "function",
+                "function": {
+                  "name": "read",
+                  "arguments": {
+                    "n": 1,
+                    "note": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "content": "B-result",
+            "name": null,
+            "tool_call_id": "B",
+            "tool_calls": null
+          },
+          {
+            "role": "tool",
+            "content": "A-result",
+            "name": null,
+            "tool_call_id": "A",
+            "tool_calls": null
+          },
+          {
+            "role": "assistant",
+            "content": "later",
+            "name": null,
+            "tool_call_id": null,
+            "tool_calls": null
+          }
+        ],
+        "context_window": {
+          "max_tokens": 370,
+          "truncate": "drop",
+          "drop_order": [
+            "history"
+          ]
+        }
+      },
+      "code": null,
+      "report_sha256": "eb5a12d8a4ca5d6ad8b0a63b668676c32d1952e149e1bf8404792dcb1a876d6f"
+    },
+    {
+      "name": "drop-fixtures",
+      "context": {
+        "history": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "fixture_media",
+                "media_type": "image/png",
+                "revision": "icon-v1",
+                "transform": "identity",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+                "sha256": "431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460"
+              },
+              {
+                "type": "fixture_media",
+                "media_type": "application/pdf",
+                "revision": "handout-v3",
+                "transform": "identity",
+                "data": "JVBERi0xLjQKJSBzeW50aGV0aWMgaGVhZGVyIGZpeHR1cmUKJSVFT0YK",
+                "sha256": "875fee822e8856bda4e0e16f0c027d0b0ff54a8104051f1e32e5ea56c980ce53"
+              }
+            ],
+            "name": null,
+            "tool_call_id": null,
+            "tool_calls": null
+          }
+        ],
+        "context_window": {
+          "max_tokens": 350,
+          "truncate": "drop",
+          "drop_order": [
+            "history"
+          ]
+        }
+      },
+      "code": null,
+      "report_sha256": "a119f0d06a9c2dbc8e74283c8828a5f641f5ef5cb79bd7d0df09a24ea4b4577a"
+    },
+    {
+      "name": "unicode-retrieval",
+      "context": {
+        "rag": {
+          "query": "{{ entry.unicode }}",
+          "top_k": 2,
+          "min_score": 1,
+          "chunks": [
+            {
+              "id": "z",
+              "document": "manual",
+              "version": "v1",
+              "text": "STRASSE 東京"
+            },
+            {
+              "id": "a",
+              "document": "manual",
+              "version": "v1",
+              "text": "σσ SS"
+            },
+            {
+              "id": "q",
+              "document": "manual",
+              "version": "v1",
+              "text": "ᲊ"
+            }
+          ]
+        }
+      },
+      "code": null,
+      "report_sha256": "0b87e3ee66a44852d38c9a8cc45904d3a1adbb885d5331e0c7f9e5b8f7d30405"
+    },
+    {
+      "name": "tools-output-schema",
+      "context": {
+        "tools": [
+          {
+            "name": "read",
+            "description": "A\\B",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        "output_schema": {
+          "type": "object",
+          "required": [
+            "summary"
+          ]
+        }
+      },
+      "code": null,
+      "report_sha256": "ccc4e5de689e4b1908ce65dc3f442ecc367832d648744ee4a7af00ddedce2abc"
+    },
+    {
+      "name": "tools-disabled",
+      "context": {
+        "tools": [
+          {
+            "name": "read",
+            "description": "A\\B",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      },
+      "code": null,
+      "tool_choice": "none",
+      "report_sha256": "00c1ef81e02286e87524d041445901cae36ad682940ec2f0dbe93c984321810e"
+    },
+    {
+      "name": "ollama-text",
+      "context": {},
+      "code": null,
+      "provider": {
+        "provider": "ollama",
+        "name": "qwen2.5:0.5b"
+      },
+      "report_sha256": "fe492a20f6ec715e9f2d9164e2ccabf9ca949b2e781cbce5cba5572ad02a31a3"
+    },
+    {
+      "name": "source-missing",
+      "context": {
+        "user_prompt": "{{ entry.absent }}"
+      },
+      "code": "SOURCE_MISSING"
+    },
+    {
+      "name": "malformed-template",
+      "context": {
+        "user_prompt": "{{ entry[0] }}"
+      },
+      "code": "INVALID_TEMPLATE"
+    },
+    {
+      "name": "mandatory-overflow",
+      "context": {
+        "context_window": {
+          "max_tokens": 128,
+          "truncate": "drop",
+          "drop_order": [
+            "history"
+          ]
+        }
+      },
+      "code": "CONTEXT_LIMIT"
+    },
+    {
+      "name": "orphan",
+      "context": {
+        "history": [
+          {
+            "role": "tool",
+            "content": "A-result",
+            "name": null,
+            "tool_call_id": "A",
+            "tool_calls": null
+          }
+        ]
+      },
+      "code": "INVALID_HISTORY"
+    },
+    {
+      "name": "unfinished",
+      "context": {
+        "history": [
+          {
+            "role": "assistant",
+            "content": "",
+            "name": null,
+            "tool_call_id": null,
+            "tool_calls": [
+              {
+                "id": "A",
+                "type": "function",
+                "function": {
+                  "name": "read",
+                  "arguments": {
+                    "n": 0,
+                    "note": null
+                  }
+                }
+              },
+              {
+                "id": "B",
+                "type": "function",
+                "function": {
+                  "name": "read",
+                  "arguments": {
+                    "n": 1,
+                    "note": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "content": "B-result",
+            "name": null,
+            "tool_call_id": "B",
+            "tool_calls": null
+          }
+        ]
+      },
+      "code": "INVALID_HISTORY"
+    },
+    {
+      "name": "interleaved",
+      "context": {
+        "history": [
+          {
+            "role": "assistant",
+            "content": "",
+            "name": null,
+            "tool_call_id": null,
+            "tool_calls": [
+              {
+                "id": "A",
+                "type": "function",
+                "function": {
+                  "name": "read",
+                  "arguments": {
+                    "n": 0,
+                    "note": null
+                  }
+                }
+              },
+              {
+                "id": "B",
+                "type": "function",
+                "function": {
+                  "name": "read",
+                  "arguments": {
+                    "n": 1,
+                    "note": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "next",
+            "name": null,
+            "tool_call_id": null,
+            "tool_calls": null
+          },
+          {
+            "role": "tool",
+            "content": "B-result",
+            "name": null,
+            "tool_call_id": "B",
+            "tool_calls": null
+          },
+          {
+            "role": "tool",
+            "content": "A-result",
+            "name": null,
+            "tool_call_id": "A",
+            "tool_calls": null
+          }
+        ]
+      },
+      "code": "INVALID_HISTORY"
+    },
+    {
+      "name": "duplicate-result",
+      "context": {
+        "history": [
+          {
+            "role": "assistant",
+            "content": "",
+            "name": null,
+            "tool_call_id": null,
+            "tool_calls": [
+              {
+                "id": "A",
+                "type": "function",
+                "function": {
+                  "name": "read",
+                  "arguments": {
+                    "n": 0,
+                    "note": null
+                  }
+                }
+              },
+              {
+                "id": "B",
+                "type": "function",
+                "function": {
+                  "name": "read",
+                  "arguments": {
+                    "n": 1,
+                    "note": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "content": "B-result",
+            "name": null,
+            "tool_call_id": "B",
+            "tool_calls": null
+          },
+          {
+            "role": "tool",
+            "content": "B-result",
+            "name": null,
+            "tool_call_id": "B",
+            "tool_calls": null
+          }
+        ]
+      },
+      "code": "INVALID_HISTORY"
+    },
+    {
+      "name": "reused-id",
+      "context": {
+        "history": [
+          {
+            "role": "assistant",
+            "content": "",
+            "name": null,
+            "tool_call_id": null,
+            "tool_calls": [
+              {
+                "id": "A",
+                "type": "function",
+                "function": {
+                  "name": "read",
+                  "arguments": {
+                    "n": 0,
+                    "note": null
+                  }
+                }
+              },
+              {
+                "id": "B",
+                "type": "function",
+                "function": {
+                  "name": "read",
+                  "arguments": {
+                    "n": 1,
+                    "note": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "content": "B-result",
+            "name": null,
+            "tool_call_id": "B",
+            "tool_calls": null
+          },
+          {
+            "role": "tool",
+            "content": "A-result",
+            "name": null,
+            "tool_call_id": "A",
+            "tool_calls": null
+          },
+          {
+            "role": "assistant",
+            "content": "",
+            "name": null,
+            "tool_call_id": null,
+            "tool_calls": [
+              {
+                "id": "A",
+                "type": "function",
+                "function": {
+                  "name": "read",
+                  "arguments": {
+                    "n": 0,
+                    "note": null
+                  }
+                }
+              },
+              {
+                "id": "B",
+                "type": "function",
+                "function": {
+                  "name": "read",
+                  "arguments": {
+                    "n": 1,
+                    "note": null
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "content": "B-result",
+            "name": null,
+            "tool_call_id": "B",
+            "tool_calls": null
+          },
+          {
+            "role": "tool",
+            "content": "A-result",
+            "name": null,
+            "tool_call_id": "A",
+            "tool_calls": null
+          }
+        ]
+      },
+      "code": "INVALID_HISTORY"
+    },
+    {
+      "name": "blank-id",
+      "context": {
+        "history": [
+          {
+            "role": "assistant",
+            "content": "",
+            "name": null,
+            "tool_call_id": null,
+            "tool_calls": [
+              {
+                "id": " "
+              }
+            ]
+          }
+        ]
+      },
+      "code": "INVALID_HISTORY"
+    },
+    {
+      "name": "bad-part",
+      "context": {
+        "history": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": null
+              }
+            ],
+            "name": null,
+            "tool_call_id": null,
+            "tool_calls": null
+          }
+        ]
+      },
+      "code": "INVALID_HISTORY"
+    },
+    {
+      "name": "corrupt-bytes",
+      "context": {
+        "history": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "fixture_media",
+                "media_type": "image/png",
+                "revision": "icon-v1",
+                "transform": "identity",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+                "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+              }
+            ],
+            "name": null,
+            "tool_call_id": null,
+            "tool_calls": null
+          }
+        ],
+        "context_window": {
+          "max_tokens": 320,
+          "truncate": "drop",
+          "drop_order": [
+            "history"
+          ]
+        }
+      },
+      "code": "INVALID_MEDIA"
+    },
+    {
+      "name": "mismatched-type",
+      "context": {
+        "history": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "fixture_media",
+                "media_type": "application/pdf",
+                "revision": "icon-v1",
+                "transform": "identity",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+                "sha256": "431ced6916a2a21a156e38701afe55bbd7f88969fbbfc56d7fe099d47f265460"
+              }
+            ],
+            "name": null,
+            "tool_call_id": null,
+            "tool_calls": null
+          }
+        ],
+        "context_window": {
+          "max_tokens": 320,
+          "truncate": "drop",
+          "drop_order": [
+            "history"
+          ]
+        }
+      },
+      "code": "INVALID_MEDIA"
+    },
+    {
+      "name": "extra-attribute",
+      "context": {
+        "history": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "fixture_media",
+                "media_type": "application/pdf",
+                "revision": "handout-v3",
+                "transform": "identity",
+                "data": "JVBERi0xLjQKJSBzeW50aGV0aWMgaGVhZGVyIGZpeHR1cmUKJSVFT0YK",
+                "sha256": "875fee822e8856bda4e0e16f0c027d0b0ff54a8104051f1e32e5ea56c980ce53",
+                "url": "fixture:missing"
+              }
+            ],
+            "name": null,
+            "tool_call_id": null,
+            "tool_calls": null
+          }
+        ],
+        "context_window": {
+          "max_tokens": 320,
+          "truncate": "drop",
+          "drop_order": [
+            "history"
+          ]
+        }
+      },
+      "code": "INVALID_MEDIA"
+    },
+    {
+      "name": "invalid-base64",
+      "context": {
+        "history": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "fixture_media",
+                "media_type": "application/pdf",
+                "revision": "handout-v3",
+                "transform": "identity",
+                "data": "%%%",
+                "sha256": "875fee822e8856bda4e0e16f0c027d0b0ff54a8104051f1e32e5ea56c980ce53"
+              }
+            ],
+            "name": null,
+            "tool_call_id": null,
+            "tool_calls": null
+          }
+        ],
+        "context_window": {
+          "max_tokens": 320,
+          "truncate": "drop",
+          "drop_order": [
+            "history"
+          ]
+        }
+      },
+      "code": "INVALID_MEDIA"
+    },
+    {
+      "name": "unresolved-image",
+      "context": {
+        "history": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "image_url",
+                "image_url": {
+                  "url": "fixture:blocked"
+                }
+              }
+            ],
+            "name": null,
+            "tool_call_id": null,
+            "tool_calls": null
+          }
+        ]
+      },
+      "code": "PROVIDER_UNSUPPORTED"
+    },
+    {
+      "name": "ollama-rejects-parts",
+      "context": {
+        "history": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "Résumé {{ entry.topic }}"
+              }
+            ],
+            "name": null,
+            "tool_call_id": null,
+            "tool_calls": null
+          }
+        ]
+      },
+      "code": "PROVIDER_UNSUPPORTED",
+      "provider": {
+        "provider": "ollama",
+        "name": "qwen2.5:0.5b"
+      }
+    }
+  ]
+}

@@ -1,0 +1,196 @@
+x-restrictions: &restrictions
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+x-app: &app
+  <<: *restrictions
+  image: "${CONTEXTPLAY_APP_IMAGE:-contextplay-local:app}"
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+    target: application
+  init: true
+  restart: unless-stopped
+  cpus: 2
+  mem_limit: 1g
+  pids_limit: 128
+  tmpfs:
+    - /tmp:rw,noexec,nosuid,nodev,size=256m,mode=1777
+  environment:
+    TMPDIR: /tmp
+  secrets:
+    - app_password
+    - CONTEXTPLAY_SIGNING_KEY
+    - CONTEXTPLAY_SANDBOX_KEY
+    - CONTEXTPLAY_AUTHOR_TOKEN
+    - CONTEXTPLAY_REVIEWER_TOKEN
+    - CONTEXTPLAY_PUBLISHER_TOKEN
+    - CONTEXTPLAY_OPERATOR_TOKEN
+    - CONTEXTPLAY_RUNTIME_TOKEN
+    - CONTEXTPLAY_WORKER_PUBLIC_KEY
+  volumes:
+    - objects:/var/lib/contextplay
+    - pg_socket:/run/cp-pg:ro
+    - ./team.yaml:/run/contextplay/team.yaml:ro
+    - type: bind
+      source: "${CONTEXTPLAY_STATE:?Set CONTEXTPLAY_STATE to an absolute private directory}/seals/worker.json"
+      target: /run/seals/worker.json
+      read_only: true
+      bind:
+        create_host_path: false
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  api:
+    <<: *app
+    command: [serve]
+    networks: [api]
+    healthcheck:
+      test:
+        - CMD
+        - .venv/bin/python
+        - /opt/contextplay/check-health.py
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 15s
+
+  runner:
+    <<: *app
+    command: [worker]
+    network_mode: none
+
+  db:
+    <<: *restrictions
+    image: contextplay-local:db
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: database
+    network_mode: none
+    restart: unless-stopped
+    cpus: 1
+    mem_limit: 768m
+    pids_limit: 128
+    shm_size: 128m
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+      # The image entrypoint's bootstrap psql uses /var/run/postgresql.
+      - /run/postgresql:rw,noexec,nosuid,nodev,size=1m,mode=3775,uid=999,gid=999
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin_password
+      POSTGRES_INITDB_ARGS: --auth-local=scram-sha-256 --auth-host=scram-sha-256
+    command:
+      - postgres
+      - -c
+      - listen_addresses=
+      - -c
+      - unix_socket_directories=/run/cp-pg,/run/postgresql
+      - -c
+      - max_connections=40
+    secrets:
+      - admin_password
+      - app_password
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - pg_socket:/run/cp-pg
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - '[ "$$(cat /proc/1/comm)" = postgres ] && PGPASSWORD="$$(cat /run/secrets/app_password)" psql -XqAt -h /run/cp-pg -U contextplay -d contextplay -c "SELECT 1"'
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  gateway:
+    <<: *restrictions
+    image: contextplay-local:gateway
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: gateway
+    restart: unless-stopped
+    cpus: 0.5
+    mem_limit: 96m
+    pids_limit: 32
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    networks: [edge, api]
+    ports:
+      - "127.0.0.1:${CONTEXTPLAY_PORT:-8417}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  backup:
+    <<: *restrictions
+    image: contextplay-local:backup
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: backup
+    profiles: [maintenance]
+    network_mode: none
+    cpus: 1
+    mem_limit: 768m
+    pids_limit: 32
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=192m,mode=1777
+    secrets: [app_password, backup_key]
+    volumes:
+      - objects:/var/lib/contextplay
+      - pg_socket:/run/cp-pg:ro
+      - ./team.yaml:/run/contextplay/team.yaml:ro
+      - type: bind
+        source: "${CONTEXTPLAY_STATE}/backups"
+        target: /backups
+        bind:
+          create_host_path: false
+    depends_on:
+      db:
+        condition: service_healthy
+
+networks:
+  edge: {}
+  api:
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+
+volumes:
+  objects:
+  postgres:
+  pg_socket:
+
+secrets:
+  app_password:
+    file: "${CONTEXTPLAY_STATE}/secrets/app_password"
+  admin_password:
+    file: "${CONTEXTPLAY_STATE}/secrets/admin_password"
+  backup_key:
+    file: "${CONTEXTPLAY_STATE}/secrets/backup_key"
+  CONTEXTPLAY_SIGNING_KEY:
+    file: "${CONTEXTPLAY_STATE}/secrets/CONTEXTPLAY_SIGNING_KEY"
+  CONTEXTPLAY_SANDBOX_KEY:
+    file: "${CONTEXTPLAY_STATE}/secrets/CONTEXTPLAY_SANDBOX_KEY"
+  CONTEXTPLAY_AUTHOR_TOKEN:
+    file: "${CONTEXTPLAY_STATE}/secrets/CONTEXTPLAY_AUTHOR_TOKEN"
+  CONTEXTPLAY_REVIEWER_TOKEN:
+    file: "${CONTEXTPLAY_STATE}/secrets/CONTEXTPLAY_REVIEWER_TOKEN"
+  CONTEXTPLAY_PUBLISHER_TOKEN:
+    file: "${CONTEXTPLAY_STATE}/secrets/CONTEXTPLAY_PUBLISHER_TOKEN"
+  CONTEXTPLAY_OPERATOR_TOKEN:
+    file: "${CONTEXTPLAY_STATE}/secrets/CONTEXTPLAY_OPERATOR_TOKEN"
+  CONTEXTPLAY_RUNTIME_TOKEN:
+    file: "${CONTEXTPLAY_STATE}/secrets/CONTEXTPLAY_RUNTIME_TOKEN"
+  CONTEXTPLAY_WORKER_PUBLIC_KEY:
+    file: "${CONTEXTPLAY_STATE}/seals/worker-public-key"
