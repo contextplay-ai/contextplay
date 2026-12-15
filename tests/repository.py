@@ -44,6 +44,11 @@ def check_workflows() -> None:
                     assert all(s["with"]["digest-mismatch"] == "error" for s in job["steps"][:2])
                     assert all(s["with"]["subject-path"] == "packages/*" for s in job["steps"][2:])
                     assert job["steps"][3]["with"]["sbom-path"] == "inventory/sbom.spdx.json"
+                elif path.name == "release.yml" and name in {"verify", "attest", "crates", "pypi", "npm"}:
+                    expected = {"contents": "read", "id-token": "write"}
+                    if name in {"verify", "attest"}:
+                        expected["attestations"] = "write"
+                    assert job["permissions"] == expected
                 else:
                     assert not job.get("permissions"), path
             steps = [step for job in config["jobs"].values() for step in job.get("steps", [])]
@@ -56,7 +61,10 @@ def check_workflows() -> None:
             assert re.fullmatch(r"[\w./-]+@[a-f0-9]{40}", ref), (path, ref)
             if ref.startswith("actions/checkout@"):
                 assert step["with"]["persist-credentials"] == "false", path
-                assert step["with"]["submodules"] == "true", path
+                if path.name == "release.yml":
+                    assert step["with"].get("submodules") in {None, "true"}, path
+                else:
+                    assert step["with"]["submodules"] == "true", path
 
     ci = yaml.load((ROOT / ".github/workflows/ci.yml").read_text(), Loader=yaml.BaseLoader)
     assert {"push", "pull_request", "merge_group"} <= set(ci["on"])
@@ -80,6 +88,27 @@ def check_workflows() -> None:
     assert any("deploy/drill.py --profile both" in step.get("run", "") for step in jobs["recovery"]["steps"])
     assert any(step.get("uses", "").startswith("anchore/sbom-action@") for step in jobs["package"]["steps"])
     assert "attest" in jobs
+
+    publish = yaml.load((ROOT / ".github/workflows/release.yml").read_text(), Loader=yaml.BaseLoader)
+    assert publish["on"] == {"release": {"types": ["published"]}}
+    assert publish["concurrency"] == {"group": "public-registry-publication", "cancel-in-progress": "false"}
+    jobs = publish["jobs"]
+    assert jobs["verify"]["needs"] == "gate" and jobs["verify"]["uses"] == "./.github/workflows/package.yml"
+    assert set(jobs["archives"]["needs"]) == {"gate", "verify"}
+    assert jobs["attest"]["needs"] == "archives"
+    for name, env in (("crates", "crates-io"), ("pypi", "pypi"), ("npm", "npm")):
+        job = jobs[name]
+        assert job["runs-on"] == "ubuntu-24.04"
+        assert set(job["needs"]) == {"gate", "attest"} and job["environment"] == env
+        assert all(not step.get("uses", "").startswith("actions/upload-artifact@") for step in job["steps"])
+        assert all("secrets." not in str(step) for step in job["steps"])
+    for name in ("attest", "crates", "pypi", "npm"):
+        downloads = [step for step in jobs[name]["steps"]
+                     if step.get("uses", "").startswith("actions/download-artifact@")]
+        download, = downloads
+        assert download["with"]["name"] == "registry-archives-${{ github.sha }}"
+        assert download["with"]["digest-mismatch"] == "error"
+
 
     tags = json.loads((ROOT / "ops/release-tags.ruleset.json").read_text())
     assert tags["target"] == "tag" and tags["enforcement"] == "active" and not tags["bypass_actors"]

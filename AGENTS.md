@@ -148,7 +148,7 @@ This standalone project implements the [ContextPlay platform](docs/platform-arch
 ## Public packages
 
 * Keep `contextplay init` limited to empty directories. The starter uses the local `.venv` marker for the matching Python worker, with explicit package paths required for attested deployments. Recheck all shipped web assets and run CLI replay from a fresh directory.
-* Verify Rust packages with `tests/crates-package.py`. Build the Python wheel from the source archive and check it with `tests/python-distribution.py`. Check the scoped Node archive and its example with `tests/npm-distribution.py`. The [installation guide](README.md#install-contextplay-010) describes the public packages. Keep registry credentials outside checkouts and archives.
+* Verify Rust packages with `tests/crates-package.py`. Build the Python wheel from the source archive and check it with `tests/python-distribution.py`. Check the unscoped Node archive and its example with `tests/npm-distribution.py`. The [installation guide](README.md#install-contextplay-010) describes the public packages. Keep registry credentials outside checkouts and archives.
 
 ## Production verification
 

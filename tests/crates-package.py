@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -69,7 +71,7 @@ def plan_digest(binary: Path, scratch: Path) -> str:
     return result["planner_digest"]
 
 
-def main() -> None:
+def main(output: Path | None) -> None:
     """Check the locked source build and each independently extracted archive."""
     cargo("build", "--workspace", "--locked", "--offline", target=SOURCE_TARGET)
     # Cargo caches unpacked registry packages by source and version. A fresh
@@ -109,6 +111,12 @@ def main() -> None:
             packaged / "contextplay", scratch / "archive"
         )
 
+        if output is not None:
+            for archive in (archive_target / "package").glob("*.crate"):
+                shutil.copyfile(archive, output / archive.name)
+
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path)
+    main(parser.parse_args().output)

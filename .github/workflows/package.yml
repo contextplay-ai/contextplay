@@ -2,6 +2,7 @@ name: Release packages
 
 on:
   workflow_dispatch:
+  workflow_call:
   push:
     tags: ['v*']
 
@@ -13,7 +14,7 @@ defaults:
     shell: bash
 
 concurrency:
-  group: packages-${{ github.ref }}
+  group: packages-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
