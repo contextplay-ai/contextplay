@@ -74,19 +74,19 @@ export function attachGraph(root) {
   const svg = graph.querySelector('svg');
   const edges = JSON.parse(graph.dataset.graphEdges);
   const nodes = new Map([...graph.querySelectorAll('[data-graph-node]')].map(node => [node.dataset.graphNode,node]));
-  if (graph.dataset.run && graph.dataset.run !== animatedRun) {
-    animatedRun = graph.dataset.run;
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      for (const [index, agent] of [...new Set(JSON.parse(graph.dataset.trace))].slice(0, 12).entries()) {
-        nodes.get(agent)?.animate([{outline:'2px solid #d0baff',outlineOffset:'2px'},
-          {outline:'2px solid #d0baff00',outlineOffset:'2px'}],
-        {duration:200,delay:index * 110,easing:'ease-out'});
-      }
-    }
-  }
   function draw() {
     const bounds = graph.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return;
+    if (graph.dataset.run && graph.dataset.run !== animatedRun) {
+      animatedRun = graph.dataset.run;
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        for (const [index, agent] of [...new Set(JSON.parse(graph.dataset.trace))].slice(0, 12).entries()) {
+          nodes.get(agent)?.animate([{outline:'2px solid #d0baff',outlineOffset:'2px'},
+            {outline:'2px solid #d0baff00',outlineOffset:'2px'}],
+          {duration:200,delay:index * 110,easing:'ease-out'});
+        }
+      }
+    }
     svg.setAttribute('viewBox',`0 0 ${bounds.width} ${bounds.height}`);
     svg.innerHTML = `<defs><marker id="edge-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M1 1l6 3-6 3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></marker></defs>` +
       edges.map(([from,to]) => {

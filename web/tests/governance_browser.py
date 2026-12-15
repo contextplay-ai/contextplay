@@ -8,7 +8,7 @@ from typing import Any
 
 from playwright.sync_api import Page, expect, sync_playwright
 
-from platform_browser import click, navigate, run
+from platform_browser import click, navigate, open_panel, run
 from team_browser import connect
 
 
@@ -63,7 +63,9 @@ def main() -> None:
         page.goto(fixture["origin"])
         connect(page, fixture["token"])
         if operation == "scopes":
+            open_panel(page, "execution")
             upstream = page.get_by_label("Scoped upstream input", exact=True)
+            upstream.select_option("")
             expect(upstream).to_be_visible(timeout=15_000)
             with page.expect_response(lambda response: response.url.endswith("/plans")) as refused:
                 click(page, "plan", "prompt")

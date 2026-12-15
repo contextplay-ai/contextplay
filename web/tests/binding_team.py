@@ -9,7 +9,7 @@ import time
 
 from playwright.sync_api import Browser, Page, expect, sync_playwright
 
-from platform_browser import click, navigate
+from platform_browser import click, navigate, open_panel
 from team_browser import connect
 
 
@@ -43,6 +43,7 @@ def check(browser: Browser, name: str, approve: bool) -> None:
     page = open_directory(browser, "AUTHOR", 320)
     navigate(page, "Playground")
     click(page, "agent", "research")
+    open_panel(page, "execution")
     page.locator("#prompt-binding").select_option("research/gather")
     with page.expect_response(lambda r: r.url.endswith("/plans") and r.request.method == "POST") as preview:
         click(page, "plan", "prompt")

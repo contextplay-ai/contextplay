@@ -35,7 +35,7 @@ pre { white-space: pre-wrap; max-block-size: 390px; overflow: auto; color: #342c
 .sr-only, .skip:not(:focus) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); }
 .skip:focus { position: fixed; top: 8px; left: 8px; z-index: 10; background: white; padding: 10px; }
 #platform { min-height: 100vh; }
-.site-shell { display: grid; min-height: 100vh; grid-template-columns: 230px minmax(0, 1fr); }
+.site-shell { display: grid; min-height: 100vh; grid-template-columns: 212px minmax(0, 1fr); }
 .sidebar { display: flex; flex-direction: column; gap: 26px; position: sticky; top: 0; height: 100dvh; overflow-y: auto; background: var(--surface); border-right: 1px solid var(--line); padding: 22px 15px 18px; z-index: 4; }
 .sidebar :focus-visible { outline-color: var(--accent); }
 .brand { display: inline-flex; align-items: center; gap: 9px; color: var(--ink); text-decoration: none; padding-inline: 7px; font-size: 19px; font-weight: 760; letter-spacing: -.035em; align-self: start; }
@@ -289,3 +289,60 @@ select { appearance: none; min-height: 34px; padding-right: 25px; background-ima
 @media (max-width: 850px) {
   .execution .control-pair { grid-template-columns: minmax(0,1fr); }
 }
+
+/* The default workbench shows one paired experiment. The other tools are opt-in. */
+.experiment-lane { max-width: 950px; margin-inline: auto; }
+.experiment-lane .page-head { margin-block: 0 17px; padding: 0; border: 0; }
+.experiment-lane .page-head h1 { max-width: 22ch; font-size: clamp(28px,4.3vw,48px); letter-spacing: -.046em; }
+.experiment-lane .page-head p { margin-top: 7px; font-size: clamp(13px,2.2vw,16px); }
+.experiment-editor { box-shadow: 0 8px 28px #39275a0b; }
+.experiment-pickers { display: grid; grid-template-columns: minmax(0,1.3fr) repeat(2,minmax(0,1fr)); gap: 12px; padding: 12px clamp(13px,3vw,22px); background: #f8f5fb; border-bottom: 1px solid var(--line); }
+.experiment-pickers select { width: 100%; }
+.experiment-input { padding: 14px clamp(13px,3vw,22px) 0; }
+.experiment-prompt { display: grid; gap: 7px; padding: 12px clamp(13px,3vw,22px) 13px; }
+.experiment-prompt .value-source { margin: 0; }
+.experiment-prompt .value-source h2 { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; }
+.experiment-prompt .value-source h2 svg { color: var(--accent); }
+.experiment-prompt label[for="dimension-value"] { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.experiment-prompt textarea { height: 96px; min-height: 85px; font-size: 13px; padding: 10px; }
+.experiment-next { display: flex; gap: 9px; flex-wrap: wrap; align-items: center; }
+.experiment-controls { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 9px; padding: 11px clamp(13px,3vw,22px); background: #f8f5fb; border-top: 1px solid var(--line); }
+.experiment-consent { display: grid; gap: 6px; }
+.experiment-next .primary { min-height: 45px; padding-inline: 17px; font-size: 13px; }
+.scope-switch { display: inline-flex; gap: 3px; width: fit-content; padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.scope-switch button { padding: 4px 10px; min-height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 12px; }
+.scope-switch button[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent-dark); font-weight: 680; }
+.optional-tools { display: grid; gap: 8px; margin-top: 16px; }
+.disclosure { min-width: 0; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.disclosure > summary { padding: 10px 12px; color: var(--accent); font-size: 12px; font-weight: 650; }
+.disclosure[open] > summary { border-bottom: 1px solid var(--line); }
+.disclosure-body { padding: 13px; min-width: 0; }
+.disclosure .workflow, .disclosure .dimension-tabs { margin: 0; }
+.disclosure .dimension-tabs { border-bottom: 0; padding: 0; background: transparent; }
+.quiet-actions { display: flex; justify-content: end; }
+.guided-result { margin-top: 19px; }
+.comparison-arms { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.comparison-arm { min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 13px; background: var(--canvas); }
+.comparison-arm:last-child { background: #f6f1fc; }
+.comparison-arm h3 { color: var(--accent); }
+.comparison-arm pre { padding: 0; background: none; border: none; color: var(--ink); font: inherit; }
+.comparison-next { justify-content: start; }
+.nav-tools { margin-top: 8px; }
+.nav-tools > summary { display: flex; align-items: center; gap: 9px; list-style: none; min-height: 40px; padding: 8px 10px; border-radius: 8px; color: var(--muted); }
+.nav-tools > summary::-webkit-details-marker { display: none; }
+.nav-tools > summary::after { content: ""; width: 6px; height: 6px; margin-left: auto; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(-45deg); }
+.nav-tools[open] > summary::after { transform: rotate(45deg); }
+.nav-tools > summary:hover { background: var(--canvas); color: var(--accent); }
+.nav-tools > div { display: grid; gap: 3px; padding-inline-start: 13px; }
+
+@media (max-width: 560px) {
+  .experiment-pickers { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+  .experiment-pickers > :first-child { grid-column: 1 / -1; }
+  .experiment-next { width: 100%; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .experiment-next > :only-child { grid-column: 1 / -1; }
+  .experiment-next .btn { font-size: 11px; padding-inline: 6px; }
+  .comparison-arms { grid-template-columns: minmax(0,1fr); }
+  .comparison-next .btn { flex: 1 1 auto; }
+}
+
+main[data-screen="playground"] { padding-block-start: clamp(17px,2.2vw,30px); }

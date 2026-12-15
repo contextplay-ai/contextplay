@@ -3,7 +3,7 @@ import {bindingChoices, bindingPanel} from './platform-bindings.js';
 import {icon} from './icons.js';
 import {map, observationGraphs} from './platform-graph.js';
 import {area, badge, button, details, dimensions, editor, empty, escape, input, json, nameOf, option, select, shortId} from './platform-fields.js';
-import {card, diffView, experimentResult, runBody, stats} from './platform-results.js';
+import {card, diffView, experimentResult, guidedResult, runBody, stats} from './platform-results.js';
 
 export const tabs = {
   playground:['dashboard','Playground'], runs:['activity','Runs'], datasets:['database','Datasets'],
@@ -24,25 +24,70 @@ const getName = workflow => workflow?.id === 'research' && workflow?.name === 'r
 const basename = version => version?.id ? shortId(version.id) : '';
 export const labelOfVersion = (version, workflow) =>
   version.id === workflow.default_version ? `Default · ${basename(version)}` : `${basename(version)}${version.parent_version ? ' · from ' + shortId(version.parent_version) : ''}`;
+const panel = (state,id,label,content) =>
+  `<details class="disclosure" data-panel="${id}"${state.panels[id] ? ' open' : ''}>
+    <summary>${label}</summary><div class="disclosure-body">${content}</div></details>`;
+
+export function demoSample(state) {
+  return state.simpleEntry && state.agent === 'analysis' && state.call === 'analyze' && state.visit === 1
+    && state.workflow?.discovery?.models?.offline?.provider === 'offline';
+}
+
+function contextOptions(state) {
+  const overrides = state.draft[state.agent]?.[state.call] ?? {};
+  const fields = Object.entries(dimensions).map(([key,[name,iconName]]) =>
+    `<button type="button" data-action="dimension" data-value="${key}" aria-pressed="${state.dimension === key}">${icon(iconName, 12)}${escape(name)}${Object.hasOwn(overrides,key) ? '<i aria-label="Override"></i>' : ''}</button>`).join('');
+  return `<div class="dimension-tabs" role="group" aria-label="Context dimensions">${fields}</div>
+    <div class="actions">${button('inherit','Reset field','', 'quiet', Object.hasOwn(overrides,state.dimension) ? '' : 'disabled')}</div>`;
+}
+
 function context(state) {
   const agent = state.workflow.discovery.agents.find(item => item.id === state.agent);
   const call = agent.calls.find(item => item.id === state.call);
   const overrides = state.draft[state.agent]?.[state.call] ?? {};
-  const [title, glyph, hint] = dimensions[state.dimension];
+  const [title, glyph] = dimensions[state.dimension];
   const selected = Object.hasOwn(overrides, state.dimension);
   const value = selected ? overrides[state.dimension] : call.context[state.dimension];
-  const tabs = Object.entries(dimensions).map(([key,[name,iconName]]) =>
-    `<button type="button" data-action="dimension" data-value="${key}" aria-pressed="${state.dimension === key}">${icon(iconName, 12)}${escape(name)}${Object.hasOwn(overrides,key) ? '<i aria-label="Override"></i>' : ''}</button>`).join('');
-  const callChoices = agent.calls.map(item => [item.id, nameOf(item.id)]);
-  const callSelect = `<label for="selected-call" class="sr-only">Model call</label><select class="compact-select" id="selected-call">${callChoices.map(([id, label]) => option(id,label,state.call)).join('')}</select>`;
-  return card('Context editor', icon('edit', 16), `
-    <div class="card-foot"><div class="inline"><span class="node-icon">${icon('sparkle',15)}</span><div><h3>${escape(nameOf(state.agent))}</h3><p class="hint">Selected agent</p></div></div>${callSelect}</div>
-    <div class="dimension-tabs" role="group" aria-label="Context dimensions">${tabs}</div>
-    <section class="card-body" aria-label="Selected context field">
-      <div class="value-source"><div><h3 id="dimension-title">${icon(glyph,13)} ${escape(title)}</h3><small>${escape(hint)}</small></div><span id="field-source">${badge(selected ? 'Override' : 'Inherited', selected ? 'draft' : '')}</span></div>
+  const agents = state.workflow.discovery.agents.map(item => [item.id,nameOf(item.id)]);
+  const calls = agent.calls.map(item => [item.id,nameOf(item.id)]);
+  return `<section class="card experiment-editor" aria-label="Prompt experiment">
+    <div class="experiment-pickers">
+      ${select('workflow-picker','Workflow',state.workflows.map(item => [item.id,getName(item)]),state.workflow.id)}
+      ${select('agent-picker','Agent',agents,state.agent)}
+      ${select('selected-call','Model call',calls,state.call)}
+    </div>
+    <div class="experiment-input">
+      ${state.simpleEntry ? input('query','Sample input',state.query,'type="text" maxlength="160"') :
+        area('entry','Workflow input (JSON)',state.entryText,4)}
+    </div>
+    <section class="experiment-prompt" aria-label="Selected context field">
+      <div class="value-source">
+        <h2 id="dimension-title">${icon(glyph,15)} ${escape(title)}</h2>
+        <div class="meta"><span id="field-source" class="sr-only">${badge(selected ? 'Override' : 'Inherited', selected ? 'draft' : '')}</span>
+        <span id="draft-state">${badge(state.dirty ? 'Unsaved draft' : 'Synced', state.dirty ? 'draft' : 'good')}</span></div>
+      </div>
       <div class="field-stack" id="dimension-fields">${editor(state.dimension, value, state.workflow.discovery.models ?? {})}</div>
-    </section>`, `<span id="draft-state">${badge(state.dirty ? 'Unsaved draft' : 'Synced', state.dirty ? 'draft' : 'good')}</span>`,
-    `<code>${escape(state.agent)} / ${escape(state.call)} / ${escape(state.dimension)}</code>${button('inherit','Reset field','', 'quiet', selected ? '' : 'disabled')}`);
+    </section>
+    ${guidedControls(state)}
+  </section>`;
+}
+
+function guidedControls(state) {
+  const workflow = state.guidedScope === 'workflow';
+  const compareLabel = workflow ? 'Compare workflows' : 'Compare prompts';
+  return `<footer class="experiment-controls">
+    <div class="experiment-consent"><div class="scope-switch" role="group" aria-label="Comparison scope">
+      <button type="button" data-action="guided-scope" data-value="prompt" aria-pressed="${!workflow}">This call</button>
+      <button type="button" data-action="guided-scope" data-value="workflow" aria-pressed="${workflow}">Full workflow</button>
+    </div>
+    <p class="hint">${workflow ? 'Review the model-call estimate before starting.' : '2 model calls · same input for both versions'}</p>
+    ${!workflow && state.boundary === 'sample' ? '<p class="hint">Uses synthetic upstream context.</p>' : ''}</div>
+    <div class="experiment-next">
+      ${demoSample(state) && state.dimension === 'system_prompt' ?
+        button('example-edit',state.exampleUndo ? 'Undo example edit' : 'Try an example edit','sparkle','quiet') : ''}
+      ${button('guided-compare',compareLabel,'play','primary',`data-value="${workflow ? 'workflow' : 'prompt'}"`)}
+    </div>
+  </footer>`;
 }
 
 function execution(state) {
@@ -53,35 +98,41 @@ function execution(state) {
     run.status === 'completed' && data.plans?.some(plan => plan.id === run.plan && plan.scope === 'workflow'));
   const visits = state.workflow.discovery.agents.find(item => item.id === state.agent)?.calls.find(item => item.id === state.call)?.visits ?? 1;
   const boundaries = [['','No recorded boundary'], ...matching.map(run => [run.id, `Run ${shortId(run.id)}`])];
-  return renderCard('Execution', 'play', `
-    <p class="hint">Preview one run or compare context variants over datasets.</p>
+  return `<div class="field-stack">
     <div class="run-actions">${Object.entries(scopes).map(([key,[name,glyph,description]]) =>
-      button('plan',name,glyph,key === 'workflow' ? 'primary' : '', `data-value="${key}" title="${escape(description)}"`)).join('')}
-      ${button('study','Run experiment','flask','','data-value="experiments"')}
-      ${button('study','Optimize','sparkle','','data-value="optimize"')}</div>
+      button('plan',name,glyph,'', `data-value="${key}" title="${escape(description)}"`)).join('')}</div>
     <div class="control-pair">${select('baseline', 'Comparison', baselines, state.baseline)}
       ${input('budget', 'Model-call limit', state.budget, 'type="number" min="1" step="1" required')}</div>
     ${names.length ? select('prompt-binding','Public name for Run prompt',
       [['','Use selected agent and call'],...names.map(item => [item.name,item.status === 'deprecated' ? item.name + ' (deprecated)' : item.name])],
       names.some(item => item.name === state.bindingChoice) ? state.bindingChoice : '') : ''}
-    ${select('boundary', 'Scoped upstream input', [...(state.simpleEntry && state.agent === 'analysis' ? [boundaries[0],['sample','Synthetic Analysis sample'],['direct','Direct upstream outputs'],...boundaries.slice(1)] : [boundaries[0],['direct','Direct upstream outputs'],...boundaries.slice(1)])], state.boundary, 'Scoped runs can use prior outputs or explicit upstream overrides. Full workflows start from entry.')}
+    ${select('boundary', 'Scoped upstream input', [...(demoSample(state) ? [boundaries[0],['sample','Synthetic Analysis sample'],['direct','Direct upstream outputs'],...boundaries.slice(1)] : [boundaries[0],['direct','Direct upstream outputs'],...boundaries.slice(1)])], state.boundary, 'Full workflows start from the sample input above.')}
     ${state.boundary === 'direct' ? area('direct-text','Direct upstream outputs (JSON)',state.directText,5,'Supply the named predecessor outputs needed by the selected scope. This input is recorded on the plan.') : ''}
-    ${state.boundary === 'sample' ? '<p class="hint">The sample supplies Research and Source Review output to the Analysis boundary for this execution. Later isolated calls still need a verified prior call snapshot.</p>' : ''}
+    ${state.boundary === 'sample' ? '<p class="hint">The synthetic sample supplies Research and Source Review output. Later isolated visits need a saved workflow boundary.</p>' : ''}
     ${visits > 1 ? `<div class="control-pair">${input('visit','Visit',state.visit,`type="number" min="1" max="${visits}" required`,'Run prompt uses this visit. Later visits need a saved workflow.')}
       ${select('edit-visits','Apply draft to',[['all','All visits'],['one','Selected visit only']],state.singleVisit ? 'one' : 'all','For a single visit, other calls keep the open base version.')}</div>` : ''}
-    ${state.simpleEntry ? input('query','Research query',state.query,'type="text" maxlength="160"','Fixture topics include battery storage, grid storage and heat pumps.') :
-      area('entry','Workflow input (JSON)',state.entryText,4)}
     ${details('Workflow input contract',state.workflow.discovery.entry_schema)}
-  `, '', 'execution');
+    <div class="actions">${button('study','Run experiment','flask','','data-value="experiments"')}
+    ${button('study','Optimize','sparkle','','data-value="optimize"')}</div>
+  </div>`;
 }
 
 function playground(state) {
-  return heading(escape(getName(state.workflow)), 'Edit context at a single call and test the impact across your workflow.',
-    `${select('workflow-picker','<span class="sr-only">Workflow</span>',state.workflows.map(item => [item.id,getName(item)]),state.workflow.id)}
-     ${button('save-version','Save version','save','primary')}`, `${icon('layers', 14)} Context playground · <code>${escape(state.branch || shortId(state.base))}</code>`)
-    + map(state) + `<div class="split">${context(state)}<div class="content-stack">${execution(state)}${state.run ?
-      card('Latest run', icon('activity',16), runBody(state.run, state.agent, state.call), button('open-run','Open in Runs','arrow','quiet',`data-value="${escape(state.run.id)}"`)) :
-      renderCard('Latest run','activity',empty('Ready to execute','Run a scope to inspect the exact request, sources and output.','terminal'))}</div></div>`;
+  const run = state.run;
+  const result = !run ? '' : state.guidedResult && run.baseline ?
+    guidedResult(run,state.agent,state.call,state.panels.trace,state.resultEpoch !== state.epoch,state.resultScope) :
+    card('Latest run',icon('activity',16),runBody(run,state.agent,state.call),button('open-run','Open in Runs','arrow','quiet',`data-value="${escape(run.id)}"`));
+  return `<div class="experiment-lane">
+    ${heading('What changes if I edit this prompt?', 'Compare the original and your edit on the same input.')}
+    ${context(state)}
+    ${result}
+    <div class="optional-tools">
+      ${panel(state,'context','Other context settings',contextOptions(state))}
+      ${panel(state,'graph','Explore workflow',map(state))}
+      ${panel(state,'execution','Run options',execution(state))}
+      ${run && state.guidedResult && run.baseline ? '' : `<div class="quiet-actions">${button('save-version','Save version','save','quiet')}</div>`}
+    </div>
+  </div>`;
 }
 
 function runs(state) {
@@ -393,13 +444,18 @@ export function shell(state) {
   };
   const metadataOnly = !state.loading && state.workflow && !state.workflow.discovery;
   const links = Object.entries(tabs).filter(([key]) => !metadataOnly || key === 'playground' || key === 'operations');
+  const mainLinks = links.filter(([key]) => ['playground','runs'].includes(key));
+  const toolLinks = links.filter(([key]) => !['playground','runs'].includes(key));
+  const routeLink = ([key,[routeIcon,name]]) =>
+    `<a href="#${key}"${(state.route === key || (metadataOnly && state.route !== 'operations' && key === 'playground')) ? ' aria-current="page"' : ''}>${icon(routeIcon,17)}${escape(metadataOnly && key === 'playground' ? 'Workflow metadata' : name)}</a>`;
   return `<div class="site-shell">
     ${state.menu ? button('menu-close','','','nav-backdrop','aria-label="Close navigation"') : ''}
     <aside id="navigation" class="sidebar${state.menu ? ' open' : ''}">
       <a class="brand" href="#playground"><img src="/mark.svg" width="26" height="26" alt="">ContextPlay</a>
-      <div class="workspace-id"><span>${icon('layers',17)}</span><div><strong>${escape(getName(state.workflow) ?? 'Workspace')}</strong><small>${escape(state.connection.project)} project</small></div></div>
-      <div><div class="nav-label">Workspace</div><nav aria-label="Workspace">${links.map(([key,[glyph,name]]) =>
-        `<a href="#${key}"${(state.route === key || (metadataOnly && state.route !== 'operations' && key === 'playground')) ? ' aria-current="page"' : ''}>${icon(glyph,17)}${escape(metadataOnly && key === 'playground' ? 'Workflow metadata' : name)}</a>`).join('')}</nav></div>
+      <nav aria-label="Workspace">${mainLinks.map(routeLink).join('')}${toolLinks.length ?
+        `<details class="nav-tools" data-panel="tools"${state.panels.tools || toolLinks.some(([key]) => key === state.route) ? ' open' : ''}>
+          <summary>${icon('layers',17)} Tools</summary><div>${toolLinks.map(routeLink).join('')}</div>
+        </details>` : ''}</nav>
       <footer>${metadataOnly ? '' : button('import-workflow','Import workflow','upload')}${button('connect',state.connection.federated ? 'Sign out' : 'Connection','plug')}
         <a href="/slides.html">${icon('dashboard',17)} Slides Studio ${icon('arrow',13)}</a>
         <div class="profile"><span>${icon('terminal',16)}</span><div><strong>${state.connection.token ? escape(state.connection.actor || 'Connected workspace') : 'Local workspace'}</strong><small>${state.connection.token ? 'Authenticated' : 'Developer session'}</small></div></div>
