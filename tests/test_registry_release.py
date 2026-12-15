@@ -171,3 +171,15 @@ def test_npm_delayed_visibility_does_not_signal_another_upload() -> None:
           patch.object(artifacts, "npm_missing", side_effect=[True, True, False]) as missing):
         artifacts.wait_visible(lambda: artifacts.npm_missing(Path("."), VERSION), attempts=61)
         assert missing.call_count == 3
+
+
+def test_npm_retained_stage_version_does_not_block_new_release() -> None:
+    def metadata(url: str) -> dict:
+        if url.endswith("/0.0.0-stage"):
+            return {"name": "contextplay", "version": "0.0.0-stage"}
+        assert url.endswith("/dist-tags")
+        return {"latest": "0.1.0"}
+
+    with patch.object(artifacts, "api", side_effect=metadata) as calls:
+        artifacts.require_current_npm_version("0.2.0")
+        assert calls.call_count == 1

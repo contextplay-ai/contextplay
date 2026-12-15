@@ -16,6 +16,23 @@ npm pack ./sdk/typescript --ignore-scripts --pack-destination "$scratch" --silen
 .venv/bin/python -I tests/npm-distribution.py "$scratch"/*.tgz
 .venv/bin/python -I tests/crates-package.py --output "$scratch"
 node tests/cli-init.mjs
+version=$(.venv/bin/python -I -c 'import tomllib; from pathlib import Path; print(tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"])')
+if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+    echo "Expected a stable release version" >&2
+    exit 2
+fi
+stage="$scratch/public"
+mkdir "$stage"
+mv "$scratch"/contextplay-"$version".{crate,tgz,tar.gz} \
+   "$scratch"/contextplay-plan-"$version".crate \
+   "$scratch"/contextplay-"$version"-py3-none-any.whl "$stage/"
+# Exercise the same exact-inventory and crate checks as the release workflow.
+printf '{"action":"published","release":{"tag_name":"v%s","draft":false,"prerelease":false,"id":1}}\n' \
+    "$version" > "$scratch/rehearsal-event.json"
+GITHUB_EVENT_PATH="$scratch/rehearsal-event.json" GITHUB_REPOSITORY=contextplay-ai/contextplay \
+    GITHUB_SHA="$(git rev-parse HEAD)" \
+    .venv/bin/python -I scripts/ci/release_artifacts.py seal "$stage" "$version"
+rm "$stage/release.json"
 if [[ $# -eq 1 ]]; then
-    mv "$scratch" "$1"
+    mv "$stage" "$1"
 fi

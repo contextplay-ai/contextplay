@@ -224,7 +224,7 @@ def require_current_npm_version(version: str) -> None:
             raise ValueError("Expected a stable npm latest tag before publishing")
         if tuple(map(int, latest.split("."))) > tuple(map(int, version.split("."))):
             raise ValueError("Publishing this missing version would move npm latest backwards")
-    if latest == "0.0.0-stage" or api("https://registry.npmjs.org/contextplay/0.0.0-stage") is not None:
+    if latest == "0.0.0-stage":
         raise ValueError("npm is still processing a publication. Do not submit the archive again.")
 
 
