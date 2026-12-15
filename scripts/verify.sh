@@ -28,6 +28,7 @@ done
 .venv/bin/python scripts/ci/rust_graph.py
 .venv/bin/python tests/rust_graph.py
 .venv/bin/python tests/test_release_policy.py
+.venv/bin/python -m pytest -q tests/test_registry_release.py
 cargo build --locked --workspace
 cargo test --locked --workspace
 if "$remote"; then scripts/test-remote.sh; fi
