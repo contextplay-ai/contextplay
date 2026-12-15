@@ -7,7 +7,7 @@ Test an edit to a model call with an approved input, then try the same edit thro
 Use Node.js 20 or later. The package includes ES modules and TypeScript declarations.
 
 ```sh
-npm install @contextplay/sdk@0.1.0
+npm install contextplay@0.1.0
 ```
 
 TypeScript projects also need the Node.js declarations for their runtime. For Node.js 24, run `npm install --save-dev typescript @types/node@24` and use `NodeNext` module resolution.
@@ -17,7 +17,7 @@ TypeScript projects also need the Node.js declarations for their runtime. For No
 Save this as `experiment.mjs` and run `node experiment.mjs`. This example uses two plain functions and a deterministic model. It runs offline without a server or API key.
 
 ```js
-import { Experiment } from "@contextplay/sdk";
+import { Experiment } from "contextplay";
 
 const release = { extract: { prefix: "" }, writer: { prefix: "Open at " } };
 const experiment = new Experiment(
@@ -43,7 +43,7 @@ The edit changes “Open at 06:40” to “Close at 06:40”. The first trace co
 
 ## Install from source
 
-If the registry does not list this scoped version, build the same package from a reviewed ContextPlay checkout. Run these commands at the repository root.
+If the registry does not list this version, build the same package from a reviewed ContextPlay checkout. Run these commands at the repository root.
 
 ```sh
 npm ci --prefix sdk/typescript --ignore-scripts
@@ -51,7 +51,7 @@ npm run build --prefix sdk/typescript
 npm pack ./sdk/typescript --ignore-scripts
 ```
 
-In your app, run `npm install /path/to/contextplay-sdk-0.1.0.tgz`. Keep the import as `@contextplay/sdk`.
+In your app, run `npm install /path/to/contextplay-0.1.0.tgz`. Keep the import as `contextplay`.
 
 ## Next steps
 

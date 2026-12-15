@@ -31,7 +31,7 @@ ROLES = {
     "planner": "contextplay-plan",
     "service": "contextplay-sidecar",
     "python": "contextplay-{}-py3-none-any.whl",
-    "node": "contextplay-sdk-{}.tgz",
+    "node": "contextplay-{}.tgz",
     "inventory": "dependencies.json",
 }
 

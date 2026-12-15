@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {randomBytes} from "node:crypto";
 import {once} from "node:events";
 import {createConnection, createServer} from "node:net";
-import {Delivery, StreamObserver} from "@contextplay/sdk";
+import {Delivery, StreamObserver} from "contextplay";
 
 async function exercise(mode) {
   const events = [], seen = [];

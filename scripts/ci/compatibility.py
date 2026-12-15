@@ -55,7 +55,7 @@ def catalog(folder: Path) -> dict[str, Any]:
     add(f"contextplay-{target}.tar.gz", "application", "native", [*CORE, "CP01", "kit-v1"], target)
     add(f"contextplay-{version}-py3-none-any.whl", "python-sdk", "python" + project["requires-python"],
         [*CORE, "CP01"])
-    add(f"contextplay-sdk-{version}.tgz", "typescript-sdk", "node" + sdk["engines"]["node"], [*CORE, "CP01"])
+    add(f"contextplay-{version}.tgz", "typescript-sdk", "node" + sdk["engines"]["node"], [*CORE, "CP01"])
     add(f"contextplay_plan_native-{version}-cp311-abi3-{wheel}.whl", "python-binding",
         "CPython >=3.11, GIL, abi3", CORE, target)
     add(f"contextplay-plan-native-{version}-{node}.tgz", "node-binding",
