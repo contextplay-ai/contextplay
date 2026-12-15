@@ -1,20 +1,30 @@
 .auth-screen {
-  min-height:100vh; min-height:100dvh; display:grid; place-items:center;
-  padding:20px; background:#f7f6fa; color:#211f31; line-height:1.5;
+  min-height:100vh; min-height:100dvh; max-width:none; display:grid; place-items:center;
+  padding:20px; background:radial-gradient(ellipse at 50% 22%,#f0eafb,transparent 71%),#faf9f6; color:#252033; line-height:1.55;
 }
 .auth-screen section {
-  width:min(400px,100%); min-width:0; background:white; padding:clamp(22px,6vw,38px);
-  border:1px solid #e6e2ec; border-radius:20px; box-shadow:0 10px 30px #2419580a;
+  width:min(424px,100%); min-width:0; background:#fffdfa; padding:clamp(22px,6vw,39px);
+  border:1px solid #e4ddea; border-radius:16px; box-shadow:0 18px 56px #39275a1b;
 }
-.auth-brand {display:flex;align-items:center;gap:10px;font-size:18px;font-weight:680}
-.auth-screen h1 {font-size:25px; line-height:1.2; letter-spacing:-.7px; margin:32px 0 12px}
-.auth-screen p,.auth-screen small {color:#605b70;overflow-wrap:anywhere}
+.auth-brand {display:inline-flex;align-items:center;gap:9px;font-size:19px;font-weight:760;letter-spacing:-.035em}
+.auth-brand img {width:26px;height:26px;flex:none}
+.auth-screen h1 {font-size:clamp(26px,5vw,34px);line-height:1.1;font-weight:710;letter-spacing:-.036em;margin:24px 0 10px}
+.auth-screen p,.auth-screen small {color:#605970;overflow-wrap:anywhere}
 .auth-screen p {margin:10px 0 22px}
-.auth-screen small {display:block;font-size:12px; margin-top:18px}
+.auth-screen small {display:block;font-size:12px;margin-top:18px}
 .auth-screen button {
-  border:0; color:white; background:#5942c8; min-height:46px; padding:10px 14px;
-  font:inherit; font-weight:600; border-radius:10px; cursor:pointer; width:100%;
+  border:0;color:white;background:#5137a4;min-height:46px;padding:10px 14px;
+  font:inherit;font-weight:680;border-radius:8px;cursor:pointer;width:100%;
 }
-.auth-screen button:hover {background:#4832ae}
+.auth-screen button:hover {background:#38216f}
 .auth-screen button[hidden],.auth-screen p:empty {display:none}
-.auth-screen button:focus-visible {outline:3px solid #9a8be3;outline-offset:3px}
+.auth-screen button:focus-visible {outline:2px solid #5137a4;outline-offset:4px}
+#app:has(.auth-screen) {display:block}
+
+/* Keep both workbench surfaces consistent with the website's controls. */
+:where(.btn,.button,.icon-button,.sidebar a,.sidebar button,select,input,textarea,.node,.flow-node,.dimension-tabs button) {
+  transition:background-color 160ms ease-out,border-color 160ms ease-out,color 160ms ease-out,box-shadow 160ms ease-out;
+}
+@media (prefers-reduced-motion:reduce) {
+  :where(.btn,.button,.icon-button,.sidebar a,.sidebar button,select,input,textarea,.node,.flow-node,.dimension-tabs button) {transition:none}
+}

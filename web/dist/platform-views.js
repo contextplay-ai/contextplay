@@ -19,7 +19,7 @@ export const scopes = {
 const heading = (title, subtitle, actions = '', eyebrow = '') =>
   `<header class="page-head"><div>${eyebrow ? `<div class="section-label">${eyebrow}</div>` : ''}<h1>${title}</h1><p>${subtitle}</p></div><div class="actions">${actions}</div></header>`;
 const body = content => `<div class="card-body field-stack">${content}</div>`;
-const renderCard = (title, glyph, content, actions = '') => card(title, icon(glyph, 16), body(content), actions);
+const renderCard = (title, glyph, content, actions = '', style = '') => card(title, icon(glyph, 16), body(content), actions, '', style);
 const getName = workflow => workflow?.id === 'research' && workflow?.name === 'research' ? 'Research assistant' : workflow?.name ?? workflow?.id;
 const basename = version => version?.id ? shortId(version.id) : '';
 export const labelOfVersion = (version, workflow) =>
@@ -72,7 +72,7 @@ function execution(state) {
     ${state.simpleEntry ? input('query','Research query',state.query,'type="text" maxlength="160"','Fixture topics include battery storage, grid storage and heat pumps.') :
       area('entry','Workflow input (JSON)',state.entryText,4)}
     ${details('Workflow input contract',state.workflow.discovery.entry_schema)}
-  `);
+  `, '', 'execution');
 }
 
 function playground(state) {
@@ -396,7 +396,7 @@ export function shell(state) {
   return `<div class="site-shell">
     ${state.menu ? button('menu-close','','','nav-backdrop','aria-label="Close navigation"') : ''}
     <aside id="navigation" class="sidebar${state.menu ? ' open' : ''}">
-      <a class="brand" href="#playground"><img src="/mark.svg" width="30" height="30" alt="">ContextPlay</a>
+      <a class="brand" href="#playground"><img src="/mark.svg" width="26" height="26" alt="">ContextPlay</a>
       <div class="workspace-id"><span>${icon('layers',17)}</span><div><strong>${escape(getName(state.workflow) ?? 'Workspace')}</strong><small>${escape(state.connection.project)} project</small></div></div>
       <div><div class="nav-label">Workspace</div><nav aria-label="Workspace">${links.map(([key,[glyph,name]]) =>
         `<a href="#${key}"${(state.route === key || (metadataOnly && state.route !== 'operations' && key === 'playground')) ? ' aria-current="page"' : ''}>${icon(glyph,17)}${escape(metadataOnly && key === 'playground' ? 'Workflow metadata' : name)}</a>`).join('')}</nav></div>
@@ -407,10 +407,10 @@ export function shell(state) {
     </aside>
     <div class="main-shell">
       <header class="topbar"><div class="breadcrumb">${button('menu','', 'menu', 'menu icon-only',`aria-label="Toggle navigation" aria-controls="navigation" aria-expanded="${state.menu}"`)}
-        <span class="workspace-crumb">Workspace</span><span class="workspace-crumb">${icon('chevron',11)}</span>${icon(glyph,14)}<strong>${label}</strong></div>
+        <img class="mobile-mark" src="/mark.svg" width="23" height="23" alt=""><span class="workspace-crumb">Workspace</span><span class="workspace-crumb">${icon('chevron',11)}</span>${icon(glyph,14)}<strong>${label}</strong></div>
         <div class="meta">${state.connection.token ? badge('Connected','good') : badge('Local workspace','good')}${state.workflow && state.route !== 'operations' ? button('reload','', 'activity','icon-only', 'aria-label="Refresh workspace" title="Refresh workspace"') : ''}</div>
       </header>
-      <main id="workspace" tabindex="-1">
+      <main id="workspace" tabindex="-1" data-screen="${state.route}">
         ${state.error ? `<div class="notice error" role="alert">${icon('warning',16)}<span>${escape(state.error)}</span>${button('dismiss','','close','icon-only quiet','aria-label="Dismiss error"')}</div>` : ''}
         ${state.route === 'operations' ? operations(state) : state.loading ? '<p class="notice" role="status">Loading project…</p>' :
           state.workflow?.discovery?.agents?.length ? content[state.route](state) :

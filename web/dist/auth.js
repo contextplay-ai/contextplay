@@ -86,19 +86,21 @@ export function signOut(connection) {
   location.reload();
 }
 
+const authBrand = '<div class="auth-brand"><img src="/mark.svg" width="26" height="26" alt="">ContextPlay</div>';
+
 export async function connectWorkspace(root, project) {
   try {
     const response = await fetch('/v1/auth/config', options);
     if (!response.ok) throw new Error();
     const config = await response.json();
     if (config.issuer && !config.browser) {
-      root.innerHTML = '<main class="auth-screen"><section><h1>Browser sign-in is disabled</h1><p>This workspace accepts API clients only. Ask the operator to configure an interactive client to use the workbench.</p></section></main>';
+      root.innerHTML = '<main class="auth-screen" id="workspace"><section>' + authBrand + '<h1>Browser sign-in is disabled</h1><p>This workspace accepts API clients only. Ask the operator to configure an interactive client to use the workbench.</p></section></main>';
       return new Promise(() => {});
     }
     if (!config.browser) return {project,token:''};
     if (!window.isSecureContext || new URL(config.browser.redirect_uri).origin !== location.origin) throw new Error();
     root.innerHTML = '<main class="auth-screen" id="workspace"><section aria-labelledby="auth-title">' +
-      '<div class="auth-brand"><img src="/mark.svg" width="34" height="34" alt="">ContextPlay</div>' +
+      authBrand +
       '<h1 id="auth-title">Sign in to your workspace</h1><p>Continue with your organization to open <strong></strong>.</p>' +
       '<button type="button" disabled>Sign in with organization</button><button type="button" data-cancel hidden>Cancel</button>' +
       '<p role="status"></p><small>Access lasts for this tab only. Sign in again when your session expires.</small></section></main>';
@@ -111,7 +113,7 @@ export async function connectWorkspace(root, project) {
     document.addEventListener('visibilitychange', () => { if (Date.now() >= session.expires*1000) expire(); });
     return session;
   } catch {
-    root.innerHTML = '<main class="auth-screen"><section><h1>Sign-in unavailable</h1><p>Check the workspace address and sign-in settings, then reload this page.</p><button type="button">Reload</button></section></main>';
+    root.innerHTML = '<main class="auth-screen" id="workspace"><section>' + authBrand + '<h1>Sign-in unavailable</h1><p>Check the workspace address and sign-in settings, then reload this page.</p><button type="button">Reload</button></section></main>';
     root.querySelector('button').onclick = () => location.reload();
     return new Promise(() => {});
   }

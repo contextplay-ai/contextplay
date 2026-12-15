@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
 
+from brand_browser import check_brand
 from platform_browser import check as check_platform
 
 WORKER_RESPONSE_TIMEOUT = 90_000
@@ -349,6 +350,7 @@ def main() -> None:
         assert not errors, errors
         check_platform(browser, base)
         check_part_provenance(browser, base)
+        check_brand(browser, base, pulses=True)
         if os.environ.get("CONTEXTPLAY_WEBKIT") == "1":
             webkit = playwright.webkit.launch()
             slides = webkit.new_page()
@@ -358,6 +360,7 @@ def main() -> None:
             slides.close()
             check_platform(webkit, base, extensive=False)
             check_part_provenance(webkit, base)
+            check_brand(webkit, base)
 
 
 if __name__ == "__main__":

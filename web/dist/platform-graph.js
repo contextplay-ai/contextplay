@@ -49,7 +49,7 @@ export function map(state) {
     </button>`).join('')}</div>`).join('');
   return card('Workflow graph',icon('branch',16),`
     <div class="map">
-      <div class="graph-scroll" aria-label="Declared workflow graph" tabindex="0"><div class="node-map" style="--columns:${layers.length + 2}" data-graph-edges="${escape(JSON.stringify(connections))}">
+      <div class="graph-scroll" aria-label="Declared workflow graph" tabindex="0"><div class="node-map" style="--columns:${layers.length + 2}" data-graph-edges="${escape(JSON.stringify(connections))}" data-run="${escape(state.run?.id ?? '')}" data-trace="${escape(JSON.stringify(observed.map(call => call.agent)))}">
         <svg class="graph-lines" aria-hidden="true" focusable="false"></svg>
         <div class="graph-column terminal"><div class="node output" data-graph-node="$entry">${tile('Entry input','inbox','Workflow input')}</div></div>
         ${columns}
@@ -66,6 +66,7 @@ export function map(state) {
 }
 
 let observer;
+let animatedRun;
 export function attachGraph(root) {
   observer?.disconnect();
   const graph = root.querySelector('[data-graph-edges]');
@@ -73,6 +74,16 @@ export function attachGraph(root) {
   const svg = graph.querySelector('svg');
   const edges = JSON.parse(graph.dataset.graphEdges);
   const nodes = new Map([...graph.querySelectorAll('[data-graph-node]')].map(node => [node.dataset.graphNode,node]));
+  if (graph.dataset.run && graph.dataset.run !== animatedRun) {
+    animatedRun = graph.dataset.run;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      for (const [index, agent] of [...new Set(JSON.parse(graph.dataset.trace))].slice(0, 12).entries()) {
+        nodes.get(agent)?.animate([{outline:'2px solid #d0baff',outlineOffset:'2px'},
+          {outline:'2px solid #d0baff00',outlineOffset:'2px'}],
+        {duration:200,delay:index * 110,easing:'ease-out'});
+      }
+    }
+  }
   function draw() {
     const bounds = graph.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return;

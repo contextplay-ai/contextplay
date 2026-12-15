@@ -45,13 +45,16 @@ const options = (items, selected) => items.map(([id,label]) =>
   `<option value="${escape(id)}" ${id === selected ? 'selected' : ''}>${escape(label)}</option>`).join('');
 const empty = (title, body) => `<div class="empty"><strong>${title}</strong><p>${body}</p></div>`;
 
+let animatedRun;
+
 function render(restore) {
   const routing = document.querySelector('#routing-controls');
   if (routing) state.routingOpen = routing.open;
   const focused = restore ?? (document.activeElement?.id ? '#' + document.activeElement.id : null);
   app.innerHTML = `
+    ${state.nav ? '<button type="button" class="nav-backdrop" aria-label="Close navigation" data-action="menu-close"></button>' : ''}
     <aside class="sidebar ${state.nav ? 'open' : ''}" id="navigation">
-      <a class="brand" href="#workbench"><img src="/mark.svg" alt="" width="34" height="34">ContextPlay</a>
+      <a class="brand" href="#workbench"><img src="/mark.svg" alt="" width="26" height="26">ContextPlay</a>
       <div class="project"><span class="project-icon">${icon('layers', 19)}</span><span><strong>Slides Studio</strong><small>Workspace</small></span></div>
       <p class="nav-label">Workspace</p>
       <nav aria-label="Workspace">${Object.entries(routes).map(([id,[glyph,label]]) =>
@@ -66,15 +69,27 @@ function render(restore) {
     </aside>
     <div class="shell">
       <header class="topbar">
-        <div class="breadcrumb"><button class="menu icon-button" type="button" data-action="menu" aria-label="Toggle navigation" aria-controls="navigation" aria-expanded="${state.nav}">${icon('menu')}</button><span>Slides Studio</span>${icon('chevron',13)}<strong>${routes[state.route][1]}</strong></div>
+        <div class="breadcrumb"><button class="menu icon-button" type="button" data-action="menu" aria-label="Toggle navigation" aria-controls="navigation" aria-expanded="${state.nav}">${icon('menu')}</button><img class="mobile-mark" src="/mark.svg" width="23" height="23" alt=""><span>Slides Studio</span>${icon('chevron',13)}<strong>${routes[state.route][1]}</strong></div>
         <div class="environment">${pill('Synthetic data','green')}${channel().generation !== undefined ? `<a class="pin" href="#versions" title="${escape(channel().revision)}">${icon('branch',15)} <span>Production</span> <code>${escape(shorten(channel().revision))}</code></a>` : ''}</div>
       </header>
-      <main id="workspace" tabindex="-1">${state.error ? `<div class="alert" role="alert">${icon('warning',17)}<span>${escape(state.error)}</span><button type="button" class="icon-button" data-action="dismiss" aria-label="Dismiss error">${icon('close',15)}</button></div>` : ''}
+      <main id="workspace" tabindex="-1" data-screen="${state.route}">${state.error ? `<div class="alert" role="alert">${icon('warning',17)}<span>${escape(state.error)}</span><button type="button" class="icon-button" data-action="dismiss" aria-label="Dismiss error">${icon('close',15)}</button></div>` : ''}
         ${state.progress ? `<p class="progress" role="status">${escape(state.progress)}</p>` : ''}
         ${state.workspace ? ({workbench,scenarios,evaluations,releasePage})[state.route === 'versions' ? 'releasePage' : state.route]() :
           empty(state.error ? 'Workspace unavailable' : 'Opening workspace…', state.error ? button('reload','Reconnect','plug') : 'Loading the Slides Studio project.')}
       </main>
     </div>`;
+  const candidate = state.result?.data?.candidate;
+  if (state.route === 'workbench' && candidate?.run_id && candidate.run_id !== animatedRun) {
+    animatedRun = candidate.run_id;
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const nodes = new Map([...app.querySelectorAll('.flow-node')].map(node => [node.dataset.node, node]));
+      for (const [index, step] of [...new Set(candidate.trace ?? [])].entries()) {
+        nodes.get(step)?.animate([{outline:'2px solid #d0baff',outlineOffset:'2px'},
+          {outline:'2px solid #d0baff00',outlineOffset:'2px'}],
+        {duration:200,delay:index * 110,easing:'ease-out'});
+      }
+    }
+  }
   if (focused) app.querySelector(focused)?.focus({preventScroll:true});
 }
 
@@ -602,7 +617,11 @@ app.addEventListener('click', event => {
   }
   const evidence = evidenceId ? evidenceCandidates().find(item => item.evidence_id === evidenceId) : null;
   switch (action) {
-    case 'menu': state.nav = !state.nav; render('.menu'); break;
+    case 'menu':
+    case 'menu-close':
+      state.nav = action === 'menu' ? !state.nav : false;
+      render(state.nav ? '#navigation nav a[aria-current="page"]' : '.menu');
+      break;
     case 'dismiss': state.error = ''; render(); break;
     case 'reload': perform(refresh); break;
     case 'connect': connect(); break;
@@ -719,6 +738,12 @@ function syncRoute() {
   render();
   window.scrollTo(0,0);
 }
+window.addEventListener('keydown', event => {
+  if (state.nav && !document.querySelector('dialog[open]') && event.key === 'Escape') {
+    state.nav = false;
+    render('.menu');
+  }
+});
 window.addEventListener('hashchange',syncRoute);
 syncRoute();
 perform(refresh);

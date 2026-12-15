@@ -1,8 +1,15 @@
 # ContextPlay changelog
 
+## Unreleased
+
+- The registered workflow workbench, Slides Studio and browser sign-in share the website’s colors, typography and animated double-diamond mark. Workflow maps highlight completed steps and honor the system’s reduced-motion setting.
+- Install the public Node.js SDK with `npm install contextplay`. The tarball is named `contextplay-0.1.0.tgz`, and its dispatch, planner, renderer and sidecar entry points use the same package name.
+- Registry release automation verifies and attests artifacts before publishing through the protected crates.io, PyPI and npm environments.
+- Update Rust dependencies and the reviewed graph pins. AES-GCM cursors and snapshots and CP01 challenges use fallible OS entropy while preserving their existing wire formats.
+
 ## 0.1.0
 
-- Install the Python SDK, scoped Node.js SDK, Rust planner and CLI separately. On Linux or macOS, `contextplay init` creates a local studio in an empty directory. Install the matching Python worker extra in its `.venv` before replay.
+- Install the Python SDK, Node.js SDK, Rust planner and CLI separately. On Linux or macOS, `contextplay init` creates a local studio in an empty directory. Install the matching Python worker extra in its `.venv` before replay.
 - The planner fingerprint now covers the packaged planner sources, manifest and resolved dependency lock. Refresh pending plans and worker attestations before upgrading a pilot.
 
 - Team promotions recheck reviewer access. The console carries the reviewed generation through decisions and supports governed rollout, rollback, revocation and follow-up.
@@ -13,7 +20,7 @@
 
 - Clone recursively to include the handbook, examples and benchmark tools. The website and interactive docs share one GitHub Pages deployment.
 
-- The npm package ships compiled JavaScript, declarations and license files. Development sources and tests remain in the repository.
+- The `contextplay` npm package ships compiled JavaScript, declarations and license files. Development sources and tests remain in the repository.
 - Slides Studio now wraps the release indicator on small screens when wider system fonts would push it past the viewport.
 - ContextPlay and its community repositories use Apache 2.0. The packaged application and SDKs carry license and notice files. See the [repository guide](REPOSITORIES.md) for ownership and update instructions.
 - Local SDK experiments now pin the chosen request and input before invoking application callbacks. Retained calls cannot start after an arm closes. An unhandled or suppressed provider failure prevents comparison from continuing. See [experiment isolation](https://github.com/contextplay-ai/contextplay-docs/blob/main/experiment-isolation.md).
