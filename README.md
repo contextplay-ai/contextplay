@@ -50,6 +50,8 @@ contextplay serve
 
 The isolated trace contains `title`. The workflow trace contains `outline`, `title` and `layout`. Open [localhost:8417](http://127.0.0.1:8417) to inspect the runs. Keep this version on trusted synthetic workloads. Customer data, untrusted code and paid team releases need separate qualification.
 
+The Cargo release includes the 0.1.0 Studio. Use the [source checkout](#run-locally) to follow the current workbench walkthroughs. The Python and Node.js SDKs remain available at 0.1.0.
+
 ## Get the source
 
 ```sh
@@ -122,7 +124,7 @@ For applications written in [Go](https://github.com/contextplay-ai/contextplay-e
 
 ## Investigate an analysis step
 
-Open the research workflow and select Analysis. Change the first system prompt to “Separate observations from assumptions.” Keep the query as `battery storage`. The example uses synthetic responses so you can inspect propagation offline. Compare with the original to see the first changed step, output, usage and staged effects. A full run supplies verified upstream outputs for a subsequent isolated test. You can also supply explicit upstream values.
+In the source workbench, open **Playground** and use **Try an example edit** on the Research assistant’s **Analysis** prompt. Choose **Compare prompts**, review the plan and run it. Read **Before** and **After**, then choose **Test full workflow** to see how the edit propagates. The [workbench guide](https://github.com/contextplay-ai/contextplay-docs/blob/main/platform-workbench.md) covers saved and direct inputs for isolated runs.
 
 | Scope | What executes for this example | Calls per arm |
 | --- | --- | ---: |
@@ -135,18 +137,9 @@ Explore the [workflow manifest](workflows/research.yaml), [runtime guide](https:
 
 ## Try the slide experiment
 
-Open [Slides Studio](http://127.0.0.1:8417/slides.html) to run the original companion example.
+In [Slides Studio](http://127.0.0.1:8417/slides.html), choose **Try a shorter title**, then **Compare titles**. Review and execute the plan to compare the original with “Keyboard shortcuts for beginners.” Choose **Test full workflow** to generate an outline and title from the brief and measure layout. The [Slides Studio guide](https://github.com/contextplay-ai/contextplay-docs/blob/main/workbench.md) covers direct inputs, saving a draft and evaluating on holdout cases.
 
-To start without a saved example, set `seed_demo_invocation: false` before opening a fresh project. Use direct inputs for prompt runs and the brief for workflow runs. Both actions can run first.
-
-The recorded title is **A practical introduction to keyboard shortcuts for beginners**. The short instruction is already in the editor.
-
-1. Choose **Run this prompt** to generate “Keyboard shortcuts for beginners” in one call.
-2. Enable **Compare with baseline** and choose **Run full workflow**. Both runs start at the brief. The original title uses 60 characters. The draft uses 32 and fits the 36-character layout budget.
-3. Turn off **Include audience** and evaluate the shorter wording. It fits but loses the audience. The holdout gate blocks it.
-4. Save a version, evaluate it on the holdout, then review the evidence in **Versions**. The local production channel is a synthetic pointer. A rollback advances the generation again.
-
-The offline profile recognizes three instructions. Layout is a character-count heuristic. For free-form instructions with an installed local model, see the [Ollama profile](https://github.com/contextplay-ai/contextplay-docs/blob/main/adapters.md#opt-in-local-model-experiment). The Python and TypeScript SDKs also support caller-owned renderers, providers and workflows.
+The offline profile recognizes three instructions. Layout uses a character-count heuristic. For free-form instructions with an installed local model, see the [Ollama profile](https://github.com/contextplay-ai/contextplay-docs/blob/main/adapters.md#opt-in-local-model-experiment).
 
 ## Use the same engine from a terminal
 
