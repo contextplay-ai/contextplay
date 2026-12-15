@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The npm package ships compiled JavaScript, declarations and license files. Development sources and tests remain in the repository.
 - Slides Studio now wraps the release indicator on small screens when wider system fonts would push it past the viewport.
 - ContextPlay and its community repositories use Apache 2.0. The packaged application and SDKs carry license and notice files. See the [repository guide](../REPOSITORIES.md) for ownership and update instructions.
 - Local SDK experiments now pin the chosen request and input before invoking application callbacks. Retained calls cannot start after an arm closes. An unhandled or suppressed provider failure prevents comparison from continuing. See [experiment isolation](experiment-isolation.md).

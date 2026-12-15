@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tarfile
 import time
 from typing import Any
 
@@ -98,6 +99,11 @@ def main() -> None:
     verify(ok=True)
     verify()  # Never overwrite a previously verified installation.
     assert (stage.stat().st_mode & 0o777) == 0o700
+    with tarfile.open(stage / claims["artifacts"]["node"]["file"], "r:gz") as archive:
+        names = set(archive.getnames())
+        metadata = {"package/package.json", "package/LICENSE", "package/NOTICE"}
+        assert metadata | {"package/dist/index.js", "package/dist/index.d.ts"} <= names
+        assert all(name.startswith("package/dist/") for name in names - metadata)
     for spec in claims["artifacts"].values():
         item = stage / spec["file"]
         assert sha256(item.read_bytes()).hexdigest() == spec["sha256"]

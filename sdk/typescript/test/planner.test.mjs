@@ -31,10 +31,13 @@ test('malformed planner action lists fail closed', { skip: process.platform === 
   ));
   const directory = await mkdtemp(join(tmpdir(), 'contextplay-planner-'));
   try {
-    const invalid = join(directory, 'invalid');
-    for (const output of outputs) {
-      await writeFile(invalid, `#!/bin/sh\nprintf '%s\\n' '${JSON.stringify(output)}'\n`, { mode: 0o700 });
-      throws(() => planDecisionSync({}, invalid), /incompatible decision/);
+    // A reply-only stub can exit before spawnSync finishes writing, turning
+    // this protocol check into a transport failure. Exercise backpressure too.
+    const input = { padding: 'x'.repeat(250_000) };
+    for (const [index, output] of outputs.entries()) {
+      const invalid = join(directory, 'invalid-' + index);
+      await writeFile(invalid, `#!/bin/sh\n/bin/cat >/dev/null || exit 1\nprintf '%s\\n' '${JSON.stringify(output)}'\n`, { mode: 0o700 });
+      throws(() => planDecisionSync(input, invalid), /incompatible decision/);
     }
   } finally {
     await rm(directory, { recursive: true, force: true });

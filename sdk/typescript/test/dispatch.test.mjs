@@ -26,7 +26,7 @@ test('transport failure and malformed grants never invoke a provider', async t =
   for (const output of ['{}', 'null', 'unreadable', '{"ok":true}', JSON.stringify({...grant, extra: true}),
     JSON.stringify({...grant, expires_at: 1}), JSON.stringify({...grant, intent: 'bad'}),
     JSON.stringify({...grant, fence: '1'}), JSON.stringify(grant).replace('"ok":true','"ok":false,"ok":true')]) {
-    await writeFile(executable, "#!/bin/sh\nprintf '%s\\n' '" + output + "'\n", {mode: 0o700});
+    await writeFile(executable, "#!/bin/sh\n/bin/cat >/dev/null || exit 1\nprintf '%s\\n' '" + output + "'\n", {mode: 0o700});
     await rejects(ledger.invoke(call, {}, send), DispatchError);
   }
   equal(calls, 0);

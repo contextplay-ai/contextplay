@@ -28,7 +28,7 @@ bash scripts/ci/test.sh frameworks
 PLAYWRIGHT_PYTHON=/path/to/playwright-venv/bin/python bash scripts/ci/test.sh browser
 ```
 
-See the [local verification prerequisites](../README.md) for PostgreSQL and browser setup. To update the browser and wheel build pins, edit the corresponding requirements inputs in [scripts/ci](../scripts/ci/) and regenerate each hashed file using the command in its header.
+See the [local verification prerequisites](../README.md) for PostgreSQL and browser setup. The Node malformed-response tests use local executables that read the request before replying. The planner check sends a large document within the allowed limit to distinguish pipe errors from incompatible replies. To update the browser and wheel build pins, edit the corresponding requirements inputs in [scripts/ci](../scripts/ci/) and regenerate each hashed file using the command in its header.
 
 [Extended verification](../.github/workflows/extended.yml) runs weekly and on demand. It adds the longer PostgreSQL recovery, governance, dispatch, worker, team and optional browser scenarios and the static Compose checks. The live container recovery drill is described in the [deployment guide](deployment.md).
 
