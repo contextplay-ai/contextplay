@@ -14,7 +14,7 @@ const config = join(root, "config.yaml");
 const trustPath = join(root, "identity.yaml");
 const grantsPath = join(root, "grants.yaml");
 const objectDir = join(root, "objects");
-const bin = resolve("target/debug/contextplay");
+const bin = resolve(process.env.CONTEXTPLAY_IDENTITY_TEST_BIN || "target/debug/contextplay");
 const project = "studio";
 const workflow = "platform/workflows/research";
 const production = "channels/production/transitions";
@@ -363,6 +363,11 @@ async function checkApprovals() {
   assert.equal((await api("channels/production/manifest", bearer)).payload.generation, 1);
   disabled = [];
   writeTrust();
+  await api("channels/staging/manifest", bearer, {status: 404});
+  await api(production, fresh(publisher), {...promotion, status: 409, code: "APPROVAL_REQUIRED"});
+  await api("approvals", fresh(reviewer), {body: approval});
+  assert.equal((await api("channels/staging/manifest", bearer)).payload.revision, verdict.revision);
+  assert.equal((await api("channels/production/manifest", bearer)).payload.generation, 1);
 }
 
 async function checkRegisteredApprovals() {
@@ -415,22 +420,25 @@ async function checkRegisteredApprovals() {
   });
   assert.equal(allocation.version, current);
   assert.equal(allocation.canary.version, candidate.id);
-  const promotion = {action: "promote", environment: "production", expected_generation: 1, review: releaseReview.id};
+  let promotion = {action: "promote", environment: "production", expected_generation: 1, review: releaseReview.id};
 
   const runtimeToken = token(runtime);
   const resolvePin = (body, options = {}) => api(workflow + "/resolve", runtimeToken, {body, ...options});
   const staging = {environment: "staging"};
-  const staged = await resolvePin(staging);
+  let staged = await resolvePin(staging);
   assert.equal(staged.version, candidate.id);
   let canary;
   let cohort;
-  for (let n = 0; n < 12; n++) {
-    cohort = {environment: "production", cohort_key: `reviewer-check-${n}`};
-    canary = await resolvePin(cohort);
-    if (canary.canary) break;
+  async function resolveCanary(generation) {
+    for (let n = 0; n < 12; n++) {
+      cohort = {environment: "production", cohort_key: `reviewer-check-${generation}-${n}`};
+      canary = await resolvePin(cohort);
+      if (canary.canary) break;
+    }
+    assert.equal(canary.canary, true, "Could not resolve a canary cohort");
+    assert.equal(canary.version, candidate.id);
   }
-  assert.equal(canary.canary, true, "Could not resolve a canary cohort");
-  assert.equal(canary.version, candidate.id);
+  await resolveCanary(allocation.generation);
 
   async function checkWithdrawnReviewer(reviewerDenial) {
     await review(fresh(reviewer), stagedApproval, {...reviewerDenial, id: reviewKey});
@@ -448,7 +456,7 @@ async function checkRegisteredApprovals() {
     const environments = await api(workflow + "/environments", authorToken);
     const state = environments.items.find(item => item.id === "production");
     assert.equal(state.version, current);
-    assert.equal(state.generation, 1);
+    assert.equal(state.generation, promotion.expected_generation);
   }
 
   try {
@@ -457,11 +465,46 @@ async function checkRegisteredApprovals() {
     await checkWithdrawnReviewer(unauthorized);
     disabled = [];
     writeTrust();
-    assert.equal((await resolvePin(staging)).version, candidate.id);
-    assert.equal((await resolvePin(cohort)).version, candidate.id);
+    await resolvePin(staging, policyDenied);
+    const stable = await resolvePin(cohort);
+    assert.equal(stable.canary, false);
+    assert.equal(stable.version, current);
+    await transition(fresh(publisher), promotion, policyDenied);
+
+    const environments = (await api(workflow + "/environments", authorToken)).items;
+    const stagedGeneration = environments.find(item => item.id === "staging").generation;
+    const reset = await transition(fresh(publisher), {
+      action: "rollback", environment: "production", expected_generation: allocation.generation, version: current,
+    });
+    assert.equal(reset.version, current);
+    assert.equal(reset.canary, null);
+    const renewedStage = await review(fresh(reviewer), stagedApproval);
+    assert.notEqual(renewedStage.id, reviewed.id);
+    const stagedAgain = await transition(fresh(publisher), {
+      ...stage, expected_generation: stagedGeneration, review: renewedStage.id,
+    });
+    assert.equal(stagedAgain.version, candidate.id);
+    staged = await resolvePin(staging);
+    assert.equal(staged.version, candidate.id);
+
+    const renewedRelease = await review(fresh(reviewer), approve("production"));
+    assert.notEqual(renewedRelease.id, releaseReview.id);
+    const canaryAgain = await transition(fresh(publisher), {
+      action: "canary", environment: "production", expected_generation: reset.generation,
+      review: renewedRelease.id, percent: 90,
+    });
+    assert.equal(canaryAgain.canary.version, candidate.id);
+    promotion = {...promotion, expected_generation: canaryAgain.generation, review: renewedRelease.id};
+    await resolveCanary(canaryAgain.generation);
     writeGrants({researchReviewer: false});
     assert.equal((await api("workspace", token(reviewer))).team.actor, "reviewer");
     await checkWithdrawnReviewer(unavailableSource);
+    writeGrants();
+    await resolvePin(staging, policyDenied);
+    const afterGrantRestore = await resolvePin(cohort);
+    assert.equal(afterGrantRestore.canary, false);
+    assert.equal(afterGrantRestore.version, current);
+    await transition(fresh(publisher), promotion, policyDenied);
   } finally {
     disabled = [];
     writeTrust();

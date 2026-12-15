@@ -620,7 +620,7 @@ pub(super) fn lookup_boundary(store: &Store, input: &Value) -> Result<Option<Val
 }
 
 pub(super) fn planner_digest() -> String {
-    let files: [&[u8]; 21] = [
+    let files: [&[u8]; 14] = [
         include_bytes!("../worker_auth.rs"),
         include_bytes!("../worker_auth/supply.rs"),
         include_bytes!("../worker_auth/launch.rs"),
@@ -635,15 +635,28 @@ pub(super) fn planner_digest() -> String {
         include_bytes!("runtime/sources.rs"),
         include_bytes!("runtime/messages.rs"),
         include_bytes!("runtime/discovery.rs"),
-        include_bytes!("../../crates/contextplay-plan/src/registered.rs"),
-        include_bytes!("../../crates/contextplay-plan/Cargo.toml"),
-        include_bytes!("../../crates/contextplay-plan/src/render.rs"),
-        include_bytes!("../../crates/contextplay-plan/src/render/input.rs"),
-        include_bytes!("../../crates/contextplay-plan/src/render/history.rs"),
-        include_bytes!("../../crates/contextplay-plan/src/render/template.rs"),
-        include_bytes!("../../crates/contextplay-plan/src/render/unicode.rs"),
     ];
-    digest(&files.map(|file| format!("{:x}", Sha256::digest(file))))
+    let mut hashes = files
+        .iter()
+        .chain(contextplay_plan::FINGERPRINT_INPUTS)
+        .map(|file| format!("{:x}", Sha256::digest(file)))
+        .collect::<Vec<_>>();
+    // Cargo only adds registry provenance to the local planner package when
+    // packaging this crate. The planner source is already measured above.
+    let lock = include_str!("../../Cargo.lock")
+        .split("[[package]]")
+        .flat_map(|entry| {
+            let planner = entry
+                .lines()
+                .any(|line| line == "name = \"contextplay-plan\"");
+            entry.lines().filter(move |line| {
+                !planner || !(line.starts_with("source = ") || line.starts_with("checksum = "))
+            })
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    hashes.push(format!("{:x}", Sha256::digest(lock)));
+    digest(&hashes)
 }
 
 fn stale_plan(message: &str) -> Error {

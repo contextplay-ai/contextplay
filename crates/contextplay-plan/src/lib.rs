@@ -13,6 +13,21 @@ pub const FORMAT: &str = "contextplay-plan-v1";
 /// Maximum bytes accepted by the conformance CLI.
 pub const MAX_DOCUMENT_BYTES: u64 = 262_144;
 
+/// Source inputs for a host's replay fingerprint.
+pub const FINGERPRINT_INPUTS: &[&[u8]] = &[
+    env!("CARGO_PKG_VERSION").as_bytes(),
+    include_bytes!(concat!(env!("OUT_DIR"), "/planner-manifest.toml")),
+    include_bytes!("../build.rs"),
+    include_bytes!("lib.rs"),
+    include_bytes!("wire.rs"),
+    include_bytes!("registered.rs"),
+    include_bytes!("render.rs"),
+    include_bytes!("render/input.rs"),
+    include_bytes!("render/history.rs"),
+    include_bytes!("render/template.rs"),
+    include_bytes!("render/unicode.rs"),
+];
+
 /// Replay input selected by the caller. The host verifies saved artifacts and entry data.
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]

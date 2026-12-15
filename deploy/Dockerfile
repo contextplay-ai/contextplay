@@ -2,6 +2,9 @@ FROM rust:1.96.0-bookworm@sha256:5e2214abe154fe26e39f64488952e5c991eeed1d6d6da7c
 WORKDIR /build
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
+COPY config.yaml ./
+COPY workflows ./workflows
+COPY web/dist ./web/dist
 COPY crates/contextplay-plan ./crates/contextplay-plan
 RUN cargo build --release --locked --bin contextplay
 

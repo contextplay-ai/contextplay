@@ -57,6 +57,7 @@ case "${1:-}" in
         bindings/test-local.sh
         scripts/test-packages.sh
         bash scripts/ci/native.sh
+        bash scripts/ci/registries.sh
         ;;
     frameworks)
         bash scripts/ci/frameworks.sh

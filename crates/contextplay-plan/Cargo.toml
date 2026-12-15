@@ -4,7 +4,14 @@ name = "contextplay-plan"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.89"
-publish = false
+description = "Deterministic replay planning and request rendering for ContextPlay"
+repository = "https://github.com/contextplay-ai/contextplay"
+homepage = "https://contextplay-ai.github.io/contextplay/"
+readme = "README.md"
+keywords = ["ai", "workflow", "replay", "rendering"]
+categories = ["development-tools"]
+publish = ["crates-io"]
+include = ["/src/**/*.rs", "/build.rs", "/README.md", "/LICENSE", "/NOTICE"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

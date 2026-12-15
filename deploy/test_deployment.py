@@ -24,6 +24,12 @@ ROOT = DEPLOY.parent
 class DeploymentTests(unittest.TestCase):
     """Verify the generated policy and least-privilege deployment wiring."""
 
+    def test_embedded_workspace(self) -> None:
+        """Check every compile-time starter asset reaches the Rust compiler stage."""
+        compiler = (DEPLOY / "Dockerfile").read_text().split("RUN cargo build", 1)[0]
+        for command in ("COPY config.yaml ./", "COPY workflows ./workflows", "COPY web/dist ./web/dist"):
+            self.assertIn(command, compiler.splitlines())
+
     def test_config(self) -> None:
         """The container config preserves the replay fixtures and requires attestation."""
         with TemporaryDirectory() as directory:

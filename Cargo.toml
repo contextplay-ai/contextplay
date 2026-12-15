@@ -5,13 +5,21 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.89"
 default-run = "contextplay"
+description = "Local workflow replay, evaluation, and governed release service for AI applications"
+repository = "https://github.com/contextplay-ai/contextplay"
+homepage = "https://contextplay-ai.github.io/contextplay/"
+readme = "README.md"
+keywords = ["ai", "workflow", "replay", "evaluation"]
+categories = ["command-line-utilities", "development-tools"]
+publish = ["crates-io"]
+include = ["/src/**/*.rs", "/README.md", "/CHANGELOG.md", "/LICENSE", "/NOTICE", "/config.yaml", "/team.example.yaml", "/src/**/*.sql", "/web/dist/*.js", "/web/dist/*.css", "/web/dist/*.html", "/web/dist/mark.svg", "/workflows/research.yaml"]
 
 [workspace]
 members = ["crates/contextplay-plan"]
 resolver = "3"
 
 [dependencies]
-contextplay-plan = { path = "crates/contextplay-plan" }
+contextplay-plan = { version = "=0.1.0", path = "crates/contextplay-plan" }
 axum = "0.8"
 clap = { version = "4.5", features = ["derive", "env"] }
 rusqlite = { version = "0.38", features = ["bundled"] }

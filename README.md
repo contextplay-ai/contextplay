@@ -6,6 +6,36 @@ ContextPlay lets you inspect the context behind a model call, try an edit in iso
 
 [Website](https://contextplay-ai.github.io/contextplay/) · [Quick start](#run-locally) · [Interactive guide](https://contextplay-ai.github.io/contextplay/docs/) · [Examples](https://github.com/contextplay-ai/contextplay-examples/blob/main/standalone.md) · [Handbook](https://contextplay-ai.github.io/contextplay/docs/handbook/) · [CI and releases](https://github.com/contextplay-ai/contextplay-docs/blob/main/ci.md) · [All repositories](REPOSITORIES.md)
 
+## Install ContextPlay 0.1.0
+
+Choose the package for your application. The SDKs can compare local functions without a running server or a model key.
+
+| Package | Install | Getting started |
+| --- | --- | --- |
+| [Python SDK](https://pypi.org/project/contextplay/0.1.0/) | `python -m pip install contextplay==0.1.0` | [Run a prompt comparison](https://github.com/contextplay-ai/contextplay/blob/main/sdk/python/README.md) |
+| Node.js SDK | `npm install @contextplay/sdk@0.1.0` | [Try both scopes](https://github.com/contextplay-ai/contextplay/blob/main/sdk/typescript/README.md) |
+| [Rust planner](https://crates.io/crates/contextplay-plan) | `cargo add contextplay-plan@=0.1.0` | [Planner and renderer](https://github.com/contextplay-ai/contextplay/tree/main/crates/contextplay-plan) |
+| [Studio and CLI](https://crates.io/crates/contextplay) | `cargo install --locked contextplay --version 0.1.0` | Create a local workspace below. |
+
+Each registry publishes independently. If npm cannot find the scoped version, use the [source installation](https://github.com/contextplay-ai/contextplay/blob/main/sdk/typescript/README.md#install-from-source). The package name includes `@contextplay/`.
+
+### Start the installed studio
+
+Use Linux or macOS with a C toolchain, Rust 1.89+ and Python 3.11+. After installing the CLI, create a fresh directory. Run `init` before creating the virtual environment. It only writes into an empty directory.
+
+```sh
+unset CONTEXTPLAY_URL CONTEXTPLAY_CONFIG CONTEXTPLAY_TOKEN
+mkdir contextplay-demo && cd contextplay-demo
+contextplay init
+python3 -m venv .venv
+.venv/bin/python -m pip install 'contextplay[worker]==0.1.0'
+contextplay replay
+contextplay replay --mode workflow --compare
+contextplay serve
+```
+
+The isolated trace contains `title`. The workflow trace contains `outline`, `title` and `layout`. Open [localhost:8417](http://127.0.0.1:8417) to inspect the runs. Keep this version on trusted synthetic workloads. Customer data, untrusted code and paid team releases need separate qualification.
+
 ## Get the source
 
 ```sh
