@@ -1,10 +1,24 @@
+<div align="center">
+
+<img src="web/dist/mark.svg" width="64" height="64" alt="">
+
 # ContextPlay
 
-**Change one prompt. See what changes downstream.**
+**Change one prompt. See what happens next.**
 
-ContextPlay lets you inspect the context behind a model call, try an edit in isolation, then run the same edit through the whole workflow. Compare outputs, tool activity, and cost before deciding whether to keep the change.
+Inspect the context behind a model call. Test an edit on its own, then replay it through the full AI workflow and compare the results.
 
-[Website](https://contextplay-ai.github.io/contextplay/) · [Quick start](#run-locally) · [Interactive guide](https://contextplay-ai.github.io/contextplay/docs/) · [Examples](https://github.com/contextplay-ai/contextplay-examples/blob/main/standalone.md) · [Handbook](https://contextplay-ai.github.io/contextplay/docs/handbook/) · [CI and releases](https://github.com/contextplay-ai/contextplay-docs/blob/main/ci.md) · [All repositories](REPOSITORIES.md)
+[Website](https://contextplay-ai.github.io/contextplay/) · [Install](#install-contextplay-010) · [Interactive guide](https://contextplay-ai.github.io/contextplay/docs/) · [Handbook](https://contextplay-ai.github.io/contextplay/docs/handbook/) · [Examples](https://github.com/contextplay-ai/contextplay-examples/blob/main/standalone.md)
+
+[![CI](https://github.com/contextplay-ai/contextplay/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/contextplay-ai/contextplay/actions/workflows/ci.yml)
+[![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-5137a4)](LICENSE)
+[![crates.io](https://img.shields.io/crates/v/contextplay?color=5137a4)](https://crates.io/crates/contextplay)
+[![PyPI](https://img.shields.io/pypi/v/contextplay?color=5137a4)](https://pypi.org/project/contextplay/)
+[![npm](https://img.shields.io/npm/v/contextplay?color=5137a4)](https://www.npmjs.com/package/contextplay)
+
+<img src="website/assets/replay.svg" width="720" alt="Two replays of a survey workflow change Open to Close. Only the full workflow reads the tide board. Both return Close the survey gate at 06:40.">
+
+</div>
 
 ## Install ContextPlay 0.1.0
 
@@ -13,11 +27,11 @@ Choose the package for your application. The SDKs can compare local functions wi
 | Package | Install | Getting started |
 | --- | --- | --- |
 | [Python SDK](https://pypi.org/project/contextplay/0.1.0/) | `python -m pip install contextplay==0.1.0` | [Run a prompt comparison](https://github.com/contextplay-ai/contextplay/blob/main/sdk/python/README.md) |
-| Node.js SDK | `npm install @contextplay/sdk@0.1.0` | [Try both scopes](https://github.com/contextplay-ai/contextplay/blob/main/sdk/typescript/README.md) |
+| [Node.js SDK](https://www.npmjs.com/package/contextplay) | `npm install contextplay@0.1.0` | [Try both scopes](https://github.com/contextplay-ai/contextplay/blob/main/sdk/typescript/README.md) |
 | [Rust planner](https://crates.io/crates/contextplay-plan) | `cargo add contextplay-plan@=0.1.0` | [Planner and renderer](https://github.com/contextplay-ai/contextplay/tree/main/crates/contextplay-plan) |
 | [Studio and CLI](https://crates.io/crates/contextplay) | `cargo install --locked contextplay --version 0.1.0` | Create a local workspace below. |
 
-Each registry publishes independently. If npm cannot find the scoped version, use the [source installation](https://github.com/contextplay-ai/contextplay/blob/main/sdk/typescript/README.md#install-from-source). The package name includes `@contextplay/`.
+The Rust CLI installs the `contextplay` command and includes the Studio. Use the planner crate to embed planning in a Rust application.
 
 ### Start the installed studio
 
@@ -47,9 +61,9 @@ Already cloned? After pulling, run `git submodule update --init --recursive` for
 
 ## Your first experiment
 
-A survey team has a two-step workflow. The first step extracts a tide time. The second writes instructions for the field team. Change **Open** to **Close** and run either experiment first.
+The preview above uses the standalone survey workflow. The first step extracts a tide time. The second writes instructions for the field team. Change **Open** to **Close** and run either experiment first.
 
-| Run | Steps executed | Candidate |
+| Run | Model steps executed | Candidate |
 | --- | --- | --- |
 | This prompt | Writer | Close the survey gate at 06:40. |
 | Full workflow | Extract → Writer | Close the survey gate at 06:40. |
@@ -59,8 +73,8 @@ The same answer can hide very different work. Inspect each trace to see exactly 
 ```sh
 uv sync --locked --python 3.13
 cargo build --locked -p contextplay-plan
-.venv/bin/python scripts/replay.py langgraph prompt
-.venv/bin/python scripts/replay.py langgraph workflow --compare
+.venv/bin/python scripts/replay.py langgraph prompt --edit 'Close the survey gate' --compare
+.venv/bin/python scripts/replay.py langgraph workflow --edit 'Close the survey gate' --compare
 ```
 
 Read the [standalone LangGraph application](https://github.com/contextplay-ai/contextplay-examples/blob/main/langgraph/standalone/chain.py) beside its [replay profile](https://github.com/contextplay-ai/contextplay-examples/blob/main/langgraph/standalone/replay.yaml). The app has no ContextPlay imports. Follow the [walkthrough](https://github.com/contextplay-ai/contextplay-examples/blob/main/replay.md) to change the input, save a synthetic handoff or try a different framework.

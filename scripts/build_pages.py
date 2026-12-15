@@ -40,6 +40,8 @@ def build(output: Path) -> None:
         shutil.copyfile(ROOT / "website" / name, output / name)
     for name in ("styles.css", "docs.js"):
         shutil.copyfile(docs / "site" / name, output / "docs" / name)
+    for directory in (output, output / "docs"):
+        shutil.copyfile(ROOT / "web/dist/mark.svg", directory / "mark.svg")
     guide = (docs / "site/index.html").read_text()
     guide = guide.replace("https://contextplay-ai.github.io/contextplay/docs/handbook/", "./handbook/")
     guide = guide.replace('<a href="#overview" class="brand"', '<a href="../" class="brand"')
@@ -47,6 +49,7 @@ def build(output: Path) -> None:
                           '<a href="#operations">Operations</a><a href="./handbook/">Full handbook ↗</a>')
     (output / "docs/index.html").write_text(guide)
     shutil.copyfile(ROOT / "website/handbook.css", handbook / "book.css")
+    shutil.copyfile(ROOT / "website/handbook.js", handbook / "book.js")
     for name in ("LICENSE", "NOTICE", "evidence/capture.json", "evidence/campaign.json"):
         (handbook / name).parent.mkdir(exist_ok=True)
         shutil.copyfile(docs / name, handbook / name)
@@ -61,15 +64,21 @@ def build(output: Path) -> None:
                       for slug, (title, _) in sorted(articles.items(), key=lambda row: row[1][0].lower())
                       if slug != "index")
     for slug, (title, body) in articles.items():
+        script = '<script src="book.js" defer></script>' if slug == "index" else ""
         if slug == "index":
-            body += f'<h2 id="all">All guides</h2><ul class="catalog">{catalog}</ul>'
+            body += f'''<h2 id="all">All guides</h2>
+<div class="catalog-search" hidden><label for="guide-filter">Find a guide</label>
+<input type="search" id="guide-filter" placeholder="Filter by title">
+<p id="guide-count" role="status"></p></div>
+<ul class="catalog">{catalog}</ul>'''
         (handbook / f"{slug}.html").write_text(f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(title)} · ContextPlay</title><link rel="stylesheet" href="../styles.css">
-<link rel="stylesheet" href="book.css"></head><body>
-<header class="header"><div class="header-inner"><a class="brand" href="../../"><span class="brand-symbol"></span>ContextPlay</a>
-<nav><a href="../">Quickstart</a><a href="./">Handbook</a><a href="./#all">All guides</a></nav></div></header>
-<main>{body}</main></body></html>""")
+<link rel="stylesheet" href="book.css"><link rel="icon" type="image/svg+xml" href="../mark.svg">{script}</head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="header"><div class="header-inner"><a class="brand" href="../../"><img class="brand-symbol" src="../mark.svg" width="26" height="26" alt="">ContextPlay</a>
+<nav aria-label="Handbook navigation"><a href="../">Quickstart</a><a href="./">Handbook</a><a href="./#all">All guides</a></nav></div></header>
+<main id="main">{body}</main></body></html>""")
 
 
 if __name__ == "__main__":

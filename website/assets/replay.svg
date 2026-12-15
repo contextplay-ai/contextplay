@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="352" viewBox="0 0 720 352" role="img" aria-labelledby="title description">
+  <title id="title">Replay a prompt edit</title>
+  <desc id="description">After an edit from Open to Close, both the isolated prompt and the full workflow say Close the survey gate at 06:40. Only the full workflow reads the tide board.</desc>
+  <style>
+    svg {
+      --paper: #faf9f6; --panel: #fff; --ink: #252033; --muted: #605970;
+      --line: #e4ddea; --accent: #5137a4; --lilac: #f0eafb; --pulse: #9b7de0;
+    }
+    text { font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; fill: var(--ink); }
+    .body { fill: var(--paper); stroke: var(--line); }
+    .panel { fill: var(--panel); stroke: var(--line); }
+    .step { fill: var(--lilac); }
+    .skip { fill: none; stroke: var(--line); stroke-dasharray: 4 4; }
+    .label { font: 650 16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    .meta { font: 12px ui-monospace,Consolas,monospace; fill: var(--muted); }
+    .accent { fill: var(--accent); }
+    .run { fill: none; stroke: var(--pulse); stroke-width: 2; opacity: 0; }
+    @media (prefers-color-scheme: dark) {
+      svg {
+        --paper: #22192e; --panel: #2b213a; --ink: #fbf7ff; --muted: #d2c3e3;
+        --line: #58486d; --accent: #dfcdff; --lilac: #402e58; --pulse: #c5a4ff;
+      }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .run { animation: executed 4s ease-out 2 both; }
+      .writer { animation-delay: .37s; }
+      .output { animation-delay: .74s; }
+      @keyframes executed { 0%, 24%, 100% { opacity: 0; } 8% { opacity: 1; } }
+    }
+  </style>
+  <rect class="body" x="1" y="1" width="718" height="350" rx="22"/>
+  <path d="M24 67H696" stroke="var(--line)"/>
+  <text x="24" y="42" font-size="23" font-weight="700">Replay a prompt edit</text>
+  <text class="meta" x="696" y="42" text-anchor="end">Synthetic workflow</text>
+  <rect class="panel" x="24" y="85" width="330" height="178" rx="12"/>
+  <rect class="panel" x="366" y="85" width="330" height="178" rx="12"/>
+  <text class="label" x="40" y="113">Isolated prompt</text>
+  <text class="label" x="382" y="113">Full workflow</text>
+  <rect class="skip" x="40" y="130" width="298" height="49" rx="8"/>
+  <rect class="step" x="382" y="130" width="298" height="49" rx="8"/>
+  <rect class="run" x="382" y="130" width="298" height="49" rx="8"/>
+  <text x="52" y="151" font-size="15" font-weight="650">Read the tide board</text>
+  <text x="394" y="151" font-size="15" font-weight="650">Read the tide board</text>
+  <text class="meta" x="52" y="169">Skipped · use supplied time</text>
+  <text class="meta" x="394" y="169">Executed · extract 06:40</text>
+  <path d="M63 179v9M405 179v9" stroke="var(--line)" stroke-width="2"/>
+  <rect class="step" x="40" y="188" width="298" height="58" rx="8"/>
+  <rect class="step" x="382" y="188" width="298" height="58" rx="8"/>
+  <rect class="run writer" x="40" y="188" width="298" height="58" rx="8"/>
+  <rect class="run writer" x="382" y="188" width="298" height="58" rx="8"/>
+  <text x="52" y="212" font-size="15" font-weight="650">Write the instruction</text>
+  <text x="394" y="212" font-size="15" font-weight="650">Write the instruction</text>
+  <text class="meta" x="52" y="231">Executed · apply the edit</text>
+  <text class="meta" x="394" y="231">Executed · apply the edit</text>
+  <rect class="step" x="24" y="277" width="672" height="51" rx="10"/>
+  <rect class="run output" x="24" y="277" width="672" height="51" rx="10"/>
+  <text class="accent" x="40" y="309" font-size="17" font-weight="700">Edited output</text>
+  <text x="176" y="309" font-size="17">Close the survey gate at 06:40.</text>
+</svg>
