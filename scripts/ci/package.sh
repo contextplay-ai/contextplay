@@ -18,7 +18,7 @@ mkdir -p "$stage/bin" "$stage/web" "$packages"
 for binary in contextplay contextplay-customer contextplay-dispatch contextplay-plan contextplay-sidecar; do
     install -m 0755 "target/release/$binary" "$stage/bin/$binary"
 done
-cp config.yaml team.example.yaml uv.lock "$stage/"
+cp LICENSE NOTICE config.yaml team.example.yaml uv.lock "$stage/"
 cp -R web/dist "$stage/web/"
 cp -R workflows "$stage/"
 "$stage/bin/contextplay" --help >/dev/null

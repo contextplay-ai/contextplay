@@ -52,7 +52,7 @@ cargo rustc --manifest-path Cargo.toml --target-dir "$stage/node-target" \
     --target "$rust_target" --locked --release -- "$@"
 cp "$stage/node-target/$rust_target/release/libcontextplay_plan_node.$library_suffix" \
     "$stage/node/contextplay_plan.node"
-cp index.cjs "$stage/node/"
+cp index.cjs "$root/LICENSE" "$root/NOTICE" "$stage/node/"
 node - "$stage/node/package.json" <<'JS'
 const fs = require('node:fs');
 const metadata = require('./package.json');

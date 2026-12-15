@@ -41,13 +41,17 @@ def build(stage: Path) -> None:
     subprocess.run([sys.executable, "scripts/generate-clients.py", "--check"], cwd=ROOT, check=True)
     go = ROOT / "sdk/go-client"
     public = ["go.mod", "README.md", "client.go", "kit_channel.go", "operations_gen.go", "observe.go", "stream.go"]
-    bundle(stage / OUTPUTS[0], {f"go-client/{name}": (go / name).read_bytes() for name in public})
+    notices = {name: (ROOT / name).read_bytes() for name in ("LICENSE", "NOTICE")}
+    module = {f"go-client/{name}": (go / name).read_bytes() for name in public}
+    module.update({f"go-client/{name}": data for name, data in notices.items()})
+    bundle(stage / OUTPUTS[0], module)
     java = ROOT / "sdk/jvm-client/src/main/java/ai/contextplay"
     classes = stage / "classes"
     sources = [java / name for name in ("Client.java", "Operations.java", "Response.java", "ObservationRecorder.java")]
     subprocess.run(["javac", "--release", "25", "-encoding", "UTF-8", "-proc:none", "-Xlint:all",
                     "-Werror", "-d", str(classes), *map(str, sources)], check=True)
     contents = {"META-INF/MANIFEST.MF": b"Manifest-Version: 1.0\r\nAutomatic-Module-Name: ai.contextplay\r\n\r\n"}
+    contents.update({f"META-INF/{name}": data for name, data in notices.items()})
     for file in sorted(classes.rglob("*.class")):
         contents[file.relative_to(classes).as_posix()] = file.read_bytes()
     bundle(stage / OUTPUTS[1], contents)

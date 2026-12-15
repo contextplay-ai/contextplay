@@ -2,6 +2,7 @@
   "name": "@contextplay/sdk",
   "version": "0.1.0",
   "type": "module",
+  "license": "Apache-2.0",
   "exports": {
     ".": "./dist/index.js",
     "./dispatch": "./dist/dispatch.js",

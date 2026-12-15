@@ -70,6 +70,10 @@ def check_workflows() -> None:
 def check_sources() -> None:
     """Resolve repository links using only the files present in the public package."""
     paths = set(sources())
+    for name in ("LICENSE", "NOTICE"):
+        reference = (ROOT / name).read_bytes()
+        for package in ("sdk/typescript", "bindings/python"):
+            assert (ROOT / package / name).read_bytes() == reference, package
     directories = {parent for path in paths for parent in path.parents}
     broken = []
     for path in sorted(paths):

@@ -9,7 +9,7 @@
 
 ## Protect main after repository setup
 
-[The ruleset](main.ruleset.json) is an unapplied GitHub.com branch policy. The file alone has no effect. It requires linear history, a pull request, one independent approval after the latest push, resolved review conversations and an up-to-date **Required checks** result from GitHub Actions. It dismisses stale approvals and blocks deletion and force pushes. There are no bypass actors.
+[The ruleset](main.ruleset.json) defines the GitHub.com branch policy. Check the effective rule in the repository settings. The file alone has no effect. It requires linear history, a pull request, one independent approval after the latest push, resolved review conversations and an up-to-date **Required checks** result from GitHub Actions. It dismisses stale approvals and blocks deletion and force pushes. There are no bypass actors.
 
 Before enabling it, confirm that the repository supports rulesets, that another reviewer has access and that squash or rebase merging is enabled. A solo maintainer cannot self-approve. Assign real organization teams as code owners for workflows and release infrastructure before enabling mandatory owner review. Keep default workflow token permissions read-only and disable Actions approval of pull requests. Use hosted runners for untrusted contributions.
 

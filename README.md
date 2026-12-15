@@ -4,7 +4,7 @@
 
 ContextPlay lets you inspect the context behind a model call, try an edit in isolation, then run the same edit through the whole workflow. Compare outputs, tool activity, and cost before deciding whether to keep the change.
 
-[Quick start](#run-locally) · [Interactive guide](site/README.md) · [Examples](examples/standalone.md) · [Handbook](docs/README.md) · [CI and releases](docs/ci.md)
+[Quick start](#run-locally) · [Interactive guide](site/README.md) · [Examples](examples/standalone.md) · [Handbook](docs/README.md) · [CI and releases](docs/ci.md) · [All repositories](REPOSITORIES.md)
 
 ## Your first experiment
 
@@ -151,3 +151,7 @@ For Rust changes, run `cargo fmt --all -- --check` and `cargo clippy --locked --
 | [ops](ops/RUNBOOK.md) and [deploy](deploy/) | Review branch rules, package a build or rehearse recovery |
 
 See [what changed](docs/changelog.md), the [platform design](docs/platform-architecture.md), [local verification](docs/verification.md) and [independent review](docs/acceptance-review.md) for coverage and open issues. The default workspace runs synthetic examples locally. The authenticated team service is a pilot. Production capacity and model quality need separate testing.
+
+## License
+
+[Apache License 2.0](LICENSE) · [Notices](NOTICE)

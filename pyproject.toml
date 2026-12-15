@@ -1,4 +1,6 @@
 [project]
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 name = "contextplay"
 version = "0.1.0"
 description = "ContextPlay runtime SDK and registered replay worker"

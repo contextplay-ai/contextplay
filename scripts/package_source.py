@@ -10,7 +10,7 @@ from tempfile import NamedTemporaryFile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-FILES = ".gitignore README.md AGENTS.md config.yaml team.example.yaml Cargo.toml Cargo.lock pyproject.toml uv.lock".split()
+FILES = ".gitignore LICENSE NOTICE REPOSITORIES.md README.md AGENTS.md config.yaml team.example.yaml Cargo.toml Cargo.lock pyproject.toml uv.lock".split()
 TREES = ".github bindings contracts crates examples deploy docs ops scripts sdk site src tests web workflows".split()
 SKIP = {"target", "node_modules", "__pycache__", ".venv", ".pytest_cache", ".DS_Store", ".ruff_cache"}
 EXTENSIONS = set("java go mod md js cjs mjs ts rs py sql json lock toml yaml yml sh css html svg conf txt in".split())
@@ -28,7 +28,7 @@ def sources() -> list[Path]:
                 raise ValueError(f"Review unexpected path {item}")
             if path.is_dir():
                 continue
-            if path.name not in {"Dockerfile", "Dockerfile.dockerignore"} and path.suffix[1:] not in EXTENSIONS:
+            if path.name not in {"Dockerfile", "Dockerfile.dockerignore", "LICENSE", "NOTICE"} and path.suffix[1:] not in EXTENSIONS:
                 raise ValueError(f"Review unexpected format {item}")
             paths.append(item)
     for item in paths:

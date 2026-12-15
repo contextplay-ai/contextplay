@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- ContextPlay and its community repositories use Apache 2.0. The packaged application and SDKs carry license and notice files. See the [repository guide](../REPOSITORIES.md) for ownership and update instructions.
+
 - Local SDK experiments now pin the chosen request and input before invoking application callbacks. Retained calls cannot start after an arm closes. An unhandled or suppressed provider failure prevents comparison from continuing. See [experiment isolation](experiment-isolation.md).
 - The ordinary Python SDK no longer installs LangGraph. Existing studio checkouts using `uv sync --locked` keep it. Applications that import the built-in worker should install the [worker extra](python-install.md) before upgrading.
 - [Optional native packages](native-packages.md) provide a CPython stable ABI wheel and a Node-API module. Each target gets a compatibility catalog with SHA-256 digests.
