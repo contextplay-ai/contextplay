@@ -10,7 +10,7 @@ const routes = {
   evaluations: ['flask', 'Evaluations'], versions: ['branch', 'Versions'],
 };
 const scopes = {
-  workflow: 'Run full workflow', prompt: 'Run this prompt', call: 'Run this prompt',
+  workflow: 'Full workflow', prompt: 'Title prompt', call: 'Title prompt',
   rebuild: 'Rebuild context', inspect: 'Inspect captured call',
 };
 const defaults = {
@@ -19,7 +19,7 @@ const defaults = {
 };
 const state = {
   connection: await connectWorkspace(app,'studio'), route:'workbench', node:'title', tab:'messages',
-  selection:'', inputMode:'captured', instruction:instructions.short, include:true, compare:false,
+  selection:'', inputMode:'captured', instruction:instructions.short, include:true, compare:true, openSections:{},
   targetVisit:0, entry:{...defaults.entry}, inputs:{...defaults.inputs}, recordedAudience:true, preview:'recorded',
   epoch:0, busy:false, nav:false, progress:'',
 };
@@ -48,8 +48,10 @@ const empty = (title, body) => `<div class="empty"><strong>${title}</strong><p>$
 let animatedRun;
 
 function render(restore) {
-  const routing = document.querySelector('#routing-controls');
-  if (routing) state.routingOpen = routing.open;
+  for (const id of ['workflow-map', 'exact-context', 'routing-controls']) {
+    const details = app.querySelector('#' + id);
+    if (details) state.openSections[id] = details.open;
+  }
   const focused = restore ?? (document.activeElement?.id ? '#' + document.activeElement.id : null);
   app.innerHTML = `
     ${state.nav ? '<button type="button" class="nav-backdrop" aria-label="Close navigation" data-action="menu-close"></button>' : ''}
@@ -70,7 +72,7 @@ function render(restore) {
     <div class="shell">
       <header class="topbar">
         <div class="breadcrumb"><button class="menu icon-button" type="button" data-action="menu" aria-label="Toggle navigation" aria-controls="navigation" aria-expanded="${state.nav}">${icon('menu')}</button><img class="mobile-mark" src="/mark.svg" width="23" height="23" alt=""><span>Slides Studio</span>${icon('chevron',13)}<strong>${routes[state.route][1]}</strong></div>
-        <div class="environment">${pill('Synthetic data','green')}${channel().generation !== undefined ? `<a class="pin" href="#versions" title="${escape(channel().revision)}">${icon('branch',15)} <span>Production</span> <code>${escape(shorten(channel().revision))}</code></a>` : ''}</div>
+        <div class="environment">${pill(state.workspace?.team ? 'Team workspace' : active()?.id === 'demo-title' ? 'Synthetic data' : 'Offline', 'green')}${channel().generation !== undefined ? `<a class="pin" href="#versions" title="${escape(channel().revision)}">${icon('branch',15)} <span>Production</span> <code>${escape(shorten(channel().revision))}</code></a>` : ''}</div>
       </header>
       <main id="workspace" tabindex="-1" data-screen="${state.route}">${state.error ? `<div class="alert" role="alert">${icon('warning',17)}<span>${escape(state.error)}</span><button type="button" class="icon-button" data-action="dismiss" aria-label="Dismiss error">${icon('close',15)}</button></div>` : ''}
         ${state.progress ? `<p class="progress" role="status">${escape(state.progress)}</p>` : ''}
@@ -114,36 +116,45 @@ function workflowMap() {
     title:['Selected binding','slides.title'],
     layout:['Title budget',(state.workspace.layout_limit ?? 36) + ' characters per line'],
   };
-  return `<section class="card flow" aria-label="Slide workflow">
-    ${cardHeader('branch','Workflow map','<span class="quiet">2 model steps · 1 function</span>')}
+  return `<details class="card flow workspace-details" id="workflow-map" ${state.openSections['workflow-map'] ? 'open' : ''}>
+    <summary>${icon('branch',17)} <strong>Workflow map</strong><span class="quiet">Outline → Title → Layout</span></summary>
     <div class="flow-body"><div class="flow-track">${nodes.map(([id,glyph,name,sub],i) =>
       `${i ? '<span class="flow-link" aria-hidden="true"><i></i></span>' : ''}<button type="button" class="flow-node ${id} ${state.node === id ? 'selected' : ''}" data-node="${id}" aria-pressed="${state.node === id}">
       <span class="node-icon">${icon(glyph,19)}</span><span class="node-label"><strong>${name}</strong><small>${sub}</small></span>${id === 'title' ? '<span class="binding-dot" aria-hidden="true"></span>' : ''}</button>`).join('')}</div>
     <p class="flow-detail">${icon('code',14)} <strong>${detail[state.node][0]}</strong> <code>${escape(detail[state.node][1])}</code></p></div>
-  </section>`;
+  </details>`;
 }
 
 function workflowCallLabel() {
   const calls = (1 + (state.entry.skip_title ? 0 : state.entry.title_visits ?? 1)) * (state.compare ? 2 : 1);
-  return calls + (calls === 1 ? ' call' : ' calls');
+  return calls + (calls === 1 ? ' model call' : ' model calls');
 }
 
-function draftPanel() {
-  return `<section class="card draft" aria-label="Title instruction draft">
-    ${cardHeader('edit','Title instruction','<span class="draft-tag"><i></i>Draft</span>')}
+function draftPanel(invocation) {
+  const captured = state.inputMode === 'captured' && invocation;
+  const inputs = captured ? invocation.inputs ?? {} : state.inputs;
+  const writable = !state.workspace.team || list(state.workspace.team.roles).includes('editor');
+  return `<section class="card draft" id="title-editor" aria-labelledby="title-editor-heading">
+    <div class="card-head"><h2 id="title-editor-heading" tabindex="-1">${icon('edit',17)}Edit slide title</h2>
+      ${writable ? '<span class="draft-tag"><i></i>Draft</span>' : ''}</div>
     <div class="draft-body">
-      <div class="field-head"><label for="instruction">System instruction</label><label class="preset"><span class="sr-only">Instruction preset</span><select id="preset">${options([['','Presets'],['descriptive','Descriptive title'],['short','Short title'],['question','Question']], '')}</select></label></div>
-      <div class="editor"><span aria-hidden="true">1</span><textarea id="instruction" spellcheck="false" rows="3">${escape(state.instruction)}</textarea></div>
-      <div class="editor-footer"><code>title.instruction</code>${button('reset',active() ? 'Reset to recorded' : 'Reset to production','','link-button')}</div>
+      <div class="input-summary">
+        <span class="input-label">${captured ? 'Recorded input' : 'Direct test input'}</span>
+        ${invocation ? button(captured ? 'edit-inputs' : 'recorded-inputs', captured ? 'Edit inputs' : 'Use recorded inputs', '', 'link-button') : ''}
+        ${captured ? `<dl><div><dt>Topic</dt><dd>${escape(inputs.topic || 'Unavailable')}</dd></div>
+          <div><dt>Audience</dt><dd>${escape(inputs.audience || 'Unavailable')}</dd></div></dl>` :
+          `<div class="input-pair">${field('input-topic','Topic',inputs.topic)}${field('input-audience','Audience',inputs.audience)}</div>`}
+      </div>
+      <div class="field-head"><label for="instruction">Title instruction</label>
+        ${button('short-title','Try a shorter title','sparkle','compact preset-action')}</div>
+      <textarea id="instruction" spellcheck="false" rows="3">${escape(state.instruction)}</textarea>
+      <div class="editor-footer">${button('reset',invocation ? 'Reset to recorded' : 'Reset to production','','link-button')}</div>
       <div class="switches">
-        <label class="switch"><span><strong>Include audience</strong><small>Send the audience as context to the title model.</small></span><input id="audience-toggle" type="checkbox" role="switch" ${state.include ? 'checked' : ''}><i></i></label>
-        <label class="switch"><span><strong>Compare with baseline</strong><small>Run both recipes using the same input.</small></span><input id="compare-toggle" type="checkbox" role="switch" ${state.compare ? 'checked' : ''}><i></i></label>
+        <label class="switch"><span><strong>Include audience</strong></span><input id="audience-toggle" type="checkbox" role="switch" ${state.include ? 'checked' : ''}><i></i></label>
+        <label class="switch"><span><strong>Compare with baseline</strong></span><input id="compare-toggle" type="checkbox" role="switch" ${state.compare ? 'checked' : ''}><i></i></label>
       </div>
     </div>
-    <div class="run-footer">
-      <div>${button('plan-prompt','Run this prompt','play','primary', disabled())}<small>${state.compare ? '2 calls' : '1 call'} · ${state.inputMode === 'direct' ? 'Direct input' : 'Recorded input'}</small></div>
-      <div>${button('plan-workflow','Run full workflow','branch','', disabled())}<small>${workflowCallLabel()} · Includes layout</small></div>
-    </div>
+    <div class="run-footer">${button('plan-prompt',state.compare ? 'Compare titles' : 'Test title','play','primary', `aria-describedby="title-budget" ${disabled()}`)}<small id="title-budget">${state.compare ? '2 model calls' : '1 model call'}</small></div>
   </section>`;
 }
 
@@ -169,34 +180,50 @@ function readableResponse(invocation) {
 
 function previewPanel(invocation) {
   const result = state.result?.data;
-  if (!invocation && !result) {
-    return `<section class="card preview" aria-label="Slide preview">
-      ${cardHeader('dashboard','Slide preview')}
-      <div class="preview-body">${empty('Ready to run','Run the title for text or the full workflow for layout.')}</div>
+  const tested = result && !['inspect','workflow'].includes(result.scope);
+  const stale = state.result && state.result.signature !== signature();
+  if (tested) {
+    return `<section class="card preview" id="title-preview" aria-labelledby="title-preview-heading">
+      <div class="card-head"><h2 id="title-preview-heading" tabindex="-1">${icon('dashboard',17)}${result.baseline ? 'Title comparison' : 'Title result'}</h2>
+        ${stale ? pill('Draft changed','amber') : pill('Title only')}</div>
+      <div class="preview-body title-outputs">
+        ${[['Baseline replay',result.baseline],['Candidate',result.candidate]].filter(([,arm]) => arm).map(([label,arm]) => {
+          const title = resultTitle(arm);
+          return `<article class="text-result"><span>${escape(label)}</span><strong>${escape(title || arm.error?.message || human(arm.status) || 'No title generated')}</strong>
+            ${title ? `<small>${[...title].length} characters</small>` : ''}</article>`;
+        }).join('')}
+      </div>
+      <footer class="preview-footer">${icon('activity',15)}<span>Outline and layout were skipped. Test the full workflow to measure layout.</span>${button('back-to-title','Edit title','','link-button')}</footer>
     </section>`;
   }
+  const recorded = state.preview === 'recorded';
+  const arm = result?.[state.preview];
+  const title = recorded ? readableResponse(invocation) : resultTitle(arm);
+  const measured = recorded ? invocation?.layout ?? invocation?.response?.layout : arm?.result?.layout;
+  const demo = recorded && Boolean(title) && invocation?.id === 'demo-title' && !state.workspace.team;
+  const limit = state.workspace.layout_limit ?? 36;
+  const layout = measured ?? (demo ? ([...title].length <= limit ? 'single line' : 'wrap') : null);
   const sources = [
     ...(invocation ? [['recorded','Recorded']] : []),
-    ...(result?.baseline ? [['baseline','Baseline replay']] : []),
+    ...(result?.baseline ? [['baseline','Baseline']] : []),
     ['candidate','Candidate'],
   ];
-  const arm = result?.[state.preview];
-  const title = state.preview === 'recorded' ? readableResponse(invocation) : resultTitle(arm);
-  const limit = state.workspace.layout_limit ?? 36;
-  const measured = invocation?.layout ?? invocation?.response?.layout;
-  const layout = state.preview === 'recorded' ? (measured ?? (title && ([...title].length <= limit ? 'single line' : 'wrap'))) : arm?.result?.layout;
-  const stale = state.result && state.result.signature !== signature();
-  return `<section class="card preview" aria-label="Slide preview">
-    ${cardHeader('dashboard','Slide preview',pill(state.preview === 'recorded' ? 'Recorded' : stale ? 'Draft changed' : human(arm?.status || state.preview), stale ? 'amber' : 'neutral'))}
+  return `<section class="card preview" id="title-preview" aria-labelledby="title-preview-heading">
+    <div class="card-head"><h2 id="title-preview-heading" tabindex="-1">${icon('dashboard',17)}${recorded ? 'Recorded preview' : 'Workflow preview'}</h2>
+      ${stale ? pill('Draft changed','amber') : recorded && invocation ? pill('Recorded') : ''}</div>
     <div class="preview-body">
-      ${result && result.scope !== 'inspect' && sources.length > 1 ? `<div class="segmented" aria-label="Preview source">${sources.map(([id,label]) => `<button type="button" data-preview="${id}" aria-pressed="${state.preview === id}">${label}</button>`).join('')}</div>` : ''}
-      ${state.preview === 'recorded' || layout ? slide(title,layout,invocation?.inputs?.topic) :
-        `<div class="text-result"><span>${icon('terminal',16)} Model output</span><strong>${escape(title || arm?.error?.message || human(arm?.status) || 'No title generated')}</strong><p>${arm?.visited === false ? 'The workflow did not reach the title step.' : 'Run the full workflow to measure layout.'}</p></div>`}
-      <div class="preview-meta"><div><span>Title length</span><strong>${title ? [...title].length : '–'}${title ? ' characters' : ''}</strong></div>
-      <div><span>${state.preview === 'recorded' && !measured ? 'Layout preview' : 'Layout outcome'}</span><strong class="${layout === 'wrap' ? 'wrap-state' : ''}">${layout ? (layout === 'wrap' ? 'Wraps' : 'Single line') : 'Not measured'}</strong></div>
-      <div><span>Line budget</span><strong>${escape(limit)} characters</strong></div></div>
+      ${result?.scope === 'workflow' && sources.length > 1 ? `<div class="segmented" aria-label="Preview source">${sources.map(([id,label]) =>
+        `<button type="button" data-preview="${id}" aria-pressed="${state.preview === id}">${label}</button>`).join('')}</div>` : ''}
+      ${layout && title ? slide(title,layout,invocation?.inputs?.topic) :
+        title ? `<div class="text-result"><span>${recorded ? 'Recorded title' : 'Workflow output'}</span><strong>${escape(title)}</strong></div>` :
+        recorded ? empty('No recorded title','Test a title with the available inputs to see its output.') :
+        `<div class="text-result"><strong>${escape(arm?.error?.message || (arm?.visited === false || arm?.result?.title === null ? 'The workflow did not reach the title step.' : 'No title generated'))}</strong></div>`}
+      ${layout ? `<div class="preview-meta"><div><span>Title length</span><strong>${[...title].length} characters</strong></div>
+        <div><span>${demo && !measured ? 'Demo layout' : 'Layout outcome'}</span><strong class="${layout === 'wrap' ? 'wrap-state' : ''}">${layout === 'wrap' ? 'Wraps' : 'Single line'}</strong></div>
+        <div><span>Line budget</span><strong>${escape(limit)} characters</strong></div></div>` : ''}
     </div>
-    <footer class="preview-footer">${icon('activity',15)}<span>${state.preview === 'recorded' ? 'Captured title with a synthetic layout preview.' : layout ? 'Layout measured using the synthetic character budget.' : 'Isolated calls return text and usage.'}</span></footer>
+    ${title || !recorded ? `<footer class="preview-footer">${icon('activity',15)}<span>${demo && !measured ? 'Demo layout uses the configured character budget.' : recorded ? (measured ? 'Title and layout from the selected capture.' : 'This capture contains no layout measurement.') : measured ? 'Outline and layout regenerated by the full workflow.' : 'The workflow recorded no layout measurement.'}</span>
+      ${!recorded ? button('back-to-title','Edit title','','link-button') : ''}</footer>` : ''}
   </section>`;
 }
 
@@ -248,25 +275,26 @@ function messageContents(invocation) {
 
 function inputsPanel(invocation) {
   const entry = state.entry;
-  const tabs = invocation ? [['messages','Captured messages'],['sources','Source provenance'],['inputs','Test inputs']] : [];
-  return `<section class="card context" aria-label="Inputs and context">
-    ${cardHeader('layers','Inputs & context',invocation ? button('inspect','Inspect call','code','compact',disabled()) : '')}
+  const tabs = invocation ? [['messages','Captured messages'],['sources','Source provenance'],['inputs','Workflow entry']] : [];
+  return `<details class="card context workspace-details" id="exact-context" ${state.openSections['exact-context'] ? 'open' : ''}>
+    <summary>${icon('layers',17)} <strong>Exact context</strong><span class="quiet">Messages, sources and workflow inputs</span></summary>
+    ${invocation ? `<div class="context-actions">${button('inspect','Inspect call','code','compact',disabled())}</div>` : ''}
     ${tabs.length ? `<div class="tabs" aria-label="Inputs and context views">${tabs.map(([id,label]) =>
       `<button type="button" data-tab="${id}" aria-pressed="${state.tab === id}">${label}</button>`).join('')}</div>` : ''}
     <div class="context-body">${state.tab === 'messages' ? (invocation ?
       `<div class="capture-select"><label for="invocation">Recorded invocation</label><select id="invocation">${options(list(state.workspace.invocations).map(item =>
         [item.id, item.label || item.inputs?.topic || item.id]), state.selection)}</select>
-        ${pill(human(invocation.fidelity || invocation.capture?.fidelity || 'Synthetic capture'), 'green')}</div>
-      ${messageContents(invocation)}` :
-      empty('No captured invocation','Choose Test inputs to run a prompt directly.')) :
+        ${pill(human(invocation.fidelity || invocation.capture?.fidelity || 'Fidelity unavailable'), 'green')}</div>
+      ${messageContents(invocation)}
+      ${readableResponse(invocation) ? `<details><summary>Recorded output</summary><pre>${escape(readableResponse(invocation))}</pre></details>` : ''}` :
+      empty('No captured invocation','Edit the topic and audience to test a title directly.')) :
       state.tab === 'sources' ? provenance(invocation) :
-      `<div class="input-settings">${invocation ? `<label class="field">Prompt input mode<select id="input-mode">${options([['captured','Recorded invocation'],['direct','Direct test input']],state.inputMode)}</select></label>` : '<h3>Direct prompt input</h3>'}
-        ${state.inputMode === 'direct' ? `<div class="input-pair">${field('input-topic','Topic',state.inputs.topic)}${field('input-audience','Audience',state.inputs.audience)}</div>` : ''}
-        <h3>Workflow entry</h3>${field('entry-brief','Brief',entry.brief)}${field('entry-audience','Audience',entry.audience)}
-        <details id="routing-controls" ${state.routingOpen ? 'open' : ''}><summary>Routing controls</summary><label class="check-row"><input id="skip-title" type="checkbox" ${entry.skip_title ? 'checked' : ''}>Skip the title binding</label><label class="field">Title visits<input type="number" min="1" max="8" id="title-visits" value="${escape(entry.title_visits ?? 1)}"></label>
+      `<div class="input-settings">
+        ${field('entry-brief','Brief',entry.brief)}${field('entry-audience','Audience',entry.audience)}
+        <details id="routing-controls" ${state.openSections['routing-controls'] ? 'open' : ''}><summary>Routing controls</summary><label class="check-row"><input id="skip-title" type="checkbox" ${entry.skip_title ? 'checked' : ''}>Skip the title binding</label><label class="field">Title visits<input type="number" min="1" max="8" id="title-visits" value="${escape(entry.title_visits ?? 1)}"></label>
         <label class="field">Apply draft to<select id="target-visit">${options([[0,'Every title visit'], ...Array.from({length:8},(_,i) => [i+1,'Title visit ' + (i+1) + ' only'])],state.targetVisit)}</select></label>
         <p class="quiet">The last title sets the layout. Other visits use the current release.</p></details></div>`}
-    </div></section>`;
+    </div></details>`;
 }
 
 function provenance(invocation) {
@@ -283,10 +311,9 @@ function provenance(invocation) {
 
 function runArm(label, arm) {
   if (!arm) return '';
-  const title = resultTitle(arm);
   const calls = arm.counts?.model ?? (Array.isArray(arm.calls) ? arm.calls.length : arm.calls ?? 0);
   return `<article class="run-arm"><div class="arm-head"><h3>${label}</h3>${pill(human(arm.status), arm.status === 'success' || arm.status === 'ok' ? 'green' : 'neutral')}</div>
-    ${title ? `<p class="arm-result">${escape(title)}</p>` : `<p>${escape(arm.error?.message || arm.error || (arm.visited === false ? 'Target not reached.' : 'No output.'))}</p>`}
+    ${arm.error || arm.visited === false ? `<p>${escape(arm.error?.message || arm.error || 'Target not reached.')}</p>` : ''}
     ${arm.target_visit ? `<p>Title visit ${escape(arm.target_visit)} · ${arm.visited ? escape(arm.target_attempts) + (arm.target_attempts === 1 ? ' matching attempt' : ' matching attempts') : 'Target not reached'}</p>` : ''}
     <div class="arm-stats"><span>${escape(calls)} model calls</span><span>${escape(arm.latency_ms === undefined ? '–' : Math.round(arm.latency_ms))} ms</span><span>${arm.cost_usd === undefined ? 'Cost unavailable' : '$' + Number(arm.cost_usd).toFixed(2)}</span></div>
     ${arm.result?.layout ? `<p>Layout · ${escape(arm.result.layout)}</p>` : ''}
@@ -299,7 +326,7 @@ function runResult() {
   const {data} = state.result;
   const stale = state.result.signature !== signature();
   return `<section class="card outcome" id="run-result" data-run="${escape(data.id)}" tabindex="-1" aria-label="Experiment result">
-    ${cardHeader('activity', data.scope === 'inspect' ? 'Capture inspection' : 'Experiment result', stale ? pill('Inputs or draft changed','amber') : pill(scopes[data.scope] || human(data.scope),'purple'))}
+    ${cardHeader('activity', data.scope === 'inspect' ? 'Capture inspection' : 'Execution details', stale ? pill('Inputs or draft changed','amber') : pill(scopes[data.scope] || human(data.scope),'purple'))}
     <div class="outcome-body">
       ${data.first_divergence ? `<p class="divergence"><strong>First divergence</strong> ${escape(human(data.first_divergence))}</p>` : ''}
       <div class="arm-grid">${runArm('Baseline replay',data.baseline)}${runArm(data.scope === 'inspect' ? 'Recorded output' : 'Candidate',data.candidate)}</div>
@@ -309,10 +336,16 @@ function runResult() {
 
 function workbench() {
   const invocation = active();
-  return heading('Context workbench','Tune a slide title in isolation, then see its effect on the full workflow.',
-    `<div class="page-actions">${list(state.workspace.drafts).length ? button('load-draft','Open draft','layers') : ''}${button('save-draft','Save draft','save','',disabled())}</div>`) +
-    workflowMap() + `<div class="work-grid">${draftPanel()}${previewPanel(invocation)}</div>` +
-    runResult() + inputsPanel(invocation);
+  const canSave = !state.workspace.team || list(state.workspace.team.roles).includes('editor');
+  return heading('Slides Studio','Edit a title, compare the results, then check the full slide.',
+    list(state.workspace.drafts).length ? button('load-draft','Open draft','layers') : '') +
+    `<div class="work-grid">${draftPanel(invocation)}${previewPanel(invocation)}</div>
+    <section class="card next-step" aria-label="Full workflow test">
+      <div><h2>Test the full slide</h2><p>Regenerate the outline, title and layout from the workflow brief.</p></div>
+      <div class="next-actions">${button('workflow-inputs','Edit workflow brief','','link-button')}<span class="next-run">${button('plan-workflow','Test full workflow','branch','',`aria-describedby="workflow-budget" ${disabled()}`)}
+        <span class="quiet" id="workflow-budget">${workflowCallLabel()}</span></span>${canSave ? button('save-draft','Save draft','save','',disabled()) : ''}</div>
+    </section>` + runResult() + workflowMap() + inputsPanel(invocation);
+
 }
 
 function scenarios() {
@@ -430,8 +463,11 @@ async function refresh() {
     state.targetVisit = 0;
     state.entry = {...defaults.entry,...next.entry};
     state.inputs = {topic:state.entry.brief.split(':',1)[0], audience:state.entry.audience, ...invocation?.inputs};
-    state.instruction = next.default_draft?.instruction ?? state.instruction;
-    state.include = next.channel?.bundle?.title?.include_audience ?? true;
+    const recordedInstruction = describeSource(invocation,'instruction').observed?.content;
+    state.instruction = typeof recordedInstruction === 'string' ? recordedInstruction :
+      next.default_draft?.instruction ?? state.instruction;
+    state.include = invocation?.fidelity === 'exact' ? sourceWasSent(invocation,'audience') :
+      next.channel?.bundle?.title?.include_audience ?? true;
     state.inputMode = invocation ? 'captured' : 'direct';
     state.tab = invocation ? 'messages' : 'inputs';
     state.preview = 'recorded';
@@ -498,6 +534,14 @@ async function perform(operation, progress = '') {
     state.busy = false;
     state.progress = '';
     render();
+    if (state.showPreview) {
+      state.showPreview = false;
+      if (state.route === 'workbench') {
+        const heading = document.getElementById('title-preview-heading');
+        heading?.focus({preventScroll:true});
+        if (matchMedia('(max-width: 650px)').matches) heading?.scrollIntoView({block:'start'});
+      }
+    }
   }
 }
 
@@ -536,7 +580,7 @@ function runPlan(scope) {
           state.result = {data, signature:snapshot};
           state.preview = scope === 'inspect' ? 'recorded' : 'candidate';
           announce((scopes[data.scope] || 'Experiment') + ' finished.');
-          render('#run-result');
+          state.showPreview = true;
         }, 'Running replay…');
       });
   });
@@ -580,10 +624,8 @@ app.addEventListener('input', ({target}) => {
 });
 app.addEventListener('change', ({target}) => {
   switch (target.id) {
-    case 'preset': if (instructions[target.value]) state.instruction = instructions[target.value]; break;
     case 'audience-toggle': state.include = target.checked; break;
     case 'compare-toggle': state.compare = target.checked; break;
-    case 'input-mode': state.inputMode = target.value; break;
     case 'skip-title': state.entry.skip_title = target.checked; break;
     case 'target-visit': state.targetVisit = Number(target.value); break;
     case 'title-visits': state.entry.title_visits = target.valueAsNumber || 1; break;
@@ -593,6 +635,7 @@ app.addEventListener('change', ({target}) => {
     case 'invocation':
       state.selection = target.value;
       state.recordedAudience = sourceWasSent(active(),'audience');
+      state.inputMode = 'captured';
       state.preview = 'recorded';
       state.result = undefined;
       state.epoch++;
@@ -626,7 +669,28 @@ app.addEventListener('click', event => {
     case 'reload': perform(refresh); break;
     case 'connect': connect(); break;
     case 'guide':
-      openDialog('Workbench guide','<ol class="guide-list"><li>Inspect the title call and follow each message to its source.</li><li>Edit an instruction or switch the audience context. The offline model recognizes the three presets.</li><li>Run the title alone to read its text, or run the full slide workflow to measure layout.</li><li>Evaluate a version on the holdout dataset, then review its release evidence in Versions.</li></ol>');
+      openDialog('Workbench guide','<ol class="guide-list"><li>Inspect the title call and follow each message to its source.</li><li>Edit an instruction or switch the audience context. The offline model recognizes short, descriptive and question titles.</li><li>Run the title alone to read its text, or run the full slide workflow to measure layout.</li><li>Evaluate a version on the holdout dataset, then review its release evidence in Versions.</li></ol>');
+      break;
+    case 'short-title':
+      state.instruction = instructions.short;
+      render('#instruction');
+      break;
+    case 'edit-inputs':
+      state.inputs = {topic:active()?.inputs?.topic ?? '', audience:active()?.inputs?.audience ?? ''};
+      state.inputMode = 'direct';
+      render('#input-topic');
+      break;
+    case 'recorded-inputs':
+      state.inputMode = 'captured';
+      render('#title-editor-heading');
+      break;
+    case 'back-to-title':
+      document.getElementById('title-editor-heading')?.focus();
+      break;
+    case 'workflow-inputs':
+      app.querySelector('#exact-context').open = true;
+      state.tab = 'inputs';
+      render('#entry-brief');
       break;
     case 'reset':
       state.instruction = active()?.request?.messages?.[0]?.content ?? channel().bundle?.title?.instruction ?? instructions.descriptive;
