@@ -234,6 +234,7 @@ dialog::backdrop { background: #2217366b; backdrop-filter: blur(2px); }
   main { padding: 21px 12px 36px; }
   .topbar { padding-inline: 8px; }
   .environment,.breadcrumb { gap: 4px; }
+  .environment { flex-wrap: wrap; justify-content: flex-end; }
   .breadcrumb > span,.breadcrumb > svg,.pin span { display: none; }
   .page-head { flex-wrap: wrap; align-items: start; margin-bottom: 16px; }
   .page-head p { font-size: 13px; }

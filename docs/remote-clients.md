@@ -79,4 +79,6 @@ Omit `--check` to write both generated files after a reviewed route change. The 
 
 The test script builds in a temporary directory with Go module downloads disabled. It runs the language tests, the [shared conformance suite](../tests/remote/conformance.mjs), and temporary PostgreSQL services with synthetic tenants and offline model data. No deployed service or API key is required.
 
+Each input source runs two concurrent tenants at a time, one in Go and one in Java. They start with opposite scopes and reverse orders in the next pair. The suite checks all eight scenarios, compares the edited requests and then tries to read each job with a different tenant. This bounds cold worker startup on small CI runners while keeping both SDKs' normal transport deadlines.
+
 Both client suites and the team, queue, trace, key rotation and placement recovery tests use the same [startup parser](../tests/remote/ready.mjs). They wait for the complete loopback address line from the temporary server. A partial address, including a partial port, keeps the client waiting. The conformance test checks every incomplete prefix and both common line endings before launching the drivers.

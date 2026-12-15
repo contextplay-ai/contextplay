@@ -38,7 +38,9 @@ case "${1:-}" in
         "$PLAYWRIGHT_PYTHON" tests/docs-site.py
         ;;
     clients)
-        cargo build --locked --workspace
+        # Keep debug assertions, but optimize hashing and request processing
+        # within the production clients' loopback deadlines on shared runners.
+        CARGO_PROFILE_DEV_OPT_LEVEL=1 cargo build --locked --workspace
         npm run build --prefix sdk/typescript
         scripts/test-remote.sh
         ;;

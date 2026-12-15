@@ -220,8 +220,20 @@ async function live(saved) {
     server=spawn('target/debug/contextplay',['--config',config,'serve','--team',team,'--listen','127.0.0.1:0'],
       {env,stdio:['ignore','ignore','pipe']});
     const url = await waitForService(server);
-    const results=await Promise.allSettled(accounts.map(account=>exercise(url,account,saved)));
-    for(const result of results) if(result.status==='rejected')throw result.reason;
+    // Pair opposite orders across SDKs. Four concurrent cold worker pools can
+    // starve the Go header deadline on a small runner before it receives a reply.
+    const results=[];
+    for(const first of ['prompt','workflow']) {
+      const pair=accounts.filter(account=>(account.language==='go')===(account.first===first));
+      assert.deepEqual(pair.map(a=>a.language),['go','java']);
+      assert.notEqual(pair[0].first,pair[1].first);
+      const settled=await Promise.allSettled(pair.map(account=>exercise(url,account,saved)));
+      for(const [i,result] of settled.entries()) {
+        if(result.status==='rejected')throw result.reason;
+        results[accounts.indexOf(pair[i])]=result;
+      }
+    }
+    assert.equal(results.filter(Boolean).length,accounts.length);
     for(const [i,result] of results.entries()){
       assert.deepEqual(result.value.title,results[0].value.title);
       await client(url,accounts[(i+1)%accounts.length])('job',undefined,{id:result.value.id,status:404});

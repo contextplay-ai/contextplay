@@ -43,20 +43,50 @@ def select_route(page: Page, route: str, width: int) -> None:
     page.get_by_role("navigation", name="Workspace").get_by_role("link", name=route).click()
 
 
+def assert_page_fits(page: Page, section: str) -> None:
+    """Report the usable viewport and the widest boxes if the document scrolls sideways."""
+    layout = page.evaluate("""() => {
+        const root = document.documentElement;
+        if (root.scrollWidth <= root.clientWidth) return null;
+        const boxes = [...document.body.querySelectorAll('*')].flatMap((element) => {
+            if (!element.getClientRects().length) return [];
+            const rect = element.getBoundingClientRect();
+            if (rect.right <= root.clientWidth && rect.left >= 0) return [];
+            const selector = element.localName + (element.id ? '#' + element.id : '') +
+                Array.from(element.classList, name => '.' + name).join('');
+            return [{selector, left: Math.round(rect.left), right: Math.round(rect.right)}];
+        }).sort((a, b) => b.right - a.right);
+        return {viewport: window.innerWidth, usable: root.clientWidth, scroll: root.scrollWidth,
+            boxes: boxes.slice(0, 10)};
+    }""")
+    assert layout is None, f"{page.context.browser.browser_type.name} {section}: {layout}"
+
+
 def check_layout(page: Page, url: str, width: int) -> None:
     """Validate navigation, capture provenance and page width on one viewport."""
     page.set_viewport_size({"width": width, "height": 920})
     page.goto(url)
     expect(page.get_by_role("heading", name="Context workbench")).to_be_visible()
     expect(page.get_by_text("A practical introduction to keyboard shortcuts for beginners", exact=True)).to_be_visible()
-    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    assert_page_fits(page, "Workbench")
+    if width == 320:
+        wider_header_text = page.add_style_tag(content="""
+            .topbar .environment > .pill { font-size: 18px; }
+            .topbar .environment > .pin code { font-size: 12px; }
+        """)
+        try:
+            assert_page_fits(page, "Workbench with wider header text")
+            expect(page.get_by_text("Synthetic data", exact=True)).to_be_visible()
+            expect(page.locator(".topbar .pin")).to_be_visible()
+        finally:
+            wider_header_text.evaluate("(style) => style.remove()")
     page.locator('[data-node="outline"]').click()
     expect(page.get_by_text("Output to Title")).to_be_visible()
     page.get_by_role("button", name="Entry input").click()
     expect(page.get_by_text("Workflow entry input")).to_be_visible()
     select_route(page, "Scenarios", width)
     expect(page.get_by_role("heading", name="Scenarios")).to_be_visible()
-    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    assert_page_fits(page, "Scenarios")
     select_route(page, "Workbench", width)
 
 

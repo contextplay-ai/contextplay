@@ -47,6 +47,7 @@ def check_workflows() -> None:
     gate = ci["jobs"]["required"]
     assert set(gate["needs"]) == set(ci["jobs"]) - {"required"} == {"lint", "test"}
     assert gate["if"] == "${{ always() }}" and gate["name"] == "Required checks"
+    assert ci["jobs"]["test"]["needs"] == "lint"
     shards = ci["jobs"]["test"]["strategy"]["matrix"]["include"]
     assert {item["suite"] for item in shards} == {"core", "browser", "clients", "native", "frameworks"}
     release = yaml.load((ROOT / ".github/workflows/package.yml").read_text(), Loader=yaml.BaseLoader)
