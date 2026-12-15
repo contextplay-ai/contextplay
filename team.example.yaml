@@ -12,6 +12,7 @@
 #   public_key: "<Base64>"      # Dedicated Ed25519 public key, 32 bytes.
 #   routes: active-1.json       # Relative to this file, read only during installation.
 # source_grants: grants.yaml  # Grant "@slides" separately from named workflows.
+# subject_lineage: subject-lineage.yaml  # Trusted inventory for exclusive subject withdrawal.
 database_env: CONTEXTPLAY_DB_URL
 signing_key_env: CONTEXTPLAY_SIGNING_KEY
 # Enable both for v2 signatures. Provision SDK trust first (docs/signing.md).

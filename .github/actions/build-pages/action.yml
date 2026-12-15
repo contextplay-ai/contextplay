@@ -9,5 +9,6 @@ runs:
         python3 -m venv "$RUNNER_TEMP/pages-env"
         python="$RUNNER_TEMP/pages-env/bin/python"
         "$python" -m pip install --require-hashes -r scripts/ci/pages-requirements.txt
+        "$python" tests/diagrams.py
         "$python" scripts/build_pages.py "$RUNNER_TEMP/public"
         "$python" tests/pages.py "$RUNNER_TEMP/public"

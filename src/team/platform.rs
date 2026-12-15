@@ -20,6 +20,23 @@ pub(super) fn component_revision(post: bool, path: &str) -> Option<&str> {
         .filter(|workflow| !workflow.is_empty() && !workflow.contains('/'))
 }
 
+fn subject_dispatch_route(post: bool, route: &str) -> Option<String> {
+    let mut parts = route.split('/');
+    match (post, parts.next(), parts.next(), parts.next(), parts.next()) {
+        (true, Some("workflows"), Some(workflow), Some("subject-erasure-plan"), None)
+            if !matches!(workflow, "" | "." | "..") =>
+        {
+            Some(format!("workflows/{workflow}/erasure-plan"))
+        }
+        (true, Some("workflows"), Some(workflow), Some("subject-erase"), None)
+            if !matches!(workflow, "" | "." | "..") =>
+        {
+            Some(format!("workflows/{workflow}/erase"))
+        }
+        _ => None,
+    }
+}
+
 pub(super) fn allowed(access: &Access, post: bool, path: &str) -> bool {
     let parts: Vec<_> = path.split('/').collect();
     if parts.iter().any(|s| matches!(*s, "" | "." | "..")) {
@@ -84,7 +101,9 @@ pub(super) fn allowed(access: &Access, post: bool, path: &str) -> bool {
                     .any(|role| access.can(role))
             }
             "transitions" | "revoke" => access.can("publisher"),
-            "erasure-plan" | "erase" => access.can("eraser"),
+            "erasure-plan" | "erase" | "subject-erasure-plan" | "subject-erase" => {
+                access.can("eraser")
+            }
             "telemetry" => access.can("runtime"),
             _ => false,
         },
@@ -124,6 +143,7 @@ impl Team {
         let route = path
             .strip_prefix("platform/")
             .context("Invalid platform resource")?;
+        let subject_route = subject_dispatch_route(post, route);
         let result = if let Some(component) = impact_component(post, path) {
             service.dispatch_component_impact(component, visible).await
         } else if let Some(workflow) = component_revision(post, path) {
@@ -140,7 +160,7 @@ impl Team {
             contextplay::dispatch_platform(
                 service,
                 if post { "POST" } else { "GET" },
-                route,
+                subject_route.as_deref().unwrap_or(route),
                 input.clone(),
                 &access.actor,
                 key,
@@ -239,5 +259,34 @@ impl Team {
             }
         }
         Ok((StatusCode::OK, value))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::subject_dispatch_route;
+
+    #[test]
+    fn subject_aliases_only_dispatch_exact_post_operations() {
+        for (alias, operation) in [
+            ("subject-erase", "erase"),
+            ("subject-erasure-plan", "erasure-plan"),
+        ] {
+            let route = format!("workflows/research/{alias}");
+            assert_eq!(
+                subject_dispatch_route(true, &route),
+                Some(format!("workflows/research/{operation}"))
+            );
+            assert_eq!(subject_dispatch_route(false, &route), None);
+            for route in [
+                format!("workflows/{alias}"),
+                format!("workflows/research/datasets/{alias}"),
+                format!("components/{alias}"),
+                format!("workflows//{alias}"),
+            ] {
+                assert_eq!(subject_dispatch_route(false, &route), None);
+                assert_eq!(subject_dispatch_route(true, &route), None);
+            }
+        }
     }
 }

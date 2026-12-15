@@ -1,5 +1,6 @@
 //! Serialize changes to a project and atomically publish the encrypted object reference.
 use super::*;
+use std::collections::BTreeSet;
 use tokio::fs as disk;
 
 #[path = "snapshots.rs"]
@@ -14,6 +15,128 @@ pub(super) enum Origin<'a> {
 }
 
 impl Team {
+    /// Persist observed eligibility changes independently of a rejected or rolled-back operation.
+    ///
+    /// The caller holds the scope's project lock. The authority table has no project-row
+    /// foreign key, so its commit neither waits on nor publishes the application's state.
+    async fn review_epoch(
+        &self,
+        tx: &Transaction<'_>,
+        access: &Access,
+        workflow: &str,
+        roster: &Option<BTreeSet<String>>,
+    ) -> Result<String> {
+        let digest = Self::review_roster_digest(access, roster)?;
+        if let Some(row) = tx.query_opt(
+            "SELECT epoch FROM cp_review_epochs WHERE scope=$1 AND workflow=$2 AND roster_sha256=$3",
+            &[&access.scope, &workflow, &digest],
+        ).await? {
+            return Ok(row.get(0));
+        }
+        // The outer scoped session retains placement while this write commits.
+        self.check_placement(tx, &access.scope).await?;
+        let db = self.control_db().await?;
+        let epoch = Uuid::new_v4().to_string();
+        db.execute(
+            "INSERT INTO cp_review_epochs(scope,workflow,roster_sha256,epoch) VALUES($1,$2,$3,$4)
+             ON CONFLICT(scope,workflow) DO UPDATE SET roster_sha256=excluded.roster_sha256,epoch=excluded.epoch",
+            &[&access.scope, &workflow, &digest, &epoch],
+        ).await?;
+        Ok(epoch)
+    }
+
+    fn review_roster_digest(access: &Access, roster: &Option<BTreeSet<String>>) -> Result<Vec<u8>> {
+        Ok(Sha256::digest(serde_json::to_vec(&(access.identity.is_some(), roster))?).to_vec())
+    }
+
+    async fn review_epoch_changed(
+        &self,
+        tx: &Transaction<'_>,
+        access: &Access,
+        workflow: &str,
+        issued: &Option<String>,
+    ) -> Result<bool> {
+        let Some(issued) = issued else {
+            return Ok(false);
+        };
+        let roster = self.reviewers(&access.scope, workflow).await;
+        Ok(&self.review_epoch(tx, access, workflow, &roster).await? != issued)
+    }
+
+    /// Check the source grant and persist a denied grant's impact on enrolled reviewers.
+    async fn source_permitted(
+        &self,
+        tx: &Transaction<'_>,
+        access: &Access,
+        workflow: &str,
+    ) -> Result<bool> {
+        let Some(policy) = self.grants().await else {
+            return Ok(true);
+        };
+        if policy.permits(self, access, workflow) {
+            return Ok(true);
+        }
+        if tx
+            .query_opt(
+                "SELECT 1 FROM cp_review_epochs WHERE scope=$1 AND workflow=$2",
+                &[&access.scope, &workflow],
+            )
+            .await?
+            .is_some()
+        {
+            // Reuse the denial's snapshot in case the operator restores access while we persist it.
+            let roster = self
+                .reviewers_with_grants(&access.scope, workflow, Some(&policy))
+                .await;
+            self.review_epoch(tx, access, workflow, &roster).await?;
+        }
+        Ok(false)
+    }
+
+    /// Observe static roster edits before this listener can issue a release.
+    pub(super) async fn refresh_static_review_epochs(&self) -> Result<()> {
+        if self.settings.federation.is_some() {
+            return Ok(());
+        }
+        let mut scopes = BTreeSet::new();
+        for access in &self.members {
+            if !scopes.insert(&access.scope) || self.check_destination(&access.scope).await.is_err()
+            {
+                continue;
+            }
+            let mut db = self.scoped(&access.scope).await?;
+            let mut changed = Vec::new();
+            for row in db
+                .query(
+                    "SELECT workflow,roster_sha256 FROM cp_review_epochs WHERE scope=$1",
+                    &[&access.scope],
+                )
+                .await?
+            {
+                let workflow: String = row.get(0);
+                let roster = self.reviewers(&access.scope, &workflow).await;
+                if row.get::<_, Vec<u8>>(1) != Self::review_roster_digest(access, &roster)? {
+                    changed.push(workflow);
+                }
+            }
+            if changed.is_empty() {
+                continue;
+            }
+            let tx = db.transaction().await?;
+            tx.query_one(
+                "SELECT scope FROM cp_projects WHERE scope=$1 FOR UPDATE",
+                &[&access.scope],
+            )
+            .await?;
+            for workflow in changed {
+                let roster = self.reviewers(&access.scope, &workflow).await;
+                self.review_epoch(&tx, access, &workflow, &roster).await?;
+            }
+            self.commit_scoped(tx, &access.scope).await?;
+        }
+        Ok(())
+    }
+
     /// Sweep only objects owned by configured project scopes.
     pub(super) async fn recover_snapshots(&self, db: &mut Client, scopes: &[String]) {
         if snapshots::recover(self, db, scopes).await.is_err() {
@@ -234,11 +357,67 @@ impl Team {
             ["platform", "workflows", workflow, ..] => Some(*workflow),
             _ => None,
         };
+        let check_reviewers = matches!(path, STAGE | MOVE | "approvals" | "workspace")
+            || matches!(
+                parts.as_slice(),
+                [
+                    "platform",
+                    "workflows",
+                    _,
+                    "reviews" | "resolve" | "transitions"
+                ]
+            );
+        let federated = a.identity.is_some();
+        let review_workflow = workflow_scope.unwrap_or(grants::SLIDES);
         let erasure = matches!(
             parts.as_slice(),
-            ["platform", "workflows", _, "erasure-plan" | "erase"]
+            [
+                "platform",
+                "workflows",
+                _,
+                "erasure-plan" | "erase" | "subject-erasure-plan" | "subject-erase"
+            ]
         ) && post;
-        let erase = erasure && path.ends_with("/erase");
+        let erase = erasure && matches!(parts.last(), Some(&("erase" | "subject-erase")));
+        let subject_request = erasure
+            && matches!(
+                parts.last(),
+                Some(&("subject-erasure-plan" | "subject-erase"))
+            );
+        let mut subject = None;
+        let mut subject_proof = None;
+        if erasure && let Some(workflow) = workflow_scope {
+            if !input.is_object()
+                || input.get(subject_lineage::PROOF).is_some()
+                || input.get("__team_lineage").is_some()
+                || subject_request != input.get("subject").is_some()
+            {
+                return Ok((
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    json!({
+                    "code":"INVALID_INPUT","message":"Supply an erasure object with subject only on subject withdrawal routes",
+                    }),
+                ));
+            }
+            if let Some(handle) = input.get("subject") {
+                let Some(handle) = handle
+                    .as_str()
+                    .filter(|handle| subject_lineage::valid_subject(handle))
+                else {
+                    return Ok((
+                        StatusCode::UNPROCESSABLE_ENTITY,
+                        json!({
+                            "code":"INVALID_INPUT","message":"Supply a canonical opaque subject UUID",
+                        }),
+                    ));
+                };
+                let Some(proof) = self.subject_proof(a, workflow, handle).await else {
+                    return Ok(subject_lineage::denied());
+                };
+                subject = Some((workflow, handle));
+                subject_proof = Some(proof);
+            }
+        }
         let tombstone_read =
             !post && matches!(parts.as_slice(), ["platform", "workflows", _, "tombstone"]);
         let emergency = post && matches!(parts.as_slice(), ["platform", "workflows", _, "revoke"]);
@@ -248,7 +427,7 @@ impl Team {
             Some(grants::SLIDES)
         };
         if let Some(workflow) = protected
-            && !self.permitted(a, workflow).await
+            && !self.source_permitted(&tx, a, workflow).await?
         {
             return Ok(grants::denied());
         }
@@ -307,7 +486,9 @@ impl Team {
                 "This workflow was permanently erased",
             ));
         }
-        let fingerprint = if contract.is_some() {
+        let fingerprint = if let Some(proof) = &subject_proof {
+            Sha256::digest(serde_json::to_vec(&json!([path, input, proof]))?).to_vec()
+        } else if contract.is_some() {
             Sha256::digest(serde_json_canonicalizer::to_vec(&json!([
                 "kit-v1", path, input
             ]))?)
@@ -330,7 +511,7 @@ impl Team {
                     if retention_request.is_some() && !self.current_catalog(workflow).await {
                         return Ok(authorization::revoked());
                     }
-                    if !self.permitted(a, workflow).await {
+                    if !self.source_permitted(&tx, a, workflow).await? {
                         return Ok(grants::denied());
                     }
                     if !self.current(a, step_up).await {
@@ -436,32 +617,41 @@ impl Team {
         let prior_id = detail
             .filter(|_| self.settings.collector.enabled && object.is_some())
             .map(str::to_owned);
-        let (service, prior_record) = tokio::task::spawn_blocking(move || {
+        let review_registration = workflow_scope
+            .filter(|_| check_reviewers)
+            .map(str::to_owned);
+        let (service, prior_record, registered_review) = tokio::task::spawn_blocking(move || {
+            let registered_config = review_registration
+                .as_ref()
+                .is_some_and(|id| cfg.platform.workflows.contains_key(id));
             let service = Service::open(cfg)?;
+            let registered_review = match review_registration {
+                Some(id) => registered_config || service.stored_workflow(&id)?.is_some(),
+                None => false,
+            };
             let prior = match prior_id {
                 Some(id) => service.stored_workflow(&id)?,
                 None => None,
             };
-            Ok::<_, contextplay::Error>((service, prior))
+            Ok::<_, contextplay::Error>((service, prior, registered_review))
         })
         .await??;
-        let check_reviewers = matches!(path, STAGE | MOVE | "approvals" | "workspace")
-            || ["reviews", "resolve", "transitions"]
-                .contains(&path.rsplit('/').next().unwrap_or_default());
-        let roster = if check_reviewers && self.settings.federation.is_some() {
-            let Some(members) = self
-                .reviewers(&a.scope, workflow_scope.unwrap_or(grants::SLIDES))
-                .await
-            else {
-                return Ok(authorization::revoked());
+        let (roster, review_epoch) =
+            if registered_review || (check_reviewers && workflow_scope.is_none()) {
+                let roster = self.reviewers(&a.scope, review_workflow).await;
+                let epoch = self.review_epoch(&tx, a, review_workflow, &roster).await?;
+                if roster.is_none() {
+                    return Ok(authorization::revoked());
+                }
+                (roster, Some(epoch))
+            } else {
+                (None, None)
             };
-            Some(members)
-        } else {
-            None
-        };
-        let service = match &roster {
-            Some(members) => service.with_reviewers(members.clone()),
-            None => service,
+        let service = match (&roster, &review_epoch) {
+            (Some(members), Some(epoch)) => service
+                .with_team_reviewers(members.clone(), federated)
+                .with_review_epoch(epoch.clone()),
+            _ => service,
         };
         if !self.current(a, step_up).await {
             return Ok(authorization::revoked());
@@ -538,22 +728,20 @@ impl Team {
                     "Resolve a fresh release pin with a new request key",
                 ));
             }
-            if !self.current(a, step_up).await
+            if self
+                .review_epoch_changed(&tx, a, review_workflow, &review_epoch)
+                .await?
+                || !self.current(a, step_up).await
                 || (authority.is_some()
                     && authority
                         != self
                             .governance_roster(&a.scope, workflow_scope.unwrap_or_default())
                             .await)
-                || roster.is_some()
-                    && roster
-                        != self
-                            .reviewers(&a.scope, workflow_scope.unwrap_or(grants::SLIDES))
-                            .await
             {
                 return Ok(authorization::revoked());
             }
             if let Some(workflow) = protected
-                && !self.permitted(a, workflow).await
+                && !self.source_permitted(&tx, a, workflow).await?
             {
                 return Ok(grants::denied());
             }
@@ -619,11 +807,8 @@ impl Team {
         }
         let mut erasure_input = input.clone();
         if erasure && let Some(workflow) = workflow_scope {
-            if !input.is_object() {
-                return Ok(rejected(
-                    "INVALID_INPUT",
-                    "Supply an erasure request object",
-                ));
+            if let Some(proof) = &subject_proof {
+                erasure_input[subject_lineage::PROOF] = proof.clone();
             }
             index_legacy_jobs(&tx, a, workflow).await?;
             let jobs = tx.query(
@@ -815,15 +1000,16 @@ impl Team {
                     .query_opt(
                         "SELECT s.generation,r.revision,r.score,r.reviewer,r.federated,r.evidence FROM cp_staging s
                     JOIN cp_reviews r ON r.scope=s.scope AND r.evidence=s.evidence
-                    WHERE s.scope=$1 AND r.generation=$2 AND r.expires>clock_timestamp() AND r.reviewer IS NOT NULL
+                    WHERE s.scope=$1 AND r.generation=$2 AND r.expires>clock_timestamp() AND r.reviewer IS NOT NULL AND r.review_epoch=$5
                     AND (NOT r.federated OR EXISTS(SELECT 1 FROM cp_revision_creators c
                             WHERE c.scope=r.scope AND c.revision=r.revision AND c.creator<>r.reviewer
                             AND r.reviewer<>ALL(c.drafters)))
                     AND r.score->>'policy'=$3 AND r.score->>'dataset_digest'=$4",
-                        &[&a.scope,&generation,&service.current_policy(),&service.holdout_digest()],
+                        &[&a.scope,&generation,&service.current_policy(),&service.holdout_digest(),&review_epoch],
                     )
                     .await?;
-                let Some(row) = row.filter(|r| reviewer_allowed(&roster, r.get(3), r.get(4)))
+                let Some(row) =
+                    row.filter(|r| reviewer_allowed(&roster, r.get(3), r.get(4), federated))
                 else {
                     return Ok((
                         StatusCode::NOT_FOUND,
@@ -845,7 +1031,7 @@ impl Team {
             }
             (true, "approvals") => {
                 if !verified_review(&tx, a, &service, input, generation).await?
-                    || !review(&tx, a, input, generation, true, &roster).await?
+                    || !review(&tx, a, input, generation, true, &roster, &review_epoch).await?
                 {
                     return Ok(rejected(
                         "INVALID_REVIEW",
@@ -886,7 +1072,8 @@ impl Team {
                     && path == MOVE
                     && input["action"] != "rollback"
                     && (!verified_review(&tx, a, &service, input, generation).await?
-                        || !review(&tx, a, input, generation, false, &roster).await?)
+                        || !review(&tx, a, input, generation, false, &roster, &review_epoch)
+                            .await?)
                 {
                     return Ok(rejected(
                         "APPROVAL_REQUIRED",
@@ -911,7 +1098,7 @@ impl Team {
                 return Ok(grants::denied());
             }
             if let Some(workflow) = protected
-                && !self.permitted(a, workflow).await
+                && !self.source_permitted(&tx, a, workflow).await?
             {
                 return Ok(grants::denied());
             }
@@ -923,7 +1110,7 @@ impl Team {
         let denied = if !code.is_success() {
             Some((code, result.clone()))
         } else if let Some(workflow) = protected
-            && !self.permitted(a, workflow).await
+            && !self.source_permitted(&tx, a, workflow).await?
         {
             Some(grants::denied())
         } else {
@@ -958,6 +1145,33 @@ impl Team {
             && a.can("payload")
         {
             grants::record_read(&tx, a, workflow, grants::Read::Resource).await?;
+        }
+        if !post
+            && matches!(parts.as_slice(), ["platform", "workflows", _, "incidents"])
+            && let Some(roster) = &authority
+            && roster
+                .catalog
+                .contains_key(workflow_scope.unwrap_or_default())
+        {
+            let has = |duty: &str| {
+                roster
+                    .duties
+                    .get(duty)
+                    .is_some_and(|actors| actors.contains(&a.actor))
+            };
+            let owns_binding = roster
+                .owners
+                .values()
+                .any(|actors| actors.contains(&a.actor));
+            result["governance"] = json!({
+                "actor": a.actor,
+                "reviewer": has("reviewer"),
+                "publisher": has("publisher"),
+                "on_call": has("on_call"),
+                "emergency": has("emergency"),
+                "signoff_duties": (["binding_owner", "data_owner", "security_reviewer", "service_owner"]
+                    .into_iter().filter(|duty| has(duty) && (*duty != "binding_owner" || owns_binding)).collect::<Vec<_>>()),
+            });
         }
         if !post
             && binding_request
@@ -1040,7 +1254,7 @@ impl Team {
         if !post && path == "workspace" {
             result["team"] = json!({"tenant":a.tenant,"actor":a.actor,"roles":a.roles});
             let mut reviews = vec![];
-            for row in tx.query("SELECT r.evidence,r.revision,r.author,r.reviewer,r.score,r.federated,c.creator,$3=ANY(c.drafters)
+            for row in tx.query("SELECT r.evidence,r.revision,r.author,r.reviewer,r.score,r.federated,c.creator,$3=ANY(c.drafters),r.review_epoch
               FROM cp_reviews r LEFT JOIN cp_revision_creators c ON c.scope=r.scope AND c.revision=r.revision
               WHERE r.scope=$1 AND r.generation=$2 AND r.expires>clock_timestamp() ORDER BY r.expires DESC",&[&a.scope,&generation,&a.actor]).await?{
                 let mut score:Value=row.get(4);
@@ -1050,10 +1264,11 @@ impl Team {
                 score["revision"]=json!(row.get::<_,String>(1));
                 score["author"]=json!(row.get::<_,String>(2));
                 let creator=row.get::<_,Option<&str>>(6);
-                let authorizes=roster.as_ref().is_none_or(|names|names.contains(&a.actor) && creator.is_some());
-                score["can_approve"]=json!(authorizes && a.can("reviewer") && row.get::<_,Option<&str>>(3).is_none()
+                let authorizes=roster.as_ref().is_some_and(|names|names.contains(&a.actor)) && (!federated || creator.is_some());
+                let approval_current = row.get::<_,Option<String>>(8) == review_epoch && row.get::<_,Option<&str>>(3).is_some();
+                score["can_approve"]=json!(authorizes && a.can("reviewer") && !approval_current
                     && creator!=Some(a.actor.as_str()) && row.get::<_,Option<bool>>(7)!=Some(true) && score["author"]!=a.actor);
-                score["approved"]=json!(row.get::<_,Option<String>>(3).is_some_and(|name|reviewer_allowed(&roster,&name,row.get(5))));
+                score["approved"]=json!(approval_current && row.get::<_,Option<String>>(3).is_some_and(|name|reviewer_allowed(&roster,&name,row.get(5),federated)));
                 score["expected_generation"]=json!(generation);
                 reviews.push(score)
             }
@@ -1247,6 +1462,9 @@ impl Team {
         }
         let registry_write =
             workflow_scope.filter(|_| post && (binding_request || retention_request.is_some()));
+        let reviewer_changed = self
+            .review_epoch_changed(&tx, a, review_workflow, &review_epoch)
+            .await?;
         let refusal = if drifted {
             Some(rejected(
                 "STALE_PLAN",
@@ -1257,16 +1475,11 @@ impl Team {
                 "WORKER_UNTRUSTED",
                 "Worker admission changed before publication",
             ))
-        } else if !self.current(a, step_up).await
+        } else if reviewer_changed || !self.current(a, step_up).await
             || (authority.is_some()
                 && authority
                     != self
                         .governance_roster(&a.scope, workflow_scope.unwrap_or_default())
-                        .await)
-            || (roster.is_some()
-                && roster
-                    != self
-                        .reviewers(&a.scope, workflow_scope.unwrap_or(grants::SLIDES))
                         .await)
         {
             Some(authorization::revoked())
@@ -1276,7 +1489,7 @@ impl Team {
                 "This attempt no longer owns its lease",
             ))
         } else if let Some(workflow) = protected
-            && !self.permitted(a, workflow).await
+            && !self.source_permitted(&tx, a, workflow).await?
         {
             Some(grants::denied())
         } else if component_impact
@@ -1294,9 +1507,13 @@ impl Team {
             Some(rejected("INVALID_REVIEW","Staging approval expired before commit"))
         } else if limited && refreshed.elapsed() >= std::time::Duration::from_secs(1) {
             Some(collector::busy())
+        } else if let Some((workflow, handle)) = subject
+            && self.subject_proof(a, workflow, handle).await != subject_proof
+        {
+            Some(subject_lineage::denied())
         // Approval expiry must follow the last asynchronous permission read.
         } else if deadline <= SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs() {
-            if contract.is_some() || kit_job.is_some() {
+            if contract.is_some() || kit_job.is_some() || subject.is_some() {
                 Some(rejected("STALE_PLAN", "Plan expired before commit"))
             } else {
                 Some(rejected(
@@ -1351,12 +1568,10 @@ async fn index_legacy_jobs(tx: &Transaction<'_>, access: &Access, workflow: &str
 fn reviewer_allowed(
     roster: &Option<std::collections::BTreeSet<String>>,
     actor: &str,
+    signed_federated: bool,
     federated: bool,
 ) -> bool {
-    match roster {
-        Some(names) => federated && names.contains(actor),
-        None => !federated,
-    }
+    signed_federated == federated && roster.as_ref().is_some_and(|names| names.contains(actor))
 }
 
 async fn verified_review(
@@ -1389,6 +1604,7 @@ async fn review(
     g: i64,
     approve: bool,
     roster: &Option<std::collections::BTreeSet<String>>,
+    epoch: &Option<String>,
 ) -> Result<bool> {
     let (Some(id), Some(rev), Some(generation)) = (
         v["evidence_id"].as_str(),
@@ -1400,13 +1616,14 @@ async fn review(
     if generation != g {
         return Ok(false);
     }
+    let federated = a.identity.is_some();
     if approve {
-        return Ok(tx.execute("UPDATE cp_reviews SET reviewer=$5,federated=$6 WHERE scope=$1 AND evidence=$2 AND revision=$3 AND generation=$4 AND expires>clock_timestamp() AND author<>$5 AND reviewer IS NULL
+        return Ok(tx.execute("UPDATE cp_reviews SET reviewer=$5,federated=$6,review_epoch=$7 WHERE scope=$1 AND evidence=$2 AND revision=$3 AND generation=$4 AND expires>clock_timestamp() AND author<>$5 AND (reviewer IS NULL OR review_epoch IS DISTINCT FROM $7)
                  AND (NOT $6 OR EXISTS(SELECT 1 FROM cp_revision_creators WHERE scope=$1 AND revision=$3))
                  AND NOT EXISTS(SELECT 1 FROM cp_revision_creators WHERE scope=$1 AND revision=$3 AND (creator=$5 OR $5=ANY(drafters)))",
-            &[&a.scope,&id,&rev,&g,&a.actor,&roster.is_some()]).await?==1);
+            &[&a.scope,&id,&rev,&g,&a.actor,&federated,epoch]).await?==1);
     }
-    Ok(tx.query_opt("SELECT reviewer,federated FROM cp_reviews WHERE scope=$1 AND evidence=$2 AND revision=$3 AND generation=$4 AND expires>clock_timestamp() AND reviewer IS NOT NULL AND reviewer<>author
+    Ok(tx.query_opt("SELECT reviewer,federated FROM cp_reviews WHERE scope=$1 AND evidence=$2 AND revision=$3 AND generation=$4 AND expires>clock_timestamp() AND reviewer IS NOT NULL AND reviewer<>author AND review_epoch=$5
        AND (NOT federated OR EXISTS(SELECT 1 FROM cp_revision_creators c WHERE c.scope=$1 AND c.revision=$3 AND c.creator<>cp_reviews.reviewer AND cp_reviews.reviewer<>ALL(c.drafters)))
-       AND EXISTS(SELECT 1 FROM cp_staging WHERE scope=$1 AND evidence=$2)",&[&a.scope,&id,&rev,&g]).await?.is_some_and(|r|reviewer_allowed(roster,r.get(0),r.get(1))))
+       AND EXISTS(SELECT 1 FROM cp_staging WHERE scope=$1 AND evidence=$2)",&[&a.scope,&id,&rev,&g,epoch]).await?.is_some_and(|r|reviewer_allowed(roster,r.get(0),r.get(1),federated)))
 }

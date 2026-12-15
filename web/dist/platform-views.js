@@ -145,8 +145,13 @@ function releases(state) {
   const current = env => state.inventory.environments?.find(item => item.id === env);
   const rollouts = state.inventory.rollouts ?? [];
   const revocations = state.inventory.revocations ?? [];
+  const governance = state.inventory.governance;
+  const incidents = state.inventory.incidents ?? [];
+  const followups = state.inventory.followups ?? [];
+  const signoffs = state.inventory.signoffs ?? [];
+  const canPublish = !governance || governance.publisher;
   return heading('Releases', 'Review exact evidence, stage a candidate and manage the next-run environment pin.',
-    `${button('resolve','Resolve pin','shield')}${button('review','Review evidence','check','primary')}`) +
+    `${button('resolve','Resolve pin','shield')}${!governance || governance.reviewer ? button('review','Review evidence','check','primary') : ''}${governance?.signoff_duties.length ? button('signoff','Record signoff','shield') : ''}`) +
     `<div class="split"><div class="content-stack">
     ${environments.map(env => {
       const item = current(env);
@@ -158,13 +163,22 @@ function releases(state) {
           ${rollouts.filter(window => window.environment === env).map(window => details(`Rollout generation ${window.generation} · ${nameOf(window.status)}`,window)).join('')}
           ${revocations.filter(record => record.environment === env).map(record => details(`Revoked ${shortId(record.version)}`,record)).join('')}
           <div class="actions">${transitions.map(([action,label]) => button('transition',label,'arrow',action !== 'canary' ? 'primary' : '',
-            `data-environment="${escape(env)}" data-value="${action}" ${approved.some(review => review.environment === env) ? '' : 'disabled'}`)).join('')}
-            ${button('transition','Roll back','clock','danger',`data-environment="${escape(env)}" data-value="rollback" ${generation ? '' : 'disabled'}`)}
-            ${button('revoke','Revoke version','shield','danger',`data-environment="${escape(env)}" aria-label="Revoke version in ${escape(nameOf(env))}"`)}</div>`, badge(`Generation ${generation}`));
+            `data-environment="${escape(env)}" data-value="${action}" ${canPublish && approved.some(review => review.environment === env && (review.expected_generation === generation || item?.canary?.review === review.id)) ? '' : 'disabled'}`)).join('')}
+            ${button('transition','Roll back','clock','danger',`data-environment="${escape(env)}" data-value="rollback" ${generation && (!governance || governance.on_call) ? '' : 'disabled'}`)}
+            ${button('revoke','Revoke version','shield','danger',`data-environment="${escape(env)}" aria-label="Revoke version in ${escape(nameOf(env))}" ${!governance || governance.emergency ? '' : 'disabled'}`)}</div>`, badge(`Generation ${generation}`));
     }).join('')}</div>
     <div class="content-stack">${renderCard('Reviews','shield', state.inventory.reviews?.length ?
       `<div class="rows">${state.inventory.reviews.map(review => `<article><div class="item-row"><h3>${escape(nameOf(review.environment))}</h3>${badge(nameOf(review.decision), review.decision === 'approve' ? 'good' : 'bad')}</div><p class="hint">Version <code>${escape(shortId(review.version))}</code> · held at generation ${escape(review.expected_generation)}</p>${details('Review details',review)}</article>`).join('')}</div>` :
       empty('No reviews yet','Review evidence from a completed eligible experiment.'))}
+    ${governance ? renderCard('Specialist signoffs','shield',signoffs.length ?
+      signoffs.map(item => details(`${nameOf(item.duty)} · ${nameOf(item.decision)} · generation ${item.expected_generation}`,item)).join('') :
+      empty('No signoffs yet','Specialist decisions appear here.')) : ''}
+    ${governance ? renderCard('Incidents','clock',incidents.length ? incidents.map(item => {
+      const followup = followups.find(record => record.incident_id === item.id);
+      return `<article>${details(`${item.incident} · ${nameOf(item.environment)} · ${followup ? 'Closed' : 'Follow-up required'}`,item)}
+        ${followup ? details('Follow-up',followup) : governance.reviewer && item.actor !== governance.actor
+          ? button('followup','Record follow-up','check','quiet',`data-value="${escape(item.id)}"`) : ''}</article>`;
+    }).join('') : empty('No incidents','Emergency actions appear here.')) : ''}
     ${state.workflow.origin || state.workflow.lock?.length ? renderCard('Workflow provenance','branch',
       details('Source origin and dependency lock',{origin:state.workflow.origin,lock:state.workflow.lock})) : ''}
     ${renderCard('Audit log','clock',state.inventory.audit?.length ?

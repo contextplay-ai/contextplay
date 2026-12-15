@@ -37,8 +37,7 @@
           "tokio-postgres",
           "tower",
           "tower-http",
-          "uuid",
-          "wait-timeout"
+          "uuid"
         ],
         "contextplay-plan": [
           "base64",
@@ -48,8 +47,8 @@
           "sha2"
         ]
       },
-      "default": "be0a75ac3bf9f08f07add46b797356bca38df98ac7f5e8d7a3aa7cbae7028b32",
-      "all_features": "be0a75ac3bf9f08f07add46b797356bca38df98ac7f5e8d7a3aa7cbae7028b32",
+      "default": "35720e9f8b1797008f8901f5b6cfc03f261f5483c347ef99e91f1dda9c19981e",
+      "all_features": "35720e9f8b1797008f8901f5b6cfc03f261f5483c347ef99e91f1dda9c19981e",
       "unified_pure_packages": [
         "bumpalo",
         "futures-core",

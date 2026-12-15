@@ -16,3 +16,9 @@ main :not(pre) > code { background: var(--lilac); border-radius: 4px; padding: .
 main .catalog { list-style: none; columns: 18rem; padding: 0; }
 .catalog li { break-inside: avoid; margin: 0 0 12px; }
 @media (max-width: 520px) { html { scroll-padding-top: 120px; } }
+main img[src$=".svg"] {
+  display: block; width: auto; max-width: 100%; height: auto; margin: 28px auto;
+  padding: 10px; background: white; border: 1px solid var(--line); border-radius: 12px;
+  cursor: zoom-in;
+}
+@media print { main img { break-inside: avoid; max-height: 90vh; } }

@@ -216,6 +216,10 @@ pub(super) fn validate_arm(
                 .as_str()
                 .is_some_and(|name| !name.is_empty())
             || (offline && call["response"]["observed_model"] != model["name"])
+            || (!offline
+                && payload["_dispatch"].is_object()
+                && (call["transport"]["model"] != model["name"]
+                    || call["response"]["observed_model"] != model["name"]))
             || call["response"].get("output").is_none()
         {
             return Err(mismatch());

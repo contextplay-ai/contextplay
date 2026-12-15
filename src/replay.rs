@@ -4,12 +4,10 @@ use contextplay_plan as planner;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
-    io::{Read, Write},
-    process::{Command, Stdio},
+    process::Command,
     time::{Duration, Instant},
 };
 use uuid::Uuid;
-use wait_timeout::ChildExt;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -699,7 +697,7 @@ fn worker(config: &Config, deadline: u64, build: Option<&str>, input: &Value) ->
     let worker = &config.worker;
     let fail = |message| Error::new("WORKER_ERROR", message);
     crate::worker_auth::verify(worker)?;
-    let directory = tempfile::tempdir().map_err(|e| fail(e.to_string()))?;
+    let directory = crate::worker_auth::scratch()?;
     let mut command = Command::new(&worker.executable);
     command.env_clear();
     crate::worker_auth::configure(
@@ -714,57 +712,23 @@ fn worker(config: &Config, deadline: u64, build: Option<&str>, input: &Value) ->
         command.env("PYTHONPYCACHEPREFIX", directory.path().join("cache"));
     }
     check_expiry(deadline)?;
-    let mut child = command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .map_err(|e| fail(format!("Unable to start configured LangGraph worker: {e}")))?;
-    let mut stdout = child.stdout.take().expect("piped");
-    let reader = std::thread::spawn(move || {
-        let mut output = Vec::new();
-        stdout
-            .by_ref()
-            .take(1_048_577)
-            .read_to_end(&mut output)
-            .map(|_| output)
-    });
     let bytes = input.to_string();
     if bytes.len() > 4096 {
-        let _ = child.kill();
-        let _ = child.wait();
         return Err(Error::new(
             "INVALID_INPUT",
             "Native worker entry exceeds the local input limit",
         ));
     }
-    if let Err(error) = child
-        .stdin
-        .take()
-        .expect("piped")
-        .write_all(bytes.as_bytes())
-    {
-        let _ = child.kill();
-        let _ = child.wait();
-        return Err(fail(format!("Unable to send worker input: {error}")));
-    }
-    let status = child
-        .wait_timeout(Duration::from_millis(worker.timeout_ms))
-        .map_err(|e| fail(e.to_string()))?;
-    let Some(status) = status else {
-        let _ = child.kill();
-        let _ = child.wait();
-        return Err(Error::new(
-            "BUDGET_EXCEEDED",
-            "LangGraph worker exceeded the configured time budget",
-        ));
-    };
+    let (status, output) = crate::worker_auth::run(
+        &mut command,
+        directory,
+        bytes.as_bytes(),
+        1_048_576,
+        Duration::from_millis(worker.timeout_ms),
+        "LangGraph worker exceeded the configured time budget",
+    )?;
     crate::worker_auth::admitted(worker)?;
-    let output = reader
-        .join()
-        .map_err(|_| fail("Unable to read worker output".into()))?
-        .map_err(|e| fail(e.to_string()))?;
-    if !status.success() || output.len() > 1_048_576 {
+    if !status.success() {
         if let Ok(error) = serde_json::from_slice::<Value>(&output)
             && error["code"] == "FIXTURE_MISS"
         {
@@ -773,9 +737,7 @@ fn worker(config: &Config, deadline: u64, build: Option<&str>, input: &Value) ->
                 "Authorize all required fixture reads before replay",
             ));
         }
-        return Err(fail(
-            "LangGraph worker failed or exceeded the output limit".into(),
-        ));
+        return Err(fail("LangGraph worker failed".into()));
     }
     serde_json::from_slice(&output).map_err(|e| fail(format!("Invalid worker result: {e}")))
 }

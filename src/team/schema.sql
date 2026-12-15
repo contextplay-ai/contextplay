@@ -18,6 +18,12 @@ CREATE TABLE IF NOT EXISTS cp_reviews (
   generation bigint NOT NULL, author text NOT NULL, reviewer text, score jsonb NOT NULL,
   expires timestamptz NOT NULL, PRIMARY KEY (scope,evidence)
 );
+-- Authority observations commit independently while publication holds the project row.
+CREATE TABLE IF NOT EXISTS cp_review_epochs (
+  scope text NOT NULL, workflow text NOT NULL, roster_sha256 bytea NOT NULL,
+  epoch text NOT NULL, PRIMARY KEY (scope,workflow)
+);
+ALTER TABLE cp_reviews ADD COLUMN IF NOT EXISTS review_epoch text;
 CREATE TABLE IF NOT EXISTS cp_outbox (
   id bigserial PRIMARY KEY, scope text REFERENCES cp_projects, actor text NOT NULL,
   event text NOT NULL, generation bigint, revision text, created timestamptz NOT NULL DEFAULT now()

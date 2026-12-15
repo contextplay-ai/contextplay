@@ -3,7 +3,7 @@ import {Lab, Delivery, ManifestCache, binding, httpSink} from '../sdk/typescript
 import {strict as assert} from 'node:assert';
 import {execFileSync,spawn} from 'node:child_process';
 import {createHash, randomBytes, randomUUID} from 'node:crypto';
-import {existsSync,mkdtempSync,readFileSync,writeFileSync,rmSync,readdirSync} from 'node:fs';
+import {existsSync,mkdtempSync,readFileSync,writeFileSync,rmSync,readdirSync,renameSync} from 'node:fs';
 import {join} from 'node:path';
 import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -13,12 +13,16 @@ const root=mkdtempSync('/tmp/contextplay-');
 const cluster=join(root,'postgres');
 const auth=join(root,'team.yaml');
 const grants=join(root,'grants.yaml');
-const grantAccess=(region='test-local',expires_at=Math.floor(Date.now()/1000)+600,slides=true)=>
+const lineage=join(root,'subject-lineage.json');
+const subjectA=randomUUID(),subjectB=randomUUID();
+const controlWorkflow='privacy-control';
+const controlBase='platform/workflows/'+controlWorkflow+'/';
+const grantAccess=(region='test-local',expires_at=Math.floor(Date.now()/1000)+600,slides=true,slideActors=['author','reviewer','observer','peer'])=>
   writeFileSync(grants,JSON.stringify({grants:['sandbox','second'].flatMap(tenant=>
-    (slides || tenant==='second'?['research','@slides']:['research']).map(workflow=>({
-      tenant,project:'studio',workflow,actors:['author','reviewer','observer','peer'],region,expires_at
+    (slides || tenant==='second'?['research',controlWorkflow,'@slides']:['research',controlWorkflow]).map(workflow=>({
+      tenant,project:'studio',workflow,actors:workflow==='@slides' ? slideActors : ['author','reviewer','observer','peer'],region,expires_at
     })))}));
-const bin='target/debug/contextplay';
+const bin=process.env.CONTEXTPLAY_TEAM_TEST_BIN || 'target/debug/contextplay';
 const key=()=>randomBytes(32).toString('base64');
 const recoveryAuthority=randomUUID();
 const backupKey=key(), deletionKey=key();
@@ -365,7 +369,7 @@ async function checkSlideScopes(){
 }
 try {
   grantAccess();
-  writeFileSync(auth,(process.env.CONTEXTPLAY_TEAM_BROWSER==='1' ? 'objectives: {enabled: true}\n' : '')+'region: test-local\nsource_grants: grants.yaml\n'+readFileSync('team.example.yaml','utf8').replace('[viewer, editor,','[viewer, editor, reviewer,')
+  writeFileSync(auth,(process.env.CONTEXTPLAY_TEAM_BROWSER==='1' ? 'objectives: {enabled: true}\n' : '')+'region: test-local\nsource_grants: grants.yaml\nsubject_lineage: subject-lineage.json\n'+readFileSync('team.example.yaml','utf8').replace('[viewer, editor,','[viewer, editor, reviewer,')
     .replace('[viewer, payload, reviewer, publisher]', '[viewer, payload, reviewer, publisher, eraser]')+
     '      - actor: observer\n        token_env: CONTEXTPLAY_OBSERVER_TOKEN\n        roles: [viewer, operator]\n'+
     '      - actor: peer\n        token_env: CONTEXTPLAY_PEER_TOKEN\n        roles: [viewer, payload, replay]\n'+
@@ -497,13 +501,47 @@ try {
   await request(author,base+'datasets',{name:erasedPayload,split:'development',
     cases:[{id:'recovery-proof',input:{query:'battery storage'}}]});
   await request(author,base+'erasure-plan',{},403);
-  const erasePlan=await request(reviewer,base+'erasure-plan',{});
+  const wholePlan=await request(reviewer,base+'erasure-plan',{});
   const beforeErase=operations.jobs.complete+operations.jobs.failed+operations.jobs.cancelled;
-  assert.equal(erasePlan.inventory.team_jobs,beforeErase);
-  const retiringBody=preview=>({plan:preview.id,confirm:'research',expected_digest:preview.fingerprint});
+  assert.equal(wholePlan.inventory.team_jobs,beforeErase);
+  await request(author,'platform/workflows',{
+    id:controlWorkflow,manifest:{...flow.manifest,id:controlWorkflow},
+  });
+  const controlData=await request(author,controlBase+'datasets',{name:'Independent subject B fixture',
+    split:'development',cases:[{id:'preserved',input:{query:'independent evidence'}}]});
+  const controlPlan=await request(reviewer,controlBase+'erasure-plan',{});
+  const attest=(subject,workflow,preview)=>({
+    subject,workflow,tenant:'sandbox',project:'studio',inventory_sha256:preview.fingerprint,
+    expires_at:Math.floor(Date.now()/1000)+600,
+  });
+  let rowA=attest(subjectA,'research',wholePlan);
+  const rowB=attest(subjectB,controlWorkflow,controlPlan);
+  const setLineage=(entries)=>{
+    const next=lineage+'.next';
+    writeFileSync(next,JSON.stringify({version:1,entries}));
+    renameSync(next,lineage);
+  };
+  assert.equal((await request(reviewer,base+'subject-erasure-plan',{subject:subjectA},403)).code,
+    'SUBJECT_LINEAGE_UNVERIFIED');
+  setLineage([rowA,rowB,{...rowA,subject:randomUUID()}]);
+  await request(reviewer,base+'subject-erasure-plan',{subject:subjectA},403);
+  setLineage([rowA,rowB]);
+  await request(reviewer,base+'subject-erasure-plan',{subject:subjectB},403);
+  await request(reviewer,base+'subject-erasure-plan',{subject:subjectA,__team_subject_lineage:{}},422);
+  const erasePlan=await request(reviewer,base+'subject-erasure-plan',{subject:subjectA});
+  assert.notEqual(erasePlan.fingerprint,wholePlan.fingerprint);
+  assert.ok(!JSON.stringify(erasePlan).includes(subjectA));
+  const retiringBody=preview=>({plan:preview.id,confirm:'research',expected_digest:preview.fingerprint,
+    subject:subjectA});
+  const withoutSubject=retiringBody(erasePlan);
+  delete withoutSubject.subject;
+  assert.equal((await request(reviewer,base+'erase',withoutSubject,409)).code,'STALE_PLAN');
   const lateJob=await request(author,base+'jobs',enqueue,202,'queued-before-erasure');
-  assert.equal((await request(reviewer,base+'erase',retiringBody(erasePlan),409)).code,'STALE_PLAN');
-  const freshErasePlan=await request(reviewer,base+'erasure-plan',{});
+  assert.equal((await request(reviewer,base+'subject-erase',retiringBody(erasePlan),409)).code,'STALE_PLAN');
+  assert.equal((await request(reviewer,base+'subject-erasure-plan',{subject:subjectA},409)).code,'STALE_PLAN');
+  rowA=attest(subjectA,'research',await request(reviewer,base+'erasure-plan',{}));
+  setLineage([rowA,rowB]);
+  const freshErasePlan=await request(reviewer,base+'subject-erasure-plan',{subject:subjectA});
   assert.equal(freshErasePlan.inventory.team_jobs,beforeErase+1);
   const secondVersion=await request(outsider,base+'versions',{context:{
     analysis:{analyze:{system_prompt:'Preserve this independent tenant revision.'}}
@@ -522,12 +560,26 @@ try {
   const previousCheckpointDigest=recovery('checkpoint','postgres',['--checkpoint',checkpointBeforeErase]);
   await start();
   await cancelJob(author,keepSlidesJob.id);
-  const erased=await request(reviewer,base+'erase',retiringBody(freshErasePlan),200,'erased-research');
+  await publicationBarrier('cp_outbox','INSERT',"NEW.event='platform/workflows/research/subject-erase'",async release=>{
+    const pending=request(reviewer,base+'subject-erase',retiringBody(freshErasePlan),403,'withdrawn-authority');
+    await eventually(()=>sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event='advisory' AND query LIKE 'INSERT INTO cp_outbox%'")==='1',
+      'Subject withdrawal did not reach the publication barrier');
+    setLineage([rowB]);
+    await release();
+    assert.equal((await pending).code,'SUBJECT_LINEAGE_UNVERIFIED');
+  });
+  assert.equal(sql("SELECT count(*) FROM cp_platform_tombstones WHERE workflow='research'"),'0');
+  assert.equal(sql(signalCount),'1');
+  assert.equal((await request(author,base.slice(0,-1))).id,'research');
+  setLineage([rowA,rowB]);
+  const erased=await request(reviewer,base+'subject-erase',retiringBody(freshErasePlan),200,'erased-research');
   assert.equal(erased.status,'erased');
+  assert.ok(!JSON.stringify(erased).includes(subjectA));
+  assert.equal((await request(author,controlBase+'datasets/'+controlData.id)).id,controlData.id);
   assert.equal(sql(signalCount),'0');
   const afterErase=await request(author,'invalidations/research?cursor='+notices.next_cursor);
   assert.deepEqual(afterErase.items.map(item=>item.kind),['erase']);
-  assert.deepEqual(await request(reviewer,base+'erase',retiringBody(freshErasePlan),200,'erased-research'),erased);
+  assert.deepEqual(await request(reviewer,base+'subject-erase',retiringBody(freshErasePlan),200,'erased-research'),erased);
   assert.deepEqual(await request(observer,base+'tombstone'),erased);
   assert.equal((await request(author,base+'resolve',resolveBody,409,'research-pin')).code,'WORKFLOW_ERASED');
   assert.equal((await request(author,base+'jobs',enqueue,409,'queued-before-erasure')).code,'WORKFLOW_ERASED');
@@ -608,6 +660,59 @@ assert cache.resolve().generation==1`,trust,JSON.stringify(manifest));
   assert.equal(staged.payload.revision,verdict.revision);
   assert.equal(staged.payload.channel,'staging');
   assert.equal(staged.payload.bundle.title.instruction,'Write a short title.');
+  const initialAuthority=sql("SELECT epoch FROM cp_review_epochs WHERE scope LIKE '%sandbox%' AND workflow='@slides'");
+  assert.match(initialAuthority,/^[a-f0-9-]{36}$/);
+  const retainedRoles=readFileSync(auth,'utf8');
+  await stop();
+  const revokedRoles=retainedRoles.replace('payload, reviewer, publisher, eraser','payload, publisher, eraser');
+  assert.notEqual(revokedRoles,retainedRoles);
+  writeFileSync(auth,revokedRoles);
+  await start();
+  assert.notEqual(sql("SELECT epoch FROM cp_review_epochs WHERE scope LIKE '%sandbox%' AND workflow='@slides'"),initialAuthority);
+  await request(reviewer,'approvals',approval,403);
+  await request(author,'channels/staging/manifest',undefined,404);
+  await request(reviewer,channel+'transitions',promotion,409);
+  assert.equal((await request(author,'workspace')).channel.generation,1);
+  await stop();
+  writeFileSync(auth,retainedRoles);
+  await start();
+  await request(author,'channels/staging/manifest',undefined,404);
+  await request(reviewer,channel+'transitions',promotion,409);
+  await stop();
+  const separateReviewer=retainedRoles.replace('roles: [viewer, payload, replay]','roles: [viewer, payload, replay, reviewer]');
+  assert.notEqual(separateReviewer,retainedRoles);
+  writeFileSync(auth,separateReviewer);
+  await start();
+  await request(author,'channels/staging/manifest',undefined,404);
+  await request(reviewer,channel+'transitions',promotion,409);
+  // The publisher keeps access while a separate signer's source grant is withdrawn mid-commit.
+  const pendingReview=await request(author,'evaluations',{revision:version.revision});
+  const separateApproval={...approval,evidence_id:pendingReview.id};
+  const separatePromotion={action:'promote',...separateApproval};
+  await request(peer,'approvals',separateApproval);
+  // A request denied at source-grant admission must also persist the withdrawal.
+  grantAccess('test-local',undefined,true,['author','reviewer','observer']);
+  await request(peer,'approvals',separateApproval,403);
+  grantAccess();
+  await request(reviewer,channel+'transitions',separatePromotion,409);
+  await request(author,'channels/staging/manifest',undefined,404);
+  await request(peer,'approvals',separateApproval);
+  await publicationBarrier('cp_outbox','INSERT',"NEW.event='channels/production/transitions'",async release=>{
+    const pending=request(reviewer,channel+'transitions',separatePromotion,401);
+    await eventually(()=>sql("SELECT count(*) FROM pg_stat_activity WHERE wait_event='advisory' AND query LIKE 'INSERT INTO cp_outbox%'")==='1',
+      'Promotion did not reach the publication barrier');
+    grantAccess('test-local',undefined,true,['author','reviewer','observer']);
+    await release();
+    await pending;
+  });
+  // Restore the grant before making another request. The rejected publication must
+  // have durably observed the withdrawal on its own.
+  grantAccess();
+  assert.equal((await request(author,'workspace')).channel.generation,1);
+  await request(author,'channels/staging/manifest',undefined,404);
+  await request(reviewer,channel+'transitions',separatePromotion,409);
+  await request(peer,'approvals',approval);
+  assert.equal((await request(author,'channels/staging/manifest')).payload.revision,verdict.revision);
   // Even matching policy and holdout digests cannot replace encrypted evidence.
   sql("UPDATE cp_reviews SET score=jsonb_set(score,'{passed}','0')");
   await request(author,'channels/staging/manifest',undefined,404);
@@ -727,6 +832,7 @@ assert cache.resolve().generation==1`,trust,JSON.stringify(manifest));
   await request(author,'workspace',undefined,500);
   await stop();
   env.CONTEXTPLAY_DB_URL='host='+root+' user=contextplay dbname=recovered';
+  assert.equal(sql("SELECT count(*) FROM cp_review_epochs"),'0');
   writeFileSync(auth,readFileSync(auth,'utf8').replace('objects: .contextplay/objects','objects: recovered'));
   await start();
   assert.equal((await request(author,'workspace')).channel.generation,3);
@@ -745,6 +851,7 @@ assert cache.resolve().generation==1`,trust,JSON.stringify(manifest));
   const recoveredTombstone=await request(observer,base+'tombstone');
   assert.equal(recoveredTombstone.fingerprint,erased.fingerprint);
   assert.equal(recoveredTombstone.status,'erased');
+  assert.equal((await request(author,controlBase+'datasets/'+controlData.id)).id,controlData.id);
   assert.ok(!(await request(author,'platform/workflows')).items.some(item=>item.id==='research'));
   await request(author,base+'runs',undefined,409);
   await request(author,base+'resolve',resolveBody,409,'research-pin');

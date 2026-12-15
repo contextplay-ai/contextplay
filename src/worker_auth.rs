@@ -1,8 +1,10 @@
 //! Optional operator attestations for locally installed ContextPlay workers.
+mod launch;
 mod supply;
 use crate::{Error, Result, core::Worker};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use ed25519_dalek::{Signature, VerifyingKey};
+pub(crate) use launch::{run, scratch};
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::{
@@ -119,6 +121,43 @@ pub(crate) enum Entry {
 
 const ENTRIES: [&str; 2] = ["contextplay.worker", "contextplay.runtime.worker"];
 
+// This source participates in the registered planner fingerprint. Keep limits
+// below a host's existing ceilings and activate them before workload imports.
+const BOOTSTRAP: &str = r#"
+import resource, sys
+
+cpu_seconds, entry, *sealed_paths = sys.argv[1:]
+
+def cap(which, ceiling):
+    soft, hard = resource.getrlimit(which)
+    soft = ceiling if soft == resource.RLIM_INFINITY else min(soft, ceiling)
+    hard = ceiling if hard == resource.RLIM_INFINITY else min(hard, ceiling)
+    resource.setrlimit(which, (soft, hard))
+
+cap(resource.RLIMIT_CPU, int(cpu_seconds))
+cap(resource.RLIMIT_NOFILE, 128)
+cap(resource.RLIMIT_FSIZE, 32 * 1024**2)
+cap(resource.RLIMIT_CORE, 0)
+if sys.platform.startswith("linux"):
+    cap(resource.RLIMIT_AS, 4 * 1024**3)
+
+import runpy
+
+if sealed_paths:
+    import importlib.util, os
+    package, site = sealed_paths
+    sys.path.append(site)
+    spec = importlib.util.spec_from_file_location(
+        "contextplay", os.path.join(package, "__init__.py"), submodule_search_locations=[package]
+    )
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["contextplay"] = module
+    spec.loader.exec_module(module)
+
+sys.argv = [entry]
+runpy.run_module(entry, run_name="__main__", alter_sys=True)
+"#;
+
 /// Start only a server-selected module. In v2 no site hooks, unmeasured package
 /// siblings or existing bytecode caches participate in interpreter startup.
 pub(crate) fn configure(
@@ -128,38 +167,35 @@ pub(crate) fn configure(
     entry: Entry,
 ) {
     let module = ENTRIES[entry as usize];
-    command.current_dir(scratch);
-    if let Some(policy) = &worker.admission {
-        command
-            .args([
-                "-I",
-                "-S",
-                "-B",
-                "-X",
-                "pycache_prefix=cache",
-                "-c",
-                r#"
-import importlib.util, os, runpy, sys
-package, site, entry = sys.argv[1:]
-sys.path.append(site)
-spec = importlib.util.spec_from_file_location("contextplay", os.path.join(package, "__init__.py"),
-                                             submodule_search_locations=[package])
-module = importlib.util.module_from_spec(spec)
-sys.modules["contextplay"] = module
-spec.loader.exec_module(module)
-sys.argv = [entry]
-runpy.run_module(entry, run_name="__main__", alter_sys=True)
-"#,
-            ])
-            .arg(worker.pythonpath.join("contextplay"))
-            .arg(&policy.site_packages)
-            .arg(module);
+    command
+        .current_dir(scratch)
+        .env("HOME", scratch)
+        .env("TMPDIR", scratch)
+        .env("XDG_CACHE_HOME", scratch);
+    if worker.admission.is_some() {
+        command.args(["-I", "-S", "-B", "-X", "pycache_prefix=cache"]);
     } else {
         if worker.attestation.is_some() {
             command.env("PYTHONPYCACHEPREFIX", scratch.join("cache"));
         }
         command
-            .args(["-B", "-P", "-s", "-m", module])
+            .args(["-B", "-P", "-s"])
             .env("PYTHONPATH", &worker.pythonpath);
+    }
+
+    command
+        .args(["-c", BOOTSTRAP])
+        .arg(
+            worker
+                .timeout_ms
+                .div_ceil(1000)
+                .saturating_add(1)
+                .to_string(),
+        )
+        .arg(module);
+    if let Some(policy) = &worker.admission {
+        command
+            .arg(worker.pythonpath.join("contextplay"))
+            .arg(&policy.site_packages);
     }
 }

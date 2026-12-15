@@ -100,6 +100,8 @@ jobs:
           cargo +1.89.0 check --locked --workspace --all-targets
           cargo +1.89.0 check --locked --manifest-path bindings/node/Cargo.toml
           PYO3_PYTHON="$PWD/.venv/bin/python" cargo +1.89.0 check --locked --manifest-path bindings/python/Cargo.toml
+      - uses: ./.github/actions/build-pages
+        if: matrix.suite == 'browser'
       - name: Install Chromium and WebKit
         if: matrix.suite == 'browser'
         run: bash scripts/ci/setup-browser.sh

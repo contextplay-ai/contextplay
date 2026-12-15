@@ -24,6 +24,7 @@ mod retention;
 mod snapshot_buffer;
 mod storage;
 mod study;
+mod subject_lineage;
 use aes_gcm::{
     Aes256Gcm,
     aead::{Aead, AeadCore, OsRng, Payload},
@@ -81,6 +82,7 @@ struct Settings {
     #[serde(default)]
     collector: collector::Policy,
     source_grants: Option<PathBuf>,
+    subject_lineage: Option<PathBuf>,
     database_env: String,
     signing_key_env: String,
     signing_key_id: Option<String>,
@@ -219,6 +221,13 @@ impl Prepared {
                 .parent()
                 .context("Invalid team directory")?
                 .join(&*grants);
+        }
+        if let Some(lineage) = settings.subject_lineage.as_mut() {
+            *lineage = path
+                .canonicalize()?
+                .parent()
+                .context("Invalid team directory")?
+                .join(&*lineage);
         }
         ensure!(
             settings.poll_ms > 0
@@ -521,6 +530,9 @@ impl Team {
 pub async fn router(cfg: Config, path: &Path, dedicated: bool) -> Result<Router> {
     let web = ServeDir::new(cfg.web_dir.clone());
     let team = Team::load(cfg, path, dedicated).await?;
+    if !dedicated {
+        team.refresh_static_review_epochs().await?;
+    }
     objectives::start_maintenance(&team);
     eprintln!(
         "ContextPlay Ed25519 verification key {}",

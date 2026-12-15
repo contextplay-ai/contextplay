@@ -66,8 +66,8 @@ Explore [24 instrumented examples](https://github.com/contextplay-ai/contextplay
 ```sh
 uv sync --locked
 .venv/bin/python -m examples.python.quickstart
-.venv/bin/python -m examples.langgraph.api team --scope prompt --compare
-.venv/bin/python -m examples.langgraph.api team --scope workflow --compare
+.venv/bin/python -m examples.runner langgraph team --scope prompt --compare
+.venv/bin/python -m examples.runner langgraph team --scope workflow --compare
 ```
 
 The same edit reaches the writer in both runs. Only the full team reads the exhibit catalog and stages a message.
@@ -130,6 +130,8 @@ scripts/verify.sh
 ```
 
 [The verification script](scripts/verify.sh) builds the Rust workspace and runs the Rust, Python, TypeScript, CLI, worker signature, documentation, repository policy and PostgreSQL suites. It exercises both orderings with an empty history, a provider timeout, durable dispatch accounting, a withdrawn source grant, simultaneous tenants, signing key changes, weighted queue admission, forced worker exits on either side of commit and deletion checks during restore. Optional framework dependencies are covered in the [integration test guide](https://github.com/contextplay-ai/contextplay-docs/blob/main/integrations.md).
+
+Run `.venv/bin/python tests/kit-api.py --two-scope` after the locked Rust build to exercise two synthetic tenants on one service. They reuse request keys and run prompt and workflow scopes in opposite orders. The test compares canonical inference requests, checks that only the workflow executes the deterministic layout read, and verifies that timeout and grant withdrawal leave run history and release state intact.
 
 For a larger local check, add the following switches together or individually.
 

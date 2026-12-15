@@ -24,10 +24,13 @@ case "${1:-}" in
         node tests/cli.mjs
         node tests/platform-cli.mjs
         node tests/components.mjs
+        node tests/governance.mjs --reviewer-revocation
+        .venv/bin/python tests/kit-api.py --two-scope
         node tests/traces.mjs
         .venv/bin/python tests/replay.py
         node tests/observe.mjs
         .venv/bin/python tests/repository.py
+        .venv/bin/python tests/diagrams.py
         ;;
     browser)
         cargo build --locked --workspace
@@ -36,6 +39,11 @@ case "${1:-}" in
         CONTEXTPLAY_TEAM_BROWSER=1 node tests/team.mjs
         "${PLAYWRIGHT_PYTHON:?Set PLAYWRIGHT_PYTHON to a browser-enabled interpreter}" web/tests/federation_browser.py
         "$PLAYWRIGHT_PYTHON" tests/docs-site.py
+        if [[ -n "${RUNNER_TEMP:-}" ]]; then
+            "$PLAYWRIGHT_PYTHON" tests/diagram_browser.py "$RUNNER_TEMP/public"
+        fi
+        CONTEXTPLAY_GOVERNANCE_BROWSER=chromium node tests/governance.mjs
+        CONTEXTPLAY_GOVERNANCE_BROWSER=webkit node tests/governance.mjs
         ;;
     clients)
         # Keep debug assertions, but optimize hashing and request processing

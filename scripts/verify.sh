@@ -41,9 +41,11 @@ npm test --prefix sdk/typescript
 .venv/bin/python tests/worker-admission.py
 python3 tests/sidecar-faults.py
 .venv/bin/python tests/kit-api.py
+.venv/bin/python tests/kit-api.py --two-scope
 .venv/bin/python tests/customer-worker.py
 .venv/bin/python -I tests/customer.py
 .venv/bin/python tests/repository.py
+.venv/bin/python tests/diagrams.py
 if .venv/bin/python -c 'import sys; sys.exit(not hasattr(sys, "monitoring"))'; then
     .venv/bin/python tests/replay.py
     node tests/observe.mjs
@@ -76,6 +78,11 @@ node tests/objectives.mjs
 node tests/study-pages.mjs
 node tests/identity.mjs
 node tests/governance.mjs
+node tests/governance.mjs --reviewer-revocation
+if "$browser"; then
+    CONTEXTPLAY_GOVERNANCE_BROWSER=chromium node tests/governance.mjs
+    CONTEXTPLAY_GOVERNANCE_BROWSER=webkit node tests/governance.mjs
+fi
 if "$browser"; then CONTEXTPLAY_BINDING_BROWSER=1 node tests/bindings.mjs
 else node tests/bindings.mjs
 fi

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from html import escape
 from pathlib import Path
 import re
@@ -17,6 +18,8 @@ def render(source: Path) -> tuple[str, str]:
     """Resolve handbook Markdown links without rewriting code samples."""
     text = source.read_text()
     title = next((line[2:] for line in text.splitlines() if line.startswith("# ")), source.stem)
+    if re.search(r"(?im)^\s*(?:```|~~~)mermaid", text):
+        raise ValueError(f"Compile the architecture diagram in {source.name}")
     body = markdown.markdown(text, extensions=["tables", "fenced_code", "toc", "sane_lists"])
     body = re.sub(r'href="([\w.-]+)\.md(?=[#"])', r'href="\1.html', body)
     # GitHub preserves consecutive separators in heading anchors. Markdown folds them.
@@ -47,6 +50,12 @@ def build(output: Path) -> None:
     for name in ("LICENSE", "NOTICE", "evidence/capture.json", "evidence/campaign.json"):
         (handbook / name).parent.mkdir(exist_ok=True)
         shutil.copyfile(docs / name, handbook / name)
+    (handbook / "diagrams").mkdir()
+    for name in json.loads((docs / "diagrams/sources.json").read_text()):
+        path = docs / "diagrams" / f"{name}.svg"
+        if not re.fullmatch(r"[a-z][a-z0-9-]+", name) or path.is_symlink():
+            raise ValueError("Invalid diagram path")
+        shutil.copyfile(path, handbook / "diagrams" / path.name)
     articles = {"index" if p.stem == "README" else p.stem: render(p) for p in guides}
     catalog = "".join(f'<li><a href="{slug}.html">{escape(title)}</a></li>'
                       for slug, (title, _) in sorted(articles.items(), key=lambda row: row[1][0].lower())
