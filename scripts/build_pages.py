@@ -20,7 +20,7 @@ def render(source: Path) -> tuple[str, str]:
     body = markdown.markdown(text, extensions=["tables", "fenced_code", "toc", "sane_lists"])
     body = re.sub(r'href="([\w.-]+)\.md(?=[#"])', r'href="\1.html', body)
     # GitHub preserves consecutive separators in heading anchors. Markdown folds them.
-    body = re.sub(r'(href="[^"]*#[^"]+)"', lambda m: re.sub("-{2,}", "-", m[1]) + '"', body)
+    body = re.sub(r'(href="[\w.-]*#[^"]+)"', lambda m: re.sub("-{2,}", "-", m[1]) + '"', body)
     return title, body.replace('href="README.html', 'href="index.html')
 
 

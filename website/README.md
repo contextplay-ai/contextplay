@@ -19,3 +19,5 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory tmp/public
 ```
 
 Open [the preview](http://127.0.0.1:8000/contextplay/). The assembly uses only the website assets and public files in the pinned docs repository. Every pull request checks the generated links. The Pages workflow deploys from main when the website, docs pin or publishing pipeline changes. The deployment job alone can publish the artifact. To roll back, revert the website change or docs pin through a reviewed PR and check [the live website](https://contextplay-ai.github.io/contextplay/) and [handbook](https://contextplay-ai.github.io/contextplay/docs/handbook/).
+
+Compare the line breaks and letter spacing of the main headline on both browser engines at 320, 768 and 1440 pixels. Verify that the offline label and scope selector stay inside the demo.

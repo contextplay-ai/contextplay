@@ -1,7 +1,7 @@
 .header-inner { max-width: 1060px; flex-wrap: wrap; padding: 14px 20px; gap: 10px; }
 nav { display: flex; gap: 18px; font-size: .9rem; font-weight: 600; }
 main { margin: 0 auto; padding: 48px 20px 92px; max-width: 940px; overflow-wrap: anywhere; }
-main h1 { font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.04em; }
+main h1 { font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.025em; }
 main h2 { margin-top: 2em; font-size: 1.65rem; letter-spacing: -.03em; }
 main h3 { margin-top: 1.7em; }
 main p, main li { max-width: 78ch; }
