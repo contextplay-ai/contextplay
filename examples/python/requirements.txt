@@ -1,2 +1,0 @@
-# Install from the repository root alongside the local ContextPlay package.
-

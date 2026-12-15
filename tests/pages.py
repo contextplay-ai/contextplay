@@ -1,0 +1,57 @@
+"""Check every internal route and fragment in the assembled Pages project."""
+
+from __future__ import annotations
+
+from html.parser import HTMLParser
+import logging
+from pathlib import Path
+import sys
+from urllib.parse import unquote, urlsplit
+
+
+class Page(HTMLParser):
+    """Collect element IDs and local links without running document scripts."""
+
+    def __init__(self, path: Path) -> None:
+        """Read the generated page at its published relative location."""
+        super().__init__()
+        self.ids: set[str] = set()
+        self.links: set[str] = set()
+        self.feed(path.read_text())
+        self.close()
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        """Collect anchors, script paths and linked styles."""
+        for key, value in attrs:
+            if key == "id" and value:
+                self.ids.add(value)
+            if key in ("href", "src") and value:
+                self.links.add(value)
+
+
+def verify(root: Path) -> None:
+    """Reject missing files, project prefix escapes and broken anchors."""
+    root = root.resolve()
+    pages = {path: Page(path) for path in root.rglob("*.html")}
+    assert root / "index.html" in pages
+    assert root / "docs/index.html" in pages
+    assert root / "docs/handbook/index.html" in pages
+    errors = []
+    for path, page in pages.items():
+        for link in page.links:
+            parts = urlsplit(link)
+            if parts.scheme in {"https", "http", "mailto"}:
+                continue
+            dest = (path.parent / unquote(parts.path)).resolve() if parts.path else path
+            if dest.is_dir():
+                dest /= "index.html"
+            if (parts.scheme or parts.netloc or not dest.is_relative_to(root) or not dest.is_file()
+                    or parts.fragment and dest in pages and unquote(parts.fragment) not in pages[dest].ids):
+                errors.append((path.name, link))
+    assert not errors, sorted(errors)
+    logging.info("Checked %d generated pages", len(pages))
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    verify(Path(sys.argv[1]))

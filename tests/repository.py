@@ -17,7 +17,7 @@ from package_source import sources
 
 
 def check_workflows() -> None:
-    """Require pinned, read-only workflows and a merge gate covering every CI shard."""
+    """Require pinned workflows with isolated Pages publishing and a merge gate covering every CI shard."""
     for path in (ROOT / ".github").rglob("*.yml"):
         content = path.read_text()
         config = yaml.load(content, Loader=yaml.BaseLoader)
@@ -28,7 +28,16 @@ def check_workflows() -> None:
         if "jobs" in config:
             assert config["permissions"] == {"contents": "read"}, path
             assert "pull_request_target" not in config["on"], path
-            assert all(not job.get("permissions") for job in config["jobs"].values()), path
+            for name, job in config["jobs"].items():
+                if path.name == "pages.yml" and name == "deploy":
+                    assert config["on"]["push"]["branches"] == ["main"]
+                    assert job["if"] == "github.ref == 'refs/heads/main'"
+                    assert job["needs"] == "build" and job["environment"]["name"] == "github-pages"
+                    assert job["permissions"] == {"pages": "write", "id-token": "write"}
+                    deploy, = job["steps"]
+                    assert deploy["uses"].startswith("actions/deploy-pages@")
+                else:
+                    assert not job.get("permissions"), path
             steps = [step for job in config["jobs"].values() for step in job.get("steps", [])]
         else:
             steps = config["runs"]["steps"]
@@ -39,6 +48,7 @@ def check_workflows() -> None:
             assert re.fullmatch(r"[\w./-]+@[a-f0-9]{40}", ref), (path, ref)
             if ref.startswith("actions/checkout@"):
                 assert step["with"]["persist-credentials"] == "false", path
+                assert step["with"]["submodules"] == "true", path
 
     ci = yaml.load((ROOT / ".github/workflows/ci.yml").read_text(), Loader=yaml.BaseLoader)
     assert {"push", "pull_request", "merge_group"} <= set(ci["on"])
@@ -70,6 +80,15 @@ def check_workflows() -> None:
 
 def check_sources() -> None:
     """Resolve repository links using only the files present in the public package."""
+    from configparser import ConfigParser
+
+    modules = ConfigParser()
+    modules.read(ROOT / ".gitmodules")
+    expected = {"docs": "docs", "examples": "examples", "tools": "bench"}
+    assert len(modules.sections()) == len(expected)
+    for directory, name in expected.items():
+        module = modules[f'submodule "{directory}"']
+        assert dict(module) == {"path": directory, "url": f"https://github.com/contextplay-ai/contextplay-{name}.git"}
     paths = set(sources())
     for name in ("LICENSE", "NOTICE"):
         reference = (ROOT / name).read_bytes()

@@ -35,7 +35,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: true
           fetch-depth: 0
+      - uses: ./.github/actions/build-pages
       - name: Check release notes against the pull request base
         if: github.event_name == 'pull_request'
         env:
@@ -85,6 +87,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: true
       - uses: ./.github/actions/setup-contextplay
         with:
           postgres: ${{ matrix.postgres }}

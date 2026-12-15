@@ -30,7 +30,7 @@ def check(paths: list[str], changes: str) -> None:
         line.startswith("+") and line[1:].strip().startswith("- ") and len(line[1:].split()) >= 4
         for line in changes.splitlines()
     ):
-        raise ValueError("Describe the shipped change in a new bullet in docs/changelog.md")
+        raise ValueError("Describe the shipped change in a new bullet in CHANGELOG.md")
 
 
 def main(base: str) -> None:
@@ -40,7 +40,7 @@ def main(base: str) -> None:
     command = ["git", "diff", "--no-ext-diff", "--no-renames", "--no-textconv"]
     changed = subprocess.check_output([*command, "--name-only", "-z", base, "HEAD", "--"])
     paths = changed.decode("utf-8", "surrogateescape").rstrip("\0").split("\0")
-    notes = subprocess.check_output([*command, "--unified=0", base, "HEAD", "--", "docs/changelog.md"])
+    notes = subprocess.check_output([*command, "--unified=0", base, "HEAD", "--", "CHANGELOG.md"])
     check(paths, notes.decode("utf-8"))
 
 

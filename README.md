@@ -4,7 +4,16 @@
 
 ContextPlay lets you inspect the context behind a model call, try an edit in isolation, then run the same edit through the whole workflow. Compare outputs, tool activity, and cost before deciding whether to keep the change.
 
-[Quick start](#run-locally) · [Interactive guide](site/README.md) · [Examples](examples/standalone.md) · [Handbook](docs/README.md) · [CI and releases](docs/ci.md) · [All repositories](REPOSITORIES.md)
+[Website](https://contextplay-ai.github.io/contextplay/) · [Quick start](#run-locally) · [Interactive guide](https://contextplay-ai.github.io/contextplay/docs/) · [Examples](https://github.com/contextplay-ai/contextplay-examples/blob/main/standalone.md) · [Handbook](https://contextplay-ai.github.io/contextplay/docs/handbook/) · [CI and releases](https://github.com/contextplay-ai/contextplay-docs/blob/main/ci.md) · [All repositories](REPOSITORIES.md)
+
+## Get the source
+
+```sh
+git clone --recurse-submodules https://github.com/contextplay-ai/contextplay.git
+cd contextplay
+```
+
+Already cloned? After pulling, run `git submodule update --init --recursive` for the pinned handbook, examples and benchmark tools. GitHub's automatic source ZIP omits submodule contents.
 
 ## Your first experiment
 
@@ -24,7 +33,7 @@ cargo build --locked -p contextplay-plan
 .venv/bin/python scripts/replay.py langgraph workflow --compare
 ```
 
-Read the [standalone LangGraph application](examples/langgraph/standalone/chain.py) beside its [replay profile](examples/langgraph/standalone/replay.yaml). The app has no ContextPlay imports. Follow the [walkthrough](examples/replay.md) to change the input, save a synthetic handoff or try a different framework.
+Read the [standalone LangGraph application](https://github.com/contextplay-ai/contextplay-examples/blob/main/langgraph/standalone/chain.py) beside its [replay profile](https://github.com/contextplay-ai/contextplay-examples/blob/main/langgraph/standalone/replay.yaml). The app has no ContextPlay imports. Follow the [walkthrough](https://github.com/contextplay-ai/contextplay-examples/blob/main/replay.md) to change the input, save a synthetic handoff or try a different framework.
 
 ## Run locally
 
@@ -39,20 +48,20 @@ Open [ContextPlay on localhost](http://127.0.0.1:8417). No web build, account, m
 
 ## Learn with runnable examples
 
-For an existing application, [install only the SDK and adapters you use](docs/python-install.md). The base Python wheel works without a graph framework. See the [experiment isolation contract](docs/experiment-isolation.md) for callback and comparison behavior.
+For an existing application, [install only the SDK and adapters you use](https://github.com/contextplay-ai/contextplay-docs/blob/main/python-install.md). The base Python wheel works without a graph framework. See the [experiment isolation contract](https://github.com/contextplay-ai/contextplay-docs/blob/main/experiment-isolation.md) for callback and comparison behavior.
 
-Start with [24 independent scripts](examples/standalone.md). Each runs as an ordinary Python or framework application. After installing the SDK, add observation by changing the command only. With the default project environment on CPython 3.12 or newer, try both runs.
+Start with [24 independent scripts](https://github.com/contextplay-ai/contextplay-examples/blob/main/standalone.md). Each runs as an ordinary Python or framework application. After installing the SDK, add observation by changing the command only. With the default project environment on CPython 3.12 or newer, try both runs.
 
 ```sh
 .venv/bin/python examples/langgraph/standalone/team.py
 .venv/bin/python scripts/observe.py langgraph examples/langgraph/standalone/team.py
 ```
 
-The answer is identical. The observer records the graph, three model entries and one tool entry. See the [separate folder for each framework](examples/README.md) and [isolated-file checks](docs/standalone-tests.md).
+The answer is identical. The observer records the graph, three model entries and one tool entry. See the [separate folder for each framework](https://github.com/contextplay-ai/contextplay-examples/blob/main/README.md) and [isolated-file checks](https://github.com/contextplay-ai/contextplay-docs/blob/main/standalone-tests.md).
 
 ### Optional museum replay lab
 
-Explore [24 instrumented examples](examples/README.md#optional-lab-for-prompt-editing-and-replay). Start with the [Python SDK](examples/python/quickstart.py), then choose [LangGraph](examples/langgraph/README.md), [LangChain](examples/langchain/README.md), [Deep Agents](examples/deepagents/README.md), [Google ADK](examples/adk/README.md) or [CrewAI](examples/crewai/README.md). The lessons use real framework execution with synthetic responses. They run independently of the studio server.
+Explore [24 instrumented examples](https://github.com/contextplay-ai/contextplay-examples/blob/main/README.md#optional-lab-for-prompt-editing-and-replay). Start with the [Python SDK](https://github.com/contextplay-ai/contextplay-examples/blob/main/python/quickstart.py), then choose [LangGraph](https://github.com/contextplay-ai/contextplay-examples/blob/main/langgraph/README.md), [LangChain](https://github.com/contextplay-ai/contextplay-examples/blob/main/langchain/README.md), [Deep Agents](https://github.com/contextplay-ai/contextplay-examples/blob/main/deepagents/README.md), [Google ADK](https://github.com/contextplay-ai/contextplay-examples/blob/main/adk/README.md) or [CrewAI](https://github.com/contextplay-ai/contextplay-examples/blob/main/crewai/README.md). The lessons use real framework execution with synthetic responses. They run independently of the studio server.
 
 ```sh
 uv sync --locked
@@ -63,9 +72,9 @@ uv sync --locked
 
 The same edit reaches the writer in both runs. Only the full team reads the exhibit catalog and stages a message.
 
-Run `.venv/bin/python -m examples.matrix langgraph --exercise` to check each lesson against your installed framework. The [compatibility table](examples/STARTUP.md) shows which versions passed, which workflows were blocked and how to use the [Python startup checks](docs/adapter-startup.md) in your application.
+Run `.venv/bin/python -m examples.matrix langgraph --exercise` to check each lesson against your installed framework. The [compatibility table](https://github.com/contextplay-ai/contextplay-examples/blob/main/STARTUP.md) shows which versions passed, which workflows were blocked and how to use the [Python startup checks](https://github.com/contextplay-ai/contextplay-docs/blob/main/adapter-startup.md) in your application.
 
-For applications written in [Go](examples/go/README.md) or [Java](examples/jvm/README.md), follow the four additional museum lessons in each language. They show how to observe your own callbacks and provider attempts without sending data. See the [package and team guide](docs/remote-clients.md) for explicit export.
+For applications written in [Go](https://github.com/contextplay-ai/contextplay-examples/blob/main/go/README.md) or [Java](https://github.com/contextplay-ai/contextplay-examples/blob/main/jvm/README.md), follow the four additional museum lessons in each language. They show how to observe your own callbacks and provider attempts without sending data. See the [package and team guide](https://github.com/contextplay-ai/contextplay-docs/blob/main/remote-clients.md) for explicit export.
 
 ## Investigate an analysis step
 
@@ -78,7 +87,7 @@ Open the research workflow and select Analysis. Change the first system prompt t
 | Downstream | Analysis, Writing and Editing | 4 |
 | Workflow | Both branches feeding Analysis and all descendants | 8 |
 
-Explore the [workflow manifest](workflows/research.yaml), [runtime guide](docs/runtime.md) and [CLI walkthrough](docs/platform-cli.md). Run a matrix over a development dataset, optionally rerank with a selection split and evaluate the frozen winner once on the holdout. Promotion requires separate review. The service never sends a slide or research report to an external recipient.
+Explore the [workflow manifest](workflows/research.yaml), [runtime guide](https://github.com/contextplay-ai/contextplay-docs/blob/main/runtime.md) and [CLI walkthrough](https://github.com/contextplay-ai/contextplay-docs/blob/main/platform-cli.md). Run a matrix over a development dataset, optionally rerank with a selection split and evaluate the frozen winner once on the holdout. Promotion requires separate review. The service never sends a slide or research report to an external recipient.
 
 ## Try the slide experiment
 
@@ -93,7 +102,7 @@ The recorded title is **A practical introduction to keyboard shortcuts for begin
 3. Turn off **Include audience** and evaluate the shorter wording. It fits but loses the audience. The holdout gate blocks it.
 4. Save a version, evaluate it on the holdout, then review the evidence in **Versions**. The local production channel is a synthetic pointer. A rollback advances the generation again.
 
-The offline profile recognizes three instructions. Layout is a character-count heuristic. For free-form instructions with an installed local model, see the [Ollama profile](docs/adapters.md#opt-in-local-model-experiment). The Python and TypeScript SDKs also support caller-owned renderers, providers and workflows.
+The offline profile recognizes three instructions. Layout is a character-count heuristic. For free-form instructions with an installed local model, see the [Ollama profile](https://github.com/contextplay-ai/contextplay-docs/blob/main/adapters.md#opt-in-local-model-experiment). The Python and TypeScript SDKs also support caller-owned renderers, providers and workflows.
 
 ## Use the same engine from a terminal
 
@@ -120,7 +129,7 @@ npm ci --prefix sdk/typescript
 scripts/verify.sh
 ```
 
-[The verification script](scripts/verify.sh) builds the Rust workspace and runs the Rust, Python, TypeScript, CLI, worker signature, documentation, repository policy and PostgreSQL suites. It exercises both orderings with an empty history, a provider timeout, durable dispatch accounting, a withdrawn source grant, simultaneous tenants, signing key changes, weighted queue admission, forced worker exits on either side of commit and deletion checks during restore. Optional framework dependencies are covered in the [integration test guide](docs/integrations.md).
+[The verification script](scripts/verify.sh) builds the Rust workspace and runs the Rust, Python, TypeScript, CLI, worker signature, documentation, repository policy and PostgreSQL suites. It exercises both orderings with an empty history, a provider timeout, durable dispatch accounting, a withdrawn source grant, simultaneous tenants, signing key changes, weighted queue admission, forced worker exits on either side of commit and deletion checks during restore. Optional framework dependencies are covered in the [integration test guide](https://github.com/contextplay-ai/contextplay-docs/blob/main/integrations.md).
 
 For a larger local check, add the following switches together or individually.
 
@@ -128,12 +137,12 @@ For a larger local check, add the following switches together or individually.
 scripts/verify.sh --native --packages --compose --browsers --remote
 ```
 
-* `--handoff` adds the independent appendix checks for maintainers with the [original design materials](docs/sources.md). The regular build uses [public contracts](docs/kit-public.md).
-* `--remote` verifies the [Go and Java clients](docs/remote-clients.md). Install Go 1.22 or later with race detection and a C compiler, plus JDK 25 or later. The tests use loopback and disposable PostgreSQL data.
-* `--native` builds and exercises the Python and Node native planner and renderer bindings and installs their [optional packages](docs/native-packages.md) in disposable environments on compatible glibc Linux x86-64 and macOS arm64 hosts.
+* `--handoff` adds the independent appendix checks for maintainers with the [original design materials](https://github.com/contextplay-ai/contextplay-docs/blob/main/sources.md). The regular build uses [public contracts](https://github.com/contextplay-ai/contextplay-docs/blob/main/kit-public.md).
+* `--remote` verifies the [Go and Java clients](https://github.com/contextplay-ai/contextplay-docs/blob/main/remote-clients.md). Install Go 1.22 or later with race detection and a C compiler, plus JDK 25 or later. The tests use loopback and disposable PostgreSQL data.
+* `--native` builds and exercises the Python and Node native planner and renderer bindings and installs their [optional packages](https://github.com/contextplay-ai/contextplay-docs/blob/main/native-packages.md) in disposable environments on compatible glibc Linux x86-64 and macOS arm64 hosts.
 * `--packages` builds the Python wheel and npm archive, verifies a disposable signed distribution, tests authenticated socket clients, installs the SDKs in a temporary directory and checks the slide fixture and shared planner and renderer cases.
-* `--compose` validates the private pilot configuration and checks the recovery logic without starting containers. On a local Linux Docker engine, run `.venv/bin/python deploy/drill.py` for [two disposable recovery trials](docs/deployment.md#automated-local-drill) with real queues, signed workers, backup and restore.
-* `--browsers` exercises the UI with Chromium and WebKit and checks the team UI against PostgreSQL. Install Python Playwright, cryptography 40 or newer and both browsers first. The [organization sign-in test](docs/identity-browser-tests.md) uses an ephemeral issuer on loopback. Set `PLAYWRIGHT_PYTHON` if its interpreter differs from `python3`.
+* `--compose` validates the private pilot configuration and checks the recovery logic without starting containers. On a local Linux Docker engine, run `.venv/bin/python deploy/drill.py` for [two disposable recovery trials](https://github.com/contextplay-ai/contextplay-docs/blob/main/deployment.md#automated-local-drill) with real queues, signed workers, backup and restore.
+* `--browsers` exercises the UI with Chromium and WebKit and checks the team UI against PostgreSQL. Install Python Playwright, cryptography 40 or newer and both browsers first. The [organization sign-in test](https://github.com/contextplay-ai/contextplay-docs/blob/main/identity-browser-tests.md) uses an ephemeral issuer on loopback. Set `PLAYWRIGHT_PYTHON` if its interpreter differs from `python3`.
 
 For Rust changes, run `cargo fmt --all -- --check` and `cargo clippy --locked --workspace --all-targets -- -D warnings`.
 
@@ -141,16 +150,16 @@ For Rust changes, run `cargo fmt --all -- --check` and `cargo clippy --locked --
 
 | Path | Start here when you want to… |
 | --- | --- |
-| [site](site/) | Explore the interactive docs offline or serve them on localhost |
-| [docs](docs/README.md) | Follow a learning path or look up a contract |
-| [examples](examples/README.md) | Run a single file, then try a tool or a multi-agent team |
+| [website](website/) | Build the website and interactive docs for local preview |
+| [docs](https://contextplay-ai.github.io/contextplay/docs/handbook/) | Follow a learning path or look up a contract |
+| [examples](https://github.com/contextplay-ai/contextplay-examples/blob/main/README.md) | Run a single file, then try a tool or a multi-agent team |
 | [src](src/) and [crates](crates/) | Inspect the Rust application and deterministic planner |
 | [sdk](sdk/) and [bindings](bindings/) | Integrate Python, TypeScript, Go or JVM apps |
 | [web](web/) and [workflows](workflows/) | Explore the studio and research workflow |
 | [contracts](contracts/) and [tests](tests/) | Check schemas, parity and end-to-end behavior |
 | [ops](ops/RUNBOOK.md) and [deploy](deploy/) | Review branch rules, package a build or rehearse recovery |
 
-See [what changed](docs/changelog.md), the [platform design](docs/platform-architecture.md), [local verification](docs/verification.md) and [independent review](docs/acceptance-review.md) for coverage and open issues. The default workspace runs synthetic examples locally. The authenticated team service is a pilot. Production capacity and model quality need separate testing.
+See [what changed](CHANGELOG.md), the [platform design](https://github.com/contextplay-ai/contextplay-docs/blob/main/platform-architecture.md), [local verification](https://github.com/contextplay-ai/contextplay-docs/blob/main/verification.md) and [independent review](https://github.com/contextplay-ai/contextplay-docs/blob/main/acceptance-review.md) for coverage and open issues. The default workspace runs synthetic examples locally. The authenticated team service is a pilot. Production capacity and model quality need separate testing.
 
 ## License
 

@@ -39,7 +39,7 @@ def serve_site() -> Iterator[str]:
     """Mount a standalone copy at a project-style URL without the repository."""
     with TemporaryDirectory(prefix="contextplay-docs-") as directory:
         root = Path(directory)
-        shutil.copytree(ROOT / "site", root / "project" / "docs")
+        shutil.copytree(ROOT / "docs/site", root / "project" / "docs")
         handler = partial(QuietHandler, directory=directory)
         with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
             worker = Thread(target=server.serve_forever, daemon=True)
