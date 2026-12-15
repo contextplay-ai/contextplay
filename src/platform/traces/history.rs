@@ -22,7 +22,7 @@ pub(super) fn index(store: &Store, head: &mut Head, view: &Value, at: u64) -> Re
         None => Watermark {
             id: "history".to_string(),
             offset: 0,
-            key: cursor::key(),
+            key: cursor::key()?,
         },
         Some(raw) => decode::<Watermark>(&raw.to_string())?,
     };

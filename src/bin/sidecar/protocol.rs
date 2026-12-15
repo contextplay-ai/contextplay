@@ -1,5 +1,4 @@
 //! Bounded authenticated framing for one pure operation per connection.
-use aes_gcm::aead::{OsRng, rand_core::RngCore};
 use hmac::{Hmac, KeyInit, Mac};
 use sha2_11::Sha256;
 use std::{io, sync::Arc};
@@ -75,9 +74,7 @@ pub(super) async fn exchange(
     socket.read_exact(&mut hello).await?;
     let operation = Operation::from_hello(&hello)?;
     let mut server_nonce = [0; NONCE_BYTES];
-    OsRng
-        .try_fill_bytes(&mut server_nonce)
-        .map_err(|_| io::Error::other("Nonce generation failed"))?;
+    getrandom::fill(&mut server_nonce).map_err(|_| io::Error::other("Nonce generation failed"))?;
     let challenge = mac(&key, &[b"server", &hello, &server_nonce])
         .finalize()
         .into_bytes();

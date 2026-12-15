@@ -1,7 +1,7 @@
 //! Startup validation and durable enrollment for team encryption keys.
 use super::{Tenant, secret};
 use aes_gcm::{
-    Aes256Gcm, KeyInit,
+    Aes256Gcm, KeyInit, Nonce,
     aead::{Aead, Payload},
 };
 use anyhow::{Result, anyhow, ensure};
@@ -146,7 +146,7 @@ impl Envelope {
         let aad = serde_json::to_vec(&(DOMAIN, tenant, project, region, &self.key_id, self.epoch))?;
         Aes256Gcm::new(kek.into())
             .decrypt(
-                wrapped[..12].into(),
+                <&Nonce<_>>::try_from(&wrapped[..12]).map_err(|_| invalid())?,
                 Payload {
                     msg: &wrapped[12..],
                     aad: &aad,
