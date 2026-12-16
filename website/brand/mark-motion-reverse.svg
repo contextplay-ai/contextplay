@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26">
   <title>ContextPlay symbol for dark backgrounds in motion</title>
-  <desc>The lilac fold draws back and returns while the violet C stays fixed.</desc>
+  <desc>The lilac fold draws back and returns while the white C stays fixed.</desc>
   <style>
     @media (prefers-reduced-motion: no-preference) {
       .fold {
