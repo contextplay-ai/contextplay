@@ -101,7 +101,7 @@ export async function connectWorkspace(root, project) {
     if (!window.isSecureContext || new URL(config.browser.redirect_uri).origin !== location.origin) throw new Error();
     root.innerHTML = '<main class="auth-screen" id="workspace"><section aria-labelledby="auth-title">' +
       authBrand +
-      '<h1 id="auth-title">Sign in to your workspace</h1><p>Continue with your organization to open <strong></strong>.</p>' +
+      '<h1 id="auth-title">Sign in to your <em>workspace</em></h1><p>Use your organization account to open <strong></strong>.</p>' +
       '<button type="button" disabled>Sign in with organization</button><button type="button" data-cancel hidden>Cancel</button>' +
       '<p role="status"></p><small>Access lasts for this tab only. Sign in again when your session expires.</small></section></main>';
     root.querySelector('strong').textContent = config.project;

@@ -1,59 +1,121 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="720" height="352" viewBox="0 0 720 352" role="img" aria-labelledby="title description">
-  <title id="title">Replay a prompt edit</title>
-  <desc id="description">After an edit from Open to Close, both the isolated prompt and the full workflow say Close the survey gate at 06:40. Only the full workflow reads the tide board.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="460" viewBox="0 0 720 460" role="img" aria-labelledby="title description">
+  <title id="title">ContextPlay · Compare a writer’s system prompt across two replays</title>
+  <desc id="description">In this synthetic release-notes example, the original response is “v2.1 works offline.” Replace “Use one sentence.” with “Name the platform. Cite the release note.” Replaying just the writer with its saved note produces “Offline mode on desktop. [§2.1]” Replaying the full workflow with the updated note produces “Offline mode on desktop and mobile. [§2.1]”</desc>
   <style>
     svg {
-      --paper: #faf9f6; --panel: #fff; --ink: #252033; --muted: #605970;
-      --line: #e4ddea; --accent: #5137a4; --lilac: #f0eafb; --pulse: #9b7de0;
+      --paper: #faf9f6;
+      --ink: #252033;
+      --muted: #605970;
+      --accent: #5137a4;
+      --rule: #d9cfea;
+      --highlight: #e6dbff;
     }
-    text { font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; fill: var(--ink); }
-    .body { fill: var(--paper); stroke: var(--line); }
-    .panel { fill: var(--panel); stroke: var(--line); }
-    .step { fill: var(--lilac); }
-    .skip { fill: none; stroke: var(--line); stroke-dasharray: 4 4; }
-    .label { font: 650 16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
-    .meta { font: 12px ui-monospace,Consolas,monospace; fill: var(--muted); }
-    .accent { fill: var(--accent); }
-    .run { fill: none; stroke: var(--pulse); stroke-width: 2; opacity: 0; }
     @media (prefers-color-scheme: dark) {
       svg {
-        --paper: #22192e; --panel: #2b213a; --ink: #fbf7ff; --muted: #d2c3e3;
-        --line: #58486d; --accent: #dfcdff; --lilac: #402e58; --pulse: #c5a4ff;
+        --paper: #221b30;
+        --ink: #fbf9ff;
+        --muted: #d0c4e2;
+        --accent: #cbb5ff;
+        --rule: #554568;
+        --highlight: #4d337c;
       }
     }
+    text { fill: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif }
+    .label { font: 700 18px ui-monospace, "Courier New", monospace; letter-spacing: 1px }
+    .edit { font: italic 33px Georgia, "Times New Roman", serif; letter-spacing: -.65px; fill: #fff }
+    .step { font-weight: 700; font-size: 25px; letter-spacing: -.8px }
+    .note { fill: var(--muted); font-size: 19px }
+    .result { font-size: 27px; letter-spacing: -.6px }
+    .cite { fill: var(--accent); font-size: 21px }
+    .wire { fill: none; stroke: var(--accent); stroke-width: 2 }
+    .spot { fill: var(--paper); stroke: var(--accent); stroke-width: 3 }
+    .highlight { fill: var(--highlight) }
     @media (prefers-reduced-motion: no-preference) {
-      .run { animation: executed 4s ease-out 2 both; }
-      .writer { animation-delay: .37s; }
-      .output { animation-delay: .74s; }
-      @keyframes executed { 0%, 24%, 100% { opacity: 0; } 8% { opacity: 1; } }
+      .selection { animation: select 420ms cubic-bezier(.2,.7,.2,1) both }
+      .signal { animation: travel 1.3s .3s cubic-bezier(.4,0,.2,1) both }
+      .saved, .fresh { animation: reveal 420ms cubic-bezier(.2,.7,.2,1) both }
+      .saved { animation-delay: .86s }
+      .fresh { animation-delay: 1.32s }
+      @keyframes select { from { transform: translateX(-82px) } to { transform: translateX(0) } }
+      @keyframes travel { from { stroke-dashoffset: 35 } to { stroke-dashoffset: -258 } }
+      @keyframes reveal { from { opacity: 0 } to { opacity: 1 } }
     }
   </style>
-  <rect class="body" x="1" y="1" width="718" height="350" rx="22"/>
-  <path d="M24 67H696" stroke="var(--line)"/>
-  <text x="24" y="42" font-size="23" font-weight="700">Replay a prompt edit</text>
-  <text class="meta" x="696" y="42" text-anchor="end">Synthetic workflow</text>
-  <rect class="panel" x="24" y="85" width="330" height="178" rx="12"/>
-  <rect class="panel" x="366" y="85" width="330" height="178" rx="12"/>
-  <text class="label" x="40" y="113">Isolated prompt</text>
-  <text class="label" x="382" y="113">Full workflow</text>
-  <rect class="skip" x="40" y="130" width="298" height="49" rx="8"/>
-  <rect class="step" x="382" y="130" width="298" height="49" rx="8"/>
-  <rect class="run" x="382" y="130" width="298" height="49" rx="8"/>
-  <text x="52" y="151" font-size="15" font-weight="650">Read the tide board</text>
-  <text x="394" y="151" font-size="15" font-weight="650">Read the tide board</text>
-  <text class="meta" x="52" y="169">Skipped · use supplied time</text>
-  <text class="meta" x="394" y="169">Executed · extract 06:40</text>
-  <path d="M63 179v9M405 179v9" stroke="var(--line)" stroke-width="2"/>
-  <rect class="step" x="40" y="188" width="298" height="58" rx="8"/>
-  <rect class="step" x="382" y="188" width="298" height="58" rx="8"/>
-  <rect class="run writer" x="40" y="188" width="298" height="58" rx="8"/>
-  <rect class="run writer" x="382" y="188" width="298" height="58" rx="8"/>
-  <text x="52" y="212" font-size="15" font-weight="650">Write the instruction</text>
-  <text x="394" y="212" font-size="15" font-weight="650">Write the instruction</text>
-  <text class="meta" x="52" y="231">Executed · apply the edit</text>
-  <text class="meta" x="394" y="231">Executed · apply the edit</text>
-  <rect class="step" x="24" y="277" width="672" height="51" rx="10"/>
-  <rect class="run output" x="24" y="277" width="672" height="51" rx="10"/>
-  <text class="accent" x="40" y="309" font-size="17" font-weight="700">Edited output</text>
-  <text x="176" y="309" font-size="17">Close the survey gate at 06:40.</text>
+  <defs>
+    <linearGradient id="violet" x1="0" y1=".8" x2="1" y2=".2">
+      <stop stop-color="#321967"/>
+      <stop offset=".67" stop-color="#5137a4"/>
+      <stop offset="1" stop-color="#7758c2"/>
+    </linearGradient>
+    <pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path d="M1 1h.1M3 3h.1" stroke="#251049" stroke-width="1.1" stroke-linecap="round"/>
+    </pattern>
+    <clipPath id="sheet"><path d="M18 15H672L702 45V170H18Z"/></clipPath>
+    <path id="wave" d="M480 176C590 153 468 89 579 84S664 51 687-6"/>
+    <g id="ripple">
+      <use href="#wave"/>
+      <use href="#wave" x="5"/>
+      <use href="#wave" x="10"/>
+      <use href="#wave" x="15"/>
+      <use href="#wave" x="20"/>
+    </g>
+  </defs>
+  <rect x=".75" y=".75" width="718.5" height="458.5" rx="16" fill="var(--paper)" stroke="var(--rule)" stroke-width="1.5"/>
+
+  <!-- A single writer instruction changes. The workflow stays in place. -->
+  <path d="M23 155H697V177H23Z" fill="#b5a0ee"/>
+  <path d="M18 15H672L702 45V170H18Z" fill="url(#violet)"/>
+  <g clip-path="url(#sheet)">
+    <path d="M18 15H702V170H18Z" fill="url(#dots)" opacity=".25"/>
+    <g stroke="#ebdeff" stroke-width=".9" fill="none" opacity=".46">
+      <use href="#ripple"/>
+      <use href="#ripple" x="25"/>
+      <use href="#ripple" x="50"/>
+      <use href="#ripple" x="75"/>
+      <use href="#ripple" x="100"/>
+      <use href="#ripple" x="125"/>
+      <use href="#ripple" x="150"/>
+      <use href="#ripple" x="175"/>
+    </g>
+  </g>
+  <path d="M672 15V45H702Z" fill="#d8c8ff"/>
+  <path d="M672 45H702V75Z" fill="#311961" opacity=".47"/>
+  <path d="M35 26V162" stroke="#d9cbff" stroke-width="8" stroke-dasharray="8 10"/>
+  <path d="M49 15V170" stroke="#d9cbff" stroke-dasharray="3 3"/>
+  <text class="label" x="68" y="51" style="fill:#ede5ff">WRITER / SYSTEM EDIT</text>
+  <g transform="translate(461 44)" stroke="#d9c8ff" stroke-width="2">
+    <path d="M-82 0H82" stroke-dasharray="3 4"/>
+    <circle cx="-82" r="6" fill="#5137a4"/>
+    <circle cx="82" r="6" fill="#5137a4"/>
+    <circle r="12" fill="#5137a4"/>
+    <circle class="selection" r="7" fill="#f0eafb" stroke="none"/>
+  </g>
+  <text x="68" y="91" font-size="25" style="fill:#e6dcff;text-decoration:line-through">Use one sentence.</text>
+  <rect x="62" y="104" width="293" height="42" fill="#efe5ff"/>
+  <text class="edit" x="68" y="135" textLength="280" lengthAdjust="spacingAndGlyphs" style="fill:#351769">Name the platform.</text>
+  <text class="edit" x="365" y="135" textLength="299" lengthAdjust="spacingAndGlyphs">Cite the release note.</text>
+
+  <!-- The original answer is shared by both comparisons. -->
+  <path class="wire" opacity=".4" d="M35 177V392"/>
+  <path class="wire signal" stroke-dasharray="34 320" stroke-dashoffset="35" style="stroke-width:4" d="M35 177V392"/>
+  <path d="M65 255H690M65 345H690" stroke="var(--rule)"/>
+  <circle class="spot" cx="35" cy="217" r="6"/>
+  <text class="step" x="65" y="225">Baseline</text>
+  <text class="result" x="264" y="225">v2.1 works offline.</text>
+
+  <circle class="spot" cx="35" cy="300" r="6"/>
+  <text class="step" x="65" y="295">Prompt replay</text>
+  <text class="note" x="65" y="322">Saved note</text>
+  <rect class="highlight saved" x="461" y="280" width="107" height="35" rx="3"/>
+  <text class="result" x="264" y="307" textLength="190" lengthAdjust="spacingAndGlyphs">Offline mode on</text>
+  <text class="result" x="466" y="307" textLength="96" lengthAdjust="spacingAndGlyphs">desktop.</text>
+  <text class="cite" x="579" y="307">[§2.1]</text>
+
+  <circle class="spot" cx="35" cy="392" r="6"/>
+  <text class="step" x="65" y="387">Full workflow</text>
+  <text class="note" x="65" y="414">Updated note</text>
+  <rect class="highlight fresh" x="259" y="394" width="143" height="35" rx="3"/>
+  <text class="result" x="264" y="387" textLength="290" lengthAdjust="spacingAndGlyphs">Offline mode on desktop</text>
+  <text class="result" x="264" y="420" textLength="132" lengthAdjust="spacingAndGlyphs">and mobile.</text>
+  <text class="cite" x="413" y="420">[§2.1]</text>
 </svg>

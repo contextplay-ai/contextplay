@@ -34,12 +34,22 @@ def check_routes(browser: Browser, origin: str, snapshots: Path | None) -> None:
             assert page.locator("html").evaluate("(el) => getComputedStyle(el).backgroundColor") in {
                 "rgba(0, 0, 0, 0)", "rgb(250, 249, 246)",
             }
+            assert page.locator("html").evaluate("(el) => getComputedStyle(el).fontFamily.startsWith('Manrope')")
+            assert main.locator("h1 em").evaluate("(el) => getComputedStyle(el).fontFamily.startsWith('Fraunces')")
+            assert page.evaluate("""async () => {
+                const families = ['760 14px Manrope', 'italic 500 28px Fraunces', '500 12px "IBM Plex Mono"'];
+                const faces = await Promise.all(families.map(family => document.fonts.load(family)));
+                return faces.every(fonts => fonts.some(font => font.status === 'loaded'));
+            }""")
             assert page.locator(".sidebar .brand img").get_attribute("src") == "/mark.svg"
             if width < 900:
                 menu = page.get_by_role("button", name="Toggle navigation")
                 expect(page.locator(".mobile-mark")).to_be_visible()
                 menu.click()
                 expect(page.get_by_role("navigation", name="Workspace")).to_be_visible()
+                assert page.locator(".nav-backdrop").evaluate(
+                    "(backdrop) => getComputedStyle(backdrop).backgroundColor !== 'rgba(0, 0, 0, 0)'",
+                )
                 page.keyboard.press("Escape")
                 expect(menu).to_be_focused()
                 expect(menu).to_have_attribute("aria-expanded", "false")
@@ -63,8 +73,9 @@ def check_mark(browser: Browser, origin: str) -> None:
     """Verify that the shared SVG animates only with a motion preference."""
     page = browser.new_page(reduced_motion="no-preference")
     page.goto(origin + "/mark.svg")
-    layer = page.locator("svg .layer").first
-    expect(layer).to_have_css("animation-name", "layer-in")
+    layer = page.locator("svg .fold")
+    expect(layer).to_have_css("animation-name", "replay")
+    expect(layer).to_have_css("animation-duration", "0.42s")
     page.emulate_media(reduced_motion="reduce")
     expect(layer).to_have_css("animation-name", "none")
     page.close()

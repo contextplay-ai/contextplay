@@ -33,7 +33,7 @@ def sources() -> list[Path]:
                 raise ValueError(f"Review unexpected path {item}")
             if path.is_dir():
                 continue
-            if item.parent == Path("website/brand") and item.suffix == ".woff2":
+            if item.parent in {Path("website/brand"), Path("docs/site/fonts"), Path("web/dist")} and item.suffix == ".woff2":
                 paths.append(item)
                 continue
             if path.name not in {"Dockerfile", "Dockerfile.dockerignore", "LICENSE", "NOTICE", "CORE_REVISION"} and path.suffix[1:] not in EXTENSIONS:

@@ -1,6 +1,6 @@
 # ContextPlay website
 
-This static landing page uses local HTML and CSS. The replay preview switches between a supplied tide time and a complete synthetic workflow using native radio controls. Both scopes show a baseline and edited output. The page runs without JavaScript, a model, an API or a network request for the demo.
+The landing page shares its illustration, typography and replay example with the brand guide. The offline demo uses native radio controls to compare a release-notes prompt edit with saved inputs or with a freshly retrieved fixture note. Both modes show the baseline and edited response. The demo runs with JavaScript disabled and uses local files.
 
 Build the site below to preview the shared logo and navigation. In a complete Pages build, the contents of this directory sit at the publication root alongside `docs/` and `docs/handbook/`. The relative links support a project Pages path such as `/contextplay/`.
 
@@ -24,6 +24,6 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory tmp/public
 
 Open [the preview](http://127.0.0.1:8000/contextplay/). The assembly uses the website assets, the Studio mark at `web/dist/mark.svg` and public files in the pinned docs repository. Every pull request checks the generated links. The Pages workflow deploys from main when the website, docs pin or publishing pipeline changes. The deployment job alone can publish the artifact. To roll back, revert the website change or docs pin through a reviewed PR and check [the live website](https://contextplay-ai.github.io/contextplay/) and [handbook](https://contextplay-ai.github.io/contextplay/docs/handbook/).
 
-Compare the line breaks and letter spacing of the main headline on both browser engines at 320, 768 and 1440 pixels. Verify that the offline label and scope selector stay inside the demo.
+Check the headline and illustration caption in Chromium and WebKit at 320, 768 and 1440 pixels. Use Tab to reach the replay controls and the arrow keys to switch scopes. Check that the source note, edited response and scope explanation all update together.
 
-The handbook index includes a local filter by guide title. The README uses [replay.svg](assets/replay.svg), a fixed illustration of both scopes with light and dark palettes. The logo and scope highlights respect the browser's reduced-motion setting.
+The handbook index includes a local filter by guide title. The README uses [replay.svg](assets/replay.svg), an animated release-note comparison with light, dark and reduced-motion treatments. The logo and scope highlights respect the browser's reduced-motion setting.

@@ -19,6 +19,9 @@ BRAND_ASSET_TYPES = {".css", ".js", ".json", ".svg", ".woff2", ".txt"}
 def render(source: Path) -> tuple[str, str]:
     """Resolve handbook Markdown links without rewriting code samples."""
     text = source.read_text()
+    if source.name == "README.md":
+        # The generated handbook already has its own masthead.
+        text = text.removeprefix('<img src="site/mark.svg" width="54" alt="ContextPlay">')
     title = next((line[2:] for line in text.splitlines() if line.startswith("# ")), source.stem)
     if re.search(r"(?im)^\s*(?:```|~~~)mermaid", text):
         raise ValueError(f"Compile the architecture diagram in {source.name}")
@@ -58,6 +61,12 @@ def build(output: Path) -> None:
                 kit.writestr(entry, published.read_bytes(), compress_type=ZIP_DEFLATED)
     for name in ("styles.css", "docs.js"):
         shutil.copyfile(docs / "site" / name, output / "docs" / name)
+    # Keep the docs mount self-contained when served under a project prefix.
+    (output / "docs/fonts").mkdir()
+    for font in ("manrope", "fraunces-italic", "plex-mono"):
+        for suffix in (".woff2", "-OFL.txt"):
+            name = font + suffix
+            shutil.copyfile(docs / "site/fonts" / name, output / "docs/fonts" / name)
     for directory in (output, output / "docs"):
         shutil.copyfile(ROOT / "web/dist/mark.svg", directory / "mark.svg")
     guide = (docs / "site/index.html").read_text()

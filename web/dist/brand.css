@@ -1,0 +1,64 @@
+@font-face {
+  font-family: Manrope;
+  src: url("./manrope.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: Fraunces;
+  src: url("./fraunces-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  src: url("./plex-mono.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --ink: #252033;
+  --text: var(--ink);
+  --muted: #605970;
+  --line: #ded7e7;
+  --surface: #fff;
+  --canvas: #faf9f6;
+  --accent: #5137a4;
+  --accent-text: var(--accent);
+  --accent-dark: #38216f;
+  --lilac: #b5a0ee;
+  --accent-wash: #f0eafb;
+  --accent-bg: var(--accent-wash);
+  --accent-tint: #f7f3fc;
+  --dark: var(--ink);
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --serif: Fraunces, Georgia, serif;
+  font: 14px/1.55 Manrope, system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--canvas);
+}
+
+::selection { background: var(--lilac); color: var(--ink); }
+.brand, .auth-brand { font-size: 19px; font-weight: 760; letter-spacing: -.025em; }
+.brand img, .auth-brand img { width: 24px; height: 24px; flex: none; }
+.page-head h1, .auth-screen h1 { font-weight: 760; letter-spacing: -.05em; }
+.page-head h1 em, .auth-screen h1 em {
+  color: var(--accent);
+  font-family: var(--serif);
+  font-weight: 500;
+  letter-spacing: -.04em;
+}
+.sidebar nav a[aria-current="page"]::after {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-left: auto;
+  background: var(--accent);
+  clip-path: polygon(0 0, 42% 0, 100% 50%, 42% 100%, 0 100%, 58% 50%);
+}

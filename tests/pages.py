@@ -55,6 +55,13 @@ def verify(root: Path) -> None:
     assert root / "docs/index.html" in pages
     assert root / "docs/handbook/index.html" in pages
     mark = (root / "mark.svg").read_bytes()
+    assert mark == (brand / "mark-motion.svg").read_bytes()
+    for font in ("manrope", "fraunces-italic", "plex-mono"):
+        for suffix in (".woff2", "-OFL.txt"):
+            file = font + suffix
+            expected = (brand / file).read_bytes()
+            assert expected and expected == (root / "docs/fonts" / file).read_bytes()
+            assert expected == (Path(__file__).resolve().parents[1] / "web/dist" / file).read_bytes()
     assert mark == (root / "docs/mark.svg").read_bytes()
     assert mark == (Path(__file__).resolve().parents[1] / "docs/site/mark.svg").read_bytes()
     assert "install" in pages[root / "docs/index.html"].ids
