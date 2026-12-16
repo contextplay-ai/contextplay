@@ -74,7 +74,7 @@ function render(restore) {
         <div class="breadcrumb"><button class="menu icon-button" type="button" data-action="menu" aria-label="Toggle navigation" aria-controls="navigation" aria-expanded="${state.nav}">${icon('menu')}</button><img class="mobile-mark" src="/mark.svg" width="23" height="23" alt=""><span>Slides Studio</span>${icon('chevron',13)}<strong>${routes[state.route][1]}</strong></div>
         <div class="environment">${pill(state.workspace?.team ? 'Team workspace' : active()?.id === 'demo-title' ? 'Synthetic data' : 'Offline', 'green')}${channel().generation !== undefined ? `<a class="pin" href="#versions" title="${escape(channel().revision)}">${icon('branch',15)} <span>Production</span> <code>${escape(shorten(channel().revision))}</code></a>` : ''}</div>
       </header>
-      <main id="workspace" tabindex="-1" data-screen="${state.route}">${state.error ? `<div class="alert" role="alert">${icon('warning',17)}<span>${escape(state.error)}</span><button type="button" class="icon-button" data-action="dismiss" aria-label="Dismiss error">${icon('close',15)}</button></div>` : ''}
+      <main id="workspace" tabindex="-1" data-screen="${state.route}">${state.error ? `<div id="workspace-error" class="alert" role="alert">${icon('warning',17)}<span id="workspace-error-message">${escape(state.error)}</span><button type="button" class="icon-button" data-action="dismiss" aria-label="Dismiss error">${icon('close',15)}</button></div>` : ''}
         ${state.progress ? `<p class="progress" role="status">${escape(state.progress)}</p>` : ''}
         ${state.workspace ? ({workbench,scenarios,evaluations,releasePage})[state.route === 'versions' ? 'releasePage' : state.route]() :
           empty(state.error ? 'Workspace unavailable' : 'Opening workspace…', state.error ? button('reload','Reconnect','plug') : 'Loading the Slides Studio project.')}
@@ -228,7 +228,7 @@ function previewPanel(invocation) {
 }
 
 function field(id,label,value) {
-  return `<label class="field">${label}<input id="${id}" value="${escape(value)}" required></label>`;
+  return `<label class="field">${label}<input id="${id}" value="${escape(value)}" required${state.invalidField === id ? ' aria-invalid="true" aria-describedby="workspace-error-message"' : ''}></label>`;
 }
 
 const sourceOrigins = {
@@ -516,6 +516,7 @@ async function perform(operation, progress = '') {
   state.busy = true;
   state.progress = progress;
   state.error = '';
+  state.invalidField = '';
   render();
   try {
     await operation();
@@ -545,8 +546,21 @@ async function perform(operation, progress = '') {
   }
 }
 
+function clearFieldError() {
+  if (!state.invalidField) return;
+  state.invalidField = '';
+  state.error = '';
+}
+
 function runPlan(scope) {
   const input = experimentInput(state,scope);
+  if (input.inputs && !input.inputs.topic.trim()) {
+    state.invalidField = 'input-topic';
+    state.error = 'Enter a topic to test the title.';
+    render();
+    document.getElementById(state.invalidField)?.focus();
+    return;
+  }
   const snapshot = signature();
   const epoch = state.epoch;
   perform(async () => {
@@ -617,6 +631,12 @@ app.addEventListener('input', ({target}) => {
   const update = fields[target.id];
   if (!update) return;
   update(target.value);
+  if (target.id === state.invalidField && target.value.trim()) {
+    clearFieldError();
+    target.removeAttribute('aria-invalid');
+    target.removeAttribute('aria-describedby');
+    app.querySelector('#workspace-error')?.remove();
+  }
   if (state.result) {
     app.querySelector('.preview').outerHTML = previewPanel(active());
     app.querySelector('.outcome').outerHTML = runResult();
@@ -633,6 +653,7 @@ app.addEventListener('change', ({target}) => {
     case 'eval-version': state.evalVersion = target.value; return;
     case 'eval-compare': state.evalCompare = target.checked; return;
     case 'invocation':
+      clearFieldError();
       state.selection = target.value;
       state.recordedAudience = sourceWasSent(active(),'audience');
       state.inputMode = 'captured';
@@ -665,7 +686,7 @@ app.addEventListener('click', event => {
       state.nav = action === 'menu' ? !state.nav : false;
       render(state.nav ? '#navigation nav a[aria-current="page"]' : '.menu');
       break;
-    case 'dismiss': state.error = ''; render(); break;
+    case 'dismiss': state.error = ''; state.invalidField = ''; render(); break;
     case 'reload': perform(refresh); break;
     case 'connect': connect(); break;
     case 'guide':
@@ -676,11 +697,13 @@ app.addEventListener('click', event => {
       render('#instruction');
       break;
     case 'edit-inputs':
+      clearFieldError();
       state.inputs = {topic:active()?.inputs?.topic ?? '', audience:active()?.inputs?.audience ?? ''};
       state.inputMode = 'direct';
       render('#input-topic');
       break;
     case 'recorded-inputs':
+      clearFieldError();
       state.inputMode = 'captured';
       render('#title-editor-heading');
       break;
@@ -730,6 +753,7 @@ app.addEventListener('click', event => {
     case 'open-case': {
       const item = datasets().find(set => set.id === dataset)?.cases.find(candidate => candidate.id === target.dataset.case);
       if (!item?.entry) break;
+      clearFieldError();
       state.targetVisit = 0;
       state.entry = {...item.entry};
       state.inputs = {topic:item.entry.brief.split(':',1)[0], audience:item.entry.audience};
@@ -797,6 +821,7 @@ function syncRoute() {
   const hash = location.hash.slice(1);
   if (hash === 'workspace') return;
   state.route = Object.hasOwn(routes,hash) ? hash : 'workbench';
+  if (state.route !== 'workbench') clearFieldError();
   state.nav = false;
   state.epoch++;
   render();
