@@ -13,7 +13,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 import markdown
 
 ROOT = Path(__file__).resolve().parents[1]
-BRAND_ASSET_TYPES = {".css", ".js", ".json", ".svg", ".woff2", ".txt"}
+BRAND_ASSET_TYPES = {".css", ".js", ".json", ".svg", ".png", ".woff2", ".txt"}
 
 
 def render(source: Path) -> tuple[str, str]:

@@ -219,6 +219,31 @@ h3 { font-size: 1.05rem; font-weight: 800; letter-spacing: -.026em; }
 .lockup-stage { border: 1px solid var(--cp-rule); background: var(--cp-white); }
 .reverse-stage { background: var(--cp-ink); }
 .lockup-stage img, .reverse-stage img { width: min(72%, 23rem); }
+#phone-icons { margin-top: 3rem; scroll-margin-top: 2rem; }
+#phone-icons + .intro { margin-block: .5rem 1.4rem; font-size: 1rem; }
+.mark-plates .logo-files { display: grid; gap: .55rem; padding-top: 1rem; }
+.logo-files span { display: flex; gap: .8rem; align-items: center; }
+.logo-files a { display: grid; place-items: center; min-width: 44px; min-height: 36px; }
+.logo-files a:first-child { margin-left: auto; }
+.phone-stage {
+  display: grid; justify-items: center; align-content: center; gap: .55rem;
+  min-height: 12rem; border-radius: .38rem; font-size: .78rem; font-weight: 700;
+}
+.phone-light { background: linear-gradient(145deg, var(--cp-mist), var(--cp-lilac)); }
+.phone-dark { background: linear-gradient(145deg, var(--cp-violet), var(--cp-ink)); color: white; }
+.phone-stage img { width: 64px; border-radius: 22%; box-shadow: 0 5px 14px #25203326; }
+.icon-links { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; }
+.icon-links a {
+  display: grid; place-items: center; min-height: 44px; color: var(--cp-violet);
+  border: 1px solid var(--cp-rule); border-radius: .3rem; font: .8rem var(--cp-mono);
+}
+.icon-links a:hover { background: var(--cp-mist); }
+.icon-note { margin-top: 1rem; color: var(--cp-muted); font-size: .87rem; }
+@media (max-width: 540px) {
+  .logo-plates { grid-template-columns: 1fr; }
+  .icon-links { grid-template-columns: repeat(2, 1fr); }
+  .logo-files span { gap: .4rem; }
+}
 .anatomy {
   margin-top: 1.6rem;
   padding-top: 1.5rem;

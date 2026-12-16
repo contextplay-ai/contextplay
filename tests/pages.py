@@ -50,6 +50,17 @@ def verify(root: Path) -> None:
         static_mark = ElementTree.fromstring(kit.read("mark.svg"))
         motion_mark = ElementTree.fromstring(kit.read("mark-motion.svg"))
         assert static_mark.attrib["viewBox"] == motion_mark.attrib["viewBox"]
+        for theme, suffix in (("light", ""), ("dark", "-reverse")):
+            for stem in ("mark", "lockup"):
+                for ext in ("png", "svg"):
+                    assert f"./brand/{stem}{suffix}.{ext}" in pages[root / "brand.html"].links
+            for size in (180, 192, 512, 1024):
+                name = f"phone-{theme}-{size}.png"
+                assert f"./brand/{name}" in pages[root / "brand.html"].links
+                png = kit.read(name)
+                assert png.startswith(b"\x89PNG\r\n\x1a\n")
+                assert png[16:24] == size.to_bytes(4, "big") * 2, name
+                assert png[25] == 2, name  # RGB with no alpha channel
         for asset in assets:
             assert kit.read(asset.name) == asset.read_bytes(), asset.name
     assert root / "docs/index.html" in pages

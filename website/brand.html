@@ -109,16 +109,47 @@
             </div>
             <figcaption><span>Workflow replay</span><button type="button" class="quiet-button" data-replay="mark" hidden><span aria-hidden="true">↻</span> Replay mark</button></figcaption>
           </figure>
-          <div class="mark-plates">
+          <div class="mark-plates logo-plates">
             <figure class="figure">
               <div class="figure-stage lockup-stage"><img src="./brand/lockup.svg" width="380" height="78" alt="ContextPlay primary lockup"></div>
-              <figcaption><span>Primary lockup</span><a href="./brand/lockup.svg" download>SVG <span aria-hidden="true">↓</span></a></figcaption>
+              <figcaption class="logo-files">
+                <strong>Light pages</strong>
+                <span>Logo <a href="./brand/lockup.svg" download aria-label="Light logo, SVG">SVG</a> <a href="./brand/lockup.png" download aria-label="Light logo, PNG">PNG</a></span>
+                <span>Symbol <a href="./brand/mark.svg" download aria-label="Light symbol, SVG">SVG</a> <a href="./brand/mark.png" download aria-label="Light symbol, PNG">PNG</a></span>
+                <span>Motion <a href="./brand/mark-motion.svg" download aria-label="Light motion symbol, SVG">SVG</a></span>
+              </figcaption>
             </figure>
             <figure class="figure">
               <div class="figure-stage reverse-stage"><img src="./brand/lockup-reverse.svg" width="380" height="78" alt="ContextPlay reverse lockup"></div>
-              <figcaption><span>Reverse lockup</span><a href="./brand/lockup-reverse.svg" download>SVG <span aria-hidden="true">↓</span></a></figcaption>
+              <figcaption class="logo-files">
+                <strong>Dark pages</strong>
+                <span>Logo <a href="./brand/lockup-reverse.svg" download aria-label="Dark logo, SVG">SVG</a> <a href="./brand/lockup-reverse.png" download aria-label="Dark logo, PNG">PNG</a></span>
+                <span>Symbol <a href="./brand/mark-reverse.svg" download aria-label="Dark symbol, SVG">SVG</a> <a href="./brand/mark-reverse.png" download aria-label="Dark symbol, PNG">PNG</a></span>
+                <span>Motion <a href="./brand/mark-motion-reverse.svg" download aria-label="Dark motion symbol, SVG">SVG</a></span>
+              </figcaption>
             </figure>
           </div>
+          <h3 id="phone-icons">Home screen icons</h3>
+          <p class="intro">Choose Paper for light mode or Ink for dark mode. The preview shows rounded corners. Each download is a square so the device can apply its own shape.</p>
+          <div class="mark-plates">
+            <figure class="figure">
+              <div class="phone-stage phone-light">
+                <img src="./brand/phone-light-180.png" width="64" height="64" alt="Light home screen icon">
+                <span>ContextPlay</span>
+              </div>
+              <figcaption><span>Light icon</span><a href="./brand/phone-light.svg" download aria-label="Light phone icon, SVG">SVG ↓</a></figcaption>
+              <div class="icon-links"><a href="./brand/phone-light-180.png" download aria-label="Light icon, 180 pixels, PNG">180</a><a href="./brand/phone-light-192.png" download aria-label="Light icon, 192 pixels, PNG">192</a><a href="./brand/phone-light-512.png" download aria-label="Light icon, 512 pixels, PNG">512</a><a href="./brand/phone-light-1024.png" download aria-label="Light icon, 1024 pixels, PNG">1024</a></div>
+            </figure>
+            <figure class="figure">
+              <div class="phone-stage phone-dark">
+                <img src="./brand/phone-dark-180.png" width="64" height="64" alt="Dark home screen icon">
+                <span>ContextPlay</span>
+              </div>
+              <figcaption><span>Dark icon</span><a href="./brand/phone-dark.svg" download aria-label="Dark phone icon, SVG">SVG ↓</a></figcaption>
+              <div class="icon-links"><a href="./brand/phone-dark-180.png" download aria-label="Dark icon, 180 pixels, PNG">180</a><a href="./brand/phone-dark-192.png" download aria-label="Dark icon, 192 pixels, PNG">192</a><a href="./brand/phone-dark-512.png" download aria-label="Dark icon, 512 pixels, PNG">512</a><a href="./brand/phone-dark-1024.png" download aria-label="Dark icon, 1024 pixels, PNG">1024</a></div>
+            </figure>
+          </div>
+          <p class="icon-note">PNG sizes in pixels · 180 for Apple touch icons, 192 and 512 for web apps, 1024 for the master artwork.</p>
           <div class="anatomy">
             <img src="./brand/construction.svg" width="512" height="300" alt="Construction grid showing the violet C, the lilac fold and the clear space around the mark.">
             <div>
@@ -131,7 +162,7 @@
                 <li><img src="./brand/mark.svg" width="24" height="24" style="--mark-size: 24px;" alt="">24 px</li>
                 <li><img src="./brand/mark.svg" width="40" height="40" style="--mark-size: 40px;" alt="">40 px</li>
               </ul>
-              <a class="underlink" href="./brand/mark.svg" download>Download the symbol <span aria-hidden="true">↓</span></a>
+              <a class="underlink" href="./brand/mark.svg" download aria-label="Light symbol, SVG">Download the symbol <span aria-hidden="true">↓</span></a>
             </div>
           </div>
         </div>
@@ -268,8 +299,10 @@
           <h2 id="assets-title">Take the <em>kit.</em></h2>
           <p class="intro">Download the mark, lockups, illustrations, social poster and CSS variables. The SVG artwork scales without loss and needs no external fonts.</p>
           <div class="asset-list">
-            <a href="./brand/contextplay-brand-kit.zip" download><span><strong>Brand kit</strong><small>Marks, artwork, social poster, fonts and tokens</small></span><span class="asset-format">ZIP <span aria-hidden="true">↓</span></span></a>
-            <a href="./brand/mark-motion.svg" download><span><strong>Motion mark</strong><small>Workflow replay animation</small></span><span class="asset-format">SVG <span aria-hidden="true">↓</span></span></a>
+            <a href="./brand/contextplay-brand-kit.zip" download><span><strong>Brand kit</strong><small>Light and dark logos, phone icons, artwork, fonts and tokens</small></span><span class="asset-format">ZIP <span aria-hidden="true">↓</span></span></a>
+            <a href="#mark"><span><strong>Light and dark logos</strong><small>Transparent logos, symbols and motion marks</small></span><span class="asset-format">View ↑</span></a>
+            <a href="#phone-icons"><span><strong>Phone icons</strong><small>Light and dark, 180–1024 px</small></span><span class="asset-format">View ↑</span></a>
+            <a href="./brand/mark-motion.svg" download aria-label="Light motion symbol, SVG"><span><strong>Motion mark</strong><small>Workflow replay animation</small></span><span class="asset-format">SVG <span aria-hidden="true">↓</span></span></a>
             <a href="./brand/context-window.svg" download><span><strong>From edit to release</strong><small>Hero illustration</small></span><span class="asset-format">SVG <span aria-hidden="true">↓</span></span></a>
             <a href="./brand/tokens.css" download><span><strong>Design tokens</strong><small>Colour, typography, spacing and motion</small></span><span class="asset-format">CSS <span aria-hidden="true">↓</span></span></a>
           </div>

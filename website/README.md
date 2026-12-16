@@ -8,7 +8,13 @@ Check that both replay options work with the keyboard and that the page fits pho
 
 The [brand guide](brand.html) shows how to test prompt and instruction changes, compare isolated and full-workflow outputs and release approved context without editing application code. In the mark, the violet C represents the fixed workflow, and the lilac fold represents the context you can change before replay. Use the static mark when reduced motion is enabled.
 
-Keep the guide's published assets directly in `brand/` and use project-relative links so the guide and downloads work under a Pages project prefix. The build publishes local CSS, JavaScript, JSON, SVG, WOFF2 and text files from that folder. It bundles the brand assets and licenses into `brand/contextplay-brand-kit.zip`, excluding the guide's stylesheet and script. Open the assembled guide for a direct file preview with the download available.
+Keep the guide's published assets directly in `brand/` and use project-relative links so the guide and downloads work under a Pages project prefix. The build publishes local CSS, JavaScript, JSON, SVG, PNG, WOFF2 and text files from that folder. It bundles the brand assets and licenses into `brand/contextplay-brand-kit.zip`, excluding the guide's stylesheet and script. Open the assembled guide for a direct file preview with the download available.
+
+## Theme assets
+
+Use the transparent `lockup` and `mark` files on light pages and their `-reverse` versions on dark pages. Each has an SVG and a transparent PNG. The motion symbols follow the same naming convention.
+
+The [phone icons](brand.html#phone-icons) use a solid Paper or Ink background. Each SVG keeps the original 26-unit symbol centered in a 40-unit square. Export each square in RGB with no transparency or corner mask at 180, 192, 512 and 1024 pixels. Check both themes at 64 pixels before publishing.
 
 ## Publish and verify
 
