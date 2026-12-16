@@ -6,6 +6,8 @@ Build the site below to preview the shared logo and navigation. In a complete Pa
 
 Check that both replay options work with the keyboard and that the page fits phone, tablet and desktop widths. Check the docs and handbook links from the assembled site.
 
+The [brand guide](brand.html) illustrates the context supplied to a model in isolated and full-workflow replay. Keep its published assets directly in `brand/` and use project-relative links so the guide and downloads work under a Pages project prefix. The build publishes local CSS, JavaScript, JSON, SVG, WOFF2 and text files from that folder. It bundles the brand assets and licenses into `brand/contextplay-brand-kit.zip`, excluding the guide's stylesheet and script. Open the assembled guide for a direct file preview with the download available.
+
 ## Publish and verify
 
 From a recursive clone, use a new output directory under `tmp/` for each build.

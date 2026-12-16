@@ -86,6 +86,9 @@ article a { margin-top: auto; color: var(--purple); font-size: .85rem; font-weig
   .guide-grid { grid-template-columns: 1fr; }
   .footer .brand { font-size: 1rem; }
 }
+@media (max-width: 380px) {
+  .footer { flex-direction: column; align-items: flex-start; padding-block: 18px; }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .button, .github, .scope-switch label { transition: background-color .16s ease-out, color .16s ease-out; }

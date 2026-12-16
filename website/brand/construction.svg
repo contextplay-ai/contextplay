@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="300" viewBox="0 0 512 300">
+  <title>Construction and clear space</title>
+  <desc>A 26 unit symbol with a minimum border of 6.5 units around it.</desc>
+  <defs>
+    <pattern id="grid" width="12.5" height="12.5" patternUnits="userSpaceOnUse">
+      <path d="M 12.5 0 H 0 V 12.5" fill="none" stroke="#b5a0ee" stroke-width=".75"/>
+    </pattern>
+  </defs>
+  <rect width="512" height="300" rx="7" fill="#f0eafb"/>
+  <path d="M100 150H412M256 18v267" fill="none" stroke="#b5a0ee" stroke-dasharray="4 5"/>
+  <rect x="139" y="33" width="234" height="234" fill="url(#grid)" stroke="#5137a4" stroke-width="1" stroke-dasharray="5 5"/>
+  <g transform="translate(178 72) scale(6)">
+    <rect width="26" height="26" rx="7" fill="#5137a4"/>
+    <rect x="5" y="8" width="10" height="10" rx="2" transform="rotate(45 10 13)" fill="#b5a0ee"/>
+    <rect x="12" y="8" width="10" height="10" rx="2" transform="rotate(45 17 13)" fill="#fff"/>
+    <path d="M2 13h22M10 5v16m7-16v16" stroke="#252033" stroke-width=".115" stroke-dasharray=".4 .5" opacity=".52"/>
+  </g>
+  <path fill="none" stroke="#5137a4" d="M139 242v13m39-13v13m-39-6.5h39M178 46v13m156-13v13m-156-6.5h156"/>
+  <g fill="#5137a4" font-family="monospace" font-size="12" font-weight="600">
+    <text x="255" y="47" text-anchor="middle">1×</text>
+    <text x="158" y="239" text-anchor="middle">¼×</text>
+    <text x="385" y="155">45°</text>
+  </g>
+  <path d="M334 150h39m-11-15 11 15-11 15" fill="none" stroke="#5137a4" stroke-width="1"/>
+</svg>

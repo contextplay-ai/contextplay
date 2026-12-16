@@ -8,10 +8,12 @@ from html import escape
 from pathlib import Path
 import re
 import shutil
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import markdown
 
 ROOT = Path(__file__).resolve().parents[1]
+BRAND_ASSET_TYPES = {".css", ".js", ".json", ".svg", ".woff2", ".txt"}
 
 
 def render(source: Path) -> tuple[str, str]:
@@ -28,7 +30,7 @@ def render(source: Path) -> tuple[str, str]:
 
 
 def build(output: Path) -> None:
-    """Publish only the landing page, interactive guide and handbook."""
+    """Publish the landing page, brand guide, interactive guide and handbook."""
     docs = ROOT / "docs"
     guides = sorted(docs.glob("*.md"))
     if not (docs / "README.md").is_file():
@@ -36,8 +38,24 @@ def build(output: Path) -> None:
     output.mkdir(parents=True)
     handbook = output / "docs/handbook"
     handbook.mkdir(parents=True)
-    for name in ("index.html", "styles.css"):
+    for name in ("index.html", "styles.css", "brand.html"):
         shutil.copyfile(ROOT / "website" / name, output / name)
+    brand_assets = ROOT / "website/brand"
+    if brand_assets.is_symlink() or not brand_assets.is_dir():
+        raise ValueError("Expected a local website/brand directory")
+    (output / "brand").mkdir()
+    with ZipFile(output / "brand/contextplay-brand-kit.zip", "w") as kit:
+        for asset in sorted(brand_assets.iterdir()):
+            if (asset.name.startswith(".") or asset.suffix not in BRAND_ASSET_TYPES
+                    or asset.is_symlink() or not asset.is_file()):
+                continue
+            published = output / "brand" / asset.name
+            shutil.copyfile(asset, published)
+            if asset.name not in {"styles.css", "guide.js"}:
+                entry = ZipInfo(asset.name)
+                entry.create_system = 3
+                entry.external_attr = 0o100644 << 16
+                kit.writestr(entry, published.read_bytes(), compress_type=ZIP_DEFLATED)
     for name in ("styles.css", "docs.js"):
         shutil.copyfile(docs / "site" / name, output / "docs" / name)
     for directory in (output, output / "docs"):

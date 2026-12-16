@@ -7,6 +7,7 @@ import logging
 from pathlib import Path
 import sys
 from urllib.parse import unquote, urlsplit
+from zipfile import ZipFile
 
 
 class Page(HTMLParser):
@@ -34,6 +35,19 @@ def verify(root: Path) -> None:
     root = root.resolve()
     pages = {path: Page(path) for path in root.rglob("*.html")}
     assert root / "index.html" in pages
+    assert root / "brand.html" in pages
+    assert "./brand.html" in pages[root / "index.html"].links
+    assert "./brand/contextplay-brand-kit.zip" in pages[root / "brand.html"].links
+    brand = root / "brand"
+    archive = brand / "contextplay-brand-kit.zip"
+    assets = sorted(path for path in brand.iterdir() if path.name not in {
+        archive.name, "styles.css", "guide.js",
+    })
+    assert assets
+    with ZipFile(archive) as kit:
+        assert kit.namelist() == [asset.name for asset in assets]
+        for asset in assets:
+            assert kit.read(asset.name) == asset.read_bytes(), asset.name
     assert root / "docs/index.html" in pages
     assert root / "docs/handbook/index.html" in pages
     mark = (root / "mark.svg").read_bytes()
