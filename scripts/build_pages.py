@@ -8,15 +8,20 @@ from html import escape
 from pathlib import Path
 import re
 import shutil
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 import markdown
 
 ROOT = Path(__file__).resolve().parents[1]
+BRAND_ASSET_TYPES = {".css", ".js", ".json", ".svg", ".png", ".woff2", ".txt"}
 
 
 def render(source: Path) -> tuple[str, str]:
     """Resolve handbook Markdown links without rewriting code samples."""
     text = source.read_text()
+    if source.name == "README.md":
+        # The generated handbook already has its own masthead.
+        text = text.removeprefix('<img src="site/mark.svg" width="54" alt="ContextPlay">')
     title = next((line[2:] for line in text.splitlines() if line.startswith("# ")), source.stem)
     if re.search(r"(?im)^\s*(?:```|~~~)mermaid", text):
         raise ValueError(f"Compile the architecture diagram in {source.name}")
@@ -28,7 +33,7 @@ def render(source: Path) -> tuple[str, str]:
 
 
 def build(output: Path) -> None:
-    """Publish only the landing page, interactive guide and handbook."""
+    """Publish the landing page, brand guide, interactive guide and handbook."""
     docs = ROOT / "docs"
     guides = sorted(docs.glob("*.md"))
     if not (docs / "README.md").is_file():
@@ -36,10 +41,32 @@ def build(output: Path) -> None:
     output.mkdir(parents=True)
     handbook = output / "docs/handbook"
     handbook.mkdir(parents=True)
-    for name in ("index.html", "styles.css"):
+    for name in ("index.html", "styles.css", "brand.html"):
         shutil.copyfile(ROOT / "website" / name, output / name)
+    brand_assets = ROOT / "website/brand"
+    if brand_assets.is_symlink() or not brand_assets.is_dir():
+        raise ValueError("Expected a local website/brand directory")
+    (output / "brand").mkdir()
+    with ZipFile(output / "brand/contextplay-brand-kit.zip", "w") as kit:
+        for asset in sorted(brand_assets.iterdir()):
+            if (asset.name.startswith(".") or asset.suffix not in BRAND_ASSET_TYPES
+                    or asset.is_symlink() or not asset.is_file()):
+                continue
+            published = output / "brand" / asset.name
+            shutil.copyfile(asset, published)
+            if asset.name not in {"styles.css", "guide.js"}:
+                entry = ZipInfo(asset.name)
+                entry.create_system = 3
+                entry.external_attr = 0o100644 << 16
+                kit.writestr(entry, published.read_bytes(), compress_type=ZIP_DEFLATED)
     for name in ("styles.css", "docs.js"):
         shutil.copyfile(docs / "site" / name, output / "docs" / name)
+    # Keep the docs mount self-contained when served under a project prefix.
+    (output / "docs/fonts").mkdir()
+    for font in ("manrope", "fraunces-italic", "plex-mono"):
+        for suffix in (".woff2", "-OFL.txt"):
+            name = font + suffix
+            shutil.copyfile(docs / "site/fonts" / name, output / "docs/fonts" / name)
     for directory in (output, output / "docs"):
         shutil.copyfile(ROOT / "web/dist/mark.svg", directory / "mark.svg")
     guide = (docs / "site/index.html").read_text()

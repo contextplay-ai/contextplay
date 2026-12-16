@@ -5,14 +5,14 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.89"
 default-run = "contextplay"
-description = "Local workflow replay, evaluation, and governed release service for AI applications"
+description = "Test AI context edits, compare workflow outputs and release approved context without changing application code."
 repository = "https://github.com/contextplay-ai/contextplay"
 homepage = "https://contextplay-ai.github.io/contextplay/"
 readme = "README.md"
 keywords = ["ai", "workflow", "replay", "evaluation"]
 categories = ["command-line-utilities", "development-tools"]
 publish = ["crates-io"]
-include = ["/src/**/*.rs", "/README.md", "/CHANGELOG.md", "/LICENSE", "/NOTICE", "/config.yaml", "/team.example.yaml", "/src/**/*.sql", "/web/dist/*.js", "/web/dist/*.css", "/web/dist/*.html", "/web/dist/mark.svg", "/workflows/research.yaml"]
+include = ["/src/**/*.rs", "/README.md", "/CHANGELOG.md", "/LICENSE", "/NOTICE", "/config.yaml", "/team.example.yaml", "/src/**/*.sql", "/web/dist/*.js", "/web/dist/*.css", "/web/dist/*.html", "/web/dist/mark.svg", "/web/dist/*.woff2", "/web/dist/*-OFL.txt", "/workflows/research.yaml"]
 
 [workspace]
 members = ["crates/contextplay-plan"]

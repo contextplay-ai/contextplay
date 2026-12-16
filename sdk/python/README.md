@@ -1,8 +1,10 @@
+<img src="https://raw.githubusercontent.com/contextplay-ai/contextplay/main/website/brand/mark.svg" width="48" height="48" alt="ContextPlay">
+
 # ContextPlay for Python
 
-ContextPlay records metadata from AI workflows and compares prompt edits at a
-single binding or across a complete workflow. You can reproduce an experiment
-locally with an approved input and a synthetic model.
+**Change the context. Keep the code.** Compare a prompt edit against the original on a fixed input, then test the same change across your Python workflow. Start locally with a synthetic model.
+
+[Documentation](https://contextplay-ai.github.io/contextplay/docs/) | [Examples](https://github.com/contextplay-ai/contextplay-examples)
 
 ## Install
 

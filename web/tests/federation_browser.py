@@ -277,6 +277,11 @@ def verify_browser(browser: Browser, issuer: Issuer) -> None:
                 page.goto(issuer.workbench_origin + path)
                 page_errors: list[str] = []
                 page.on("pageerror", lambda error: page_errors.append(error.name))
+                expect(page.locator(".auth-brand img")).to_have_attribute("src", "/mark.svg")
+                expect(page.locator("#auth-title em")).to_have_text("workspace")
+                assert page.locator("#auth-title em").evaluate(
+                    "(heading) => getComputedStyle(heading).fontFamily.startsWith('Fraunces')",
+                )
                 assert layout_fits(page), f"{path} sign-in overflows at {width}px"
                 if width == 1440 and path == "/":
                     issuer.bad_issuer = True

@@ -1,4 +1,10 @@
+<img src="https://raw.githubusercontent.com/contextplay-ai/contextplay/main/website/brand/mark.svg" width="48" height="48" alt="ContextPlay">
+
 # ContextPlay JVM client
+
+Preview a context edit and inspect its effect on a workflow from Java. Keep each comparison scoped to the project and caller that requested it.
+
+[Documentation](https://contextplay-ai.github.io/contextplay/docs/) · [Examples](https://github.com/contextplay-ai/contextplay-examples)
 
 Use JDK 25 or newer. The SDK invokes the project API using the generated operations in `ai.contextplay.Operations` and the standard Java HTTP client. It supports the Slides and registered workflow routes listed in the [project API guide](../../docs/api.md). For a hosted service, give the client a trusted HTTPS origin and a bearer that has the required project permissions. Local fixtures can use HTTP at `127.0.0.1` or `[::1]`.
 

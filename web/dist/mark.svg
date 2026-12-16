@@ -1,19 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26">
+  <title>ContextPlay symbol in motion</title>
+  <desc>The lilac fold draws back and returns while the violet C stays fixed.</desc>
   <style>
     @media (prefers-reduced-motion: no-preference) {
-      .layer { animation: layer-in 420ms cubic-bezier(.2,.7,.2,1) both; }
-      .front { animation-delay: 70ms; }
-      @keyframes layer-in {
-        from { opacity: .35; transform: translateX(var(--entry)); }
-        to { opacity: 1; transform: translateX(0); }
+      .fold {
+        transform-origin: 9px 13px;
+        animation: replay 420ms cubic-bezier(.2,.7,.2,1);
+      }
+      @keyframes replay {
+        0%, 100% { transform: scaleX(1) }
+        38% { transform: scaleX(.82) }
       }
     }
   </style>
-  <rect width="26" height="26" rx="7" fill="#5137a4"/>
-  <g class="layer" style="--entry:-3px">
-    <rect x="5" y="8" width="10" height="10" rx="2" transform="rotate(45 10 13)" fill="#b5a0ee"/>
-  </g>
-  <g class="layer front" style="--entry:3px">
-    <rect x="12" y="8" width="10" height="10" rx="2" transform="rotate(45 17 13)" fill="#fff"/>
-  </g>
+  <path fill="#5137a4" d="M23 1H13a12 12 0 0 0 0 24h10l-6-6H9c-3-3.4-3-8.6 0-12h8Z"/>
+  <path class="fold" fill="#b5a0ee" d="M9 7h8l8 6-8 6H9l8-6Z"/>
 </svg>

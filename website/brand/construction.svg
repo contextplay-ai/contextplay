@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="300" viewBox="0 0 512 300" role="img" aria-labelledby="title description">
+  <title id="title">Workflow mark construction and clear space</title>
+  <desc id="description">The curved C traces a replay. A lilac chevron carries the change forward. Reserve one quarter of the mark width as clear space.</desc>
+  <defs>
+    <pattern id="grid" width="13" height="13" patternUnits="userSpaceOnUse">
+      <path d="M13 0H0V13" fill="none" stroke="#c5b4ea" stroke-width=".65"/>
+    </pattern>
+    <g id="tile">
+      <path fill="#5137a4" d="M23 1H13a12 12 0 0 0 0 24h10l-6-6H9c-3-3.4-3-8.6 0-12h8Z"/>
+      <path fill="#b5a0ee" d="M9 7h8l8 6-8 6H9l8-6Z"/>
+    </g>
+  </defs>
+  <rect width="512" height="300" rx="7" fill="#f0eafb"/>
+  <path d="M253 33v234M36 56h188m55 0h197" fill="none" stroke="#c5b4ea"/>
+  <g fill="#5137a4" font-family="ui-monospace, monospace" font-size="11" font-weight="600" letter-spacing="1.2">
+    <text x="36" y="45">CLEAR SPACE</text>
+    <text x="279" y="45">WORKFLOW SYMBOL</text>
+  </g>
+
+  <rect x="52" y="76" width="156" height="156" fill="url(#grid)" stroke="#8061c4" stroke-width="1" stroke-dasharray="4 4"/>
+  <rect x="78" y="102" width="104" height="104" fill="none" stroke="#ad98d3" stroke-width=".8"/>
+  <use href="#tile" transform="translate(78 102) scale(4)"/>
+  <path d="M52 239v13m26-13v13m-26-6.5h26M78 239v13m104-13v13m-104-6.5h104" fill="none" stroke="#5137a4"/>
+  <g fill="#5137a4" font-family="ui-monospace, monospace" font-size="11" font-weight="600" text-anchor="middle">
+    <text x="65" y="268">¼×</text>
+    <text x="130" y="268">1×</text>
+  </g>
+
+  <use href="#tile" transform="translate(310 99) scale(4.5)"/>
+  <g fill="none" stroke="#7259b6" stroke-width="1">
+    <path d="M314 157h-25v86h14"/>
+    <path d="M424 157h22v85h-13"/>
+  </g>
+  <g fill="#5137a4" font-family="ui-monospace, monospace" font-size="10" font-weight="600">
+    <text x="279" y="257">REPLAY PATH</text>
+    <text x="476" y="257" text-anchor="end">CHANGE FORWARD</text>
+  </g>
+</svg>

@@ -3,99 +3,112 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Inspect the context behind an AI model call, test a prompt edit, and replay it through the full workflow with ContextPlay.">
+  <meta name="description" content="Test prompt and instruction changes, compare replay outputs, and release approved context without changing application code.">
   <meta name="theme-color" content="#faf9f6">
-  <title>ContextPlay — Replay AI workflows</title>
+  <title>ContextPlay — Change the context. Keep the code.</title>
   <link rel="icon" type="image/svg+xml" href="./mark.svg">
+  <link rel="preload" href="./brand/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./brand/fraunces-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./brand/tokens.css">
+  <link rel="stylesheet" href="./brand/styles.css">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <a href="#main" class="skip">Skip to content</a>
-  <header class="shell header">
-    <a class="brand" href="./"><img class="mark" src="./mark.svg" width="26" height="26" alt="">ContextPlay</a>
-    <nav aria-label="Main navigation">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead wrap">
+    <a class="signature" href="./"><img src="./mark.svg" width="27" height="27" alt=""> ContextPlay</a>
+    <nav class="site-nav" aria-label="Main navigation">
       <a href="./docs/">Docs</a>
       <a href="./docs/handbook/" class="nav-handbook">Handbook</a>
-      <a class="github" href="https://github.com/contextplay-ai/contextplay">GitHub <span aria-hidden="true">↗</span></a>
+      <a href="https://github.com/contextplay-ai/contextplay">GitHub <span aria-hidden="true">↗</span></a>
     </nav>
   </header>
 
-  <main id="main" class="shell">
-    <section class="hero" aria-labelledby="title">
-      <div class="intro">
-        <p class="eyebrow"><span aria-hidden="true"></span> Open source · Apache 2.0</p>
-        <h1 id="title">Change one prompt. <em>See what happens next.</em></h1>
-        <p>Inspect the context behind a model call. Test an edit on its own, then replay it through the full AI workflow and compare what changed.</p>
-        <div class="actions">
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="folio">Open source · Apache 2.0</p>
+        <h1 id="hero-title">Change the context. <em>Keep the code.</em></h1>
+        <p class="hero-deck">Edit prompts and instructions across your AI workflow. Compare the outputs, refine the changes and release the context you approve without editing application code.</p>
+        <div class="hero-actions">
           <a class="button" href="./docs/#install">Get started <span aria-hidden="true">↗</span></a>
-          <a class="text-link" href="#demo">Try the demo <span aria-hidden="true">↓</span></a>
+          <a class="underlink" href="#demo">Try the demo <span aria-hidden="true">↓</span></a>
         </div>
       </div>
-
-      <div class="demo" id="demo">
-        <div class="demo-header">
-          <h2><span aria-hidden="true">↻</span> Replay a prompt edit</h2>
-          <span class="caption">Offline demo</span>
-        </div>
-        <fieldset>
-          <legend>Choose a replay scope</legend>
-          <input class="scope-input" type="radio" name="scope" id="prompt" checked>
-          <input class="scope-input" type="radio" name="scope" id="workflow">
-          <div class="scope-switch">
-            <label for="prompt">Isolated prompt</label>
-            <label for="workflow">Full workflow</label>
-          </div>
-          <ol class="trace" aria-label="Example workflow stages">
-            <li class="reader">
-              <span class="step" aria-hidden="true">01</span>
-              <div><strong>Read the tide board</strong><small class="prompt-only">Use supplied tide time</small><small class="workflow-only">Extract tide time from the board</small></div>
-              <span class="state prompt-only">Skipped</span><span class="state workflow-only">Executed</span>
-            </li>
-            <li class="writer">
-              <span class="step" aria-hidden="true">02</span>
-              <div><strong>Write the instruction</strong><small>Apply the edited prompt</small></div>
-              <span class="state">Executed</span>
-            </li>
-          </ol>
-          <div class="result">
-            <div class="result-header">
-              <h3>Output comparison</h3>
-              <span class="prompt-only">1 model call</span><span class="workflow-only">2 model calls</span>
-            </div>
-            <p><span class="diff minus" aria-label="Baseline">−</span> <span><del>Open</del> the survey gate at 06:40.</span></p>
-            <p><span class="diff plus" aria-label="Edited">+</span> <span><ins>Close</ins> the survey gate at 06:40.</span></p>
-          </div>
-          <p class="demo-note">Synthetic example · Model calls shown per run</p>
-        </fieldset>
-      </div>
+      <figure class="hero-plate">
+        <img src="./brand/context-window.svg#replay" width="640" height="560" alt="Editing the writer’s system prompt changes “v2.1 works offline.” to “Offline mode on desktop. [§2.1]” Compare the answers and refine the context before release.">
+        <figcaption><span>From edit to release</span></figcaption>
+      </figure>
     </section>
 
-    <section class="guide" aria-labelledby="guide-title">
-      <h2 id="guide-title">From observation to comparison</h2>
+    <section class="wrap landing-section" id="demo" aria-labelledby="demo-title" tabindex="-1">
+      <h2 id="demo-title">Try the two <em>replay scopes.</em></h2>
+      <p class="intro">The same system prompt edit makes the writer name the platform and cite its source. Switch scopes to see what happens when the workflow retrieves an updated release note.</p>
+      <fieldset class="scope">
+        <legend class="sr-only">Choose a replay scope</legend>
+        <input class="sr-only" type="radio" name="scope" id="scope-prompt" checked>
+        <input class="sr-only" type="radio" name="scope" id="scope-workflow">
+        <div class="scope-header">
+          <p class="micro">Release notes experiment</p>
+          <div class="scope-switch">
+            <label for="scope-prompt">Prompt replay</label>
+            <label for="scope-workflow">Full workflow</label>
+          </div>
+        </div>
+        <div class="scope-body">
+          <div class="scope-trace">
+            <p class="micro">Context sent to the model</p>
+            <dl class="context-stack">
+              <div><dt>System edit</dt><dd><del>Use one sentence.</del><ins>Name the platform. Cite the release note.</ins></dd></div>
+              <div><dt>History</dt><dd>“Keep the summary focused on offline mode.”</dd></div>
+              <div><dt>Retrieval</dt><dd><span class="prompt-only">“Includes offline mode. Desktop only.” <small>Saved release notes · §2.1</small></span><span class="workflow-only">“Offline mode on desktop and mobile.” <small>Newly retrieved release notes · §2.1</small></span></dd></div>
+              <div><dt>Tool result</dt><dd><code>version = 2.1</code></dd></div>
+              <div><dt>User</dt><dd>“Summarize the release.”</dd></div>
+            </dl>
+          </div>
+          <div class="scope-result">
+            <p class="micro">Response comparison</p>
+            <div class="answer"><span class="micro">Baseline</span><p>“v2.1 works offline.”</p></div>
+            <div class="answer edited"><span class="micro">Edited</span><p class="prompt-only">“Offline mode on desktop. <span>[§2.1]</span>”</p><p class="workflow-only">“Offline mode on desktop and mobile. <span>[§2.1]</span>”</p></div>
+            <p class="scope-explain prompt-only">Both arms use saved inputs. Only the answer model runs.</p>
+            <p class="scope-explain workflow-only">Both arms use the updated note. Retrieval and the version tool run before the answer model.</p>
+          </div>
+        </div>
+        <div class="scope-foot micro">
+          <span>Synthetic · offline</span>
+          <span class="prompt-only">Saved context</span>
+          <span class="workflow-only">Fresh context</span>
+        </div>
+      </fieldset>
+    </section>
+
+    <section class="wrap landing-section" aria-labelledby="guide-title">
+      <h2 id="guide-title">Bring an edit to <em>your workflow.</em></h2>
       <div class="guide-grid">
         <article>
           <h3>Observe a run</h3>
-          <p>Add metadata observation to an existing Python workflow without changing the application code.</p>
-          <a href="./docs/#your-workflow">Observe your workflow <span aria-hidden="true">↗</span></a>
+          <p>See which calls an existing Python workflow makes before choosing where to edit.</p>
+          <a class="underlink" href="./docs/#your-workflow">Observe your workflow <span aria-hidden="true">↗</span></a>
         </article>
         <article>
-          <h3>Choose what to replay</h3>
-          <p>Run only the selected model call with supplied inputs, or start from the workflow entry point.</p>
-          <a href="./docs/#replay">Run a local replay <span aria-hidden="true">↗</span></a>
+          <h3>Compare an edit</h3>
+          <p>Change context at one call or across several nodes. Replay against a baseline to see which outputs change.</p>
+          <a class="underlink" href="./docs/handbook/platform-workbench.html#compare-your-first-prompt-edit">Try the workbench example <span aria-hidden="true">↗</span></a>
         </article>
         <article>
-          <h3>Compare with a baseline</h3>
-          <p>Review the result and see which steps ran in each experiment before deciding whether to keep an edit.</p>
-          <a href="./docs/handbook/">Read the handbook <span aria-hidden="true">↗</span></a>
+          <h3>Release approved context</h3>
+          <p>Save the context you want to keep, review its evidence and move the approved version to a release channel.</p>
+          <a class="underlink" href="./docs/handbook/governance.html">Read the release guide <span aria-hidden="true">↗</span></a>
         </article>
       </div>
     </section>
   </main>
 
-  <footer class="shell footer">
-    <a class="brand" href="./"><img class="mark" src="./mark.svg" width="26" height="26" alt="">ContextPlay</a>
-    <nav aria-label="Repository links">
-      <a href="https://github.com/contextplay-ai/contextplay">Source <span aria-hidden="true">↗</span></a>
+  <footer class="wrap footer">
+    <a class="signature" href="./"><img src="./mark.svg" width="27" height="27" alt=""> ContextPlay</a>
+    <nav aria-label="Footer navigation">
+      <a href="./brand.html">Brand</a>
+      <a href="./docs/handbook/">Handbook</a>
       <a href="https://github.com/contextplay-ai/contextplay-examples">Examples <span aria-hidden="true">↗</span></a>
     </nav>
   </footer>

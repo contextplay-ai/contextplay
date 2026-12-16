@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- The registered workflow workbench, Slides Studio and browser sign-in share the website’s colors, typography and animated double-diamond mark. Workflow maps highlight completed steps and honor the system’s reduced-motion setting.
+- The website footer opens the ContextPlay brand guide, which illustrates how model context changes across replay scopes and includes a downloadable kit of logos, fonts and design tokens.
+
+- The registered workflow workbench, Slides Studio and browser sign-in share the website’s colors, typography and animated Folded Replay mark. The violet C stays fixed as the lilac fold moves. Workflow maps highlight completed steps and honor the system’s reduced-motion setting.
 - Install the public Node.js SDK with `npm install contextplay`. The tarball is named `contextplay-0.1.0.tgz`, and its dispatch, planner, renderer and sidecar entry points use the same package name.
 - Registry release automation verifies and attests artifacts before publishing through the protected crates.io, PyPI and npm environments.
 - Update Rust dependencies and the reviewed graph pins. AES-GCM cursors and snapshots and CP01 challenges use fallible OS entropy while preserving their existing wire formats.

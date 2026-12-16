@@ -1,0 +1,17 @@
+:root {
+  --cp-paper: #faf9f6;
+  --cp-ink: #252033;
+  --cp-violet: #5137a4;
+  --cp-lilac: #b5a0ee;
+  --cp-mist: #f0eafb;
+  --cp-white: #fff;
+  --cp-muted: #605970;
+  --cp-rule: #ded7e7;
+  --cp-sans: Manrope, system-ui, sans-serif;
+  --cp-serif: Fraunces, Georgia, serif;
+  --cp-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --cp-space: 8px;
+  --cp-motion-duration: 420ms;
+  --cp-motion-stagger: 70ms;
+  --cp-motion-ease: cubic-bezier(.2, .7, .2, 1);
+}

@@ -7,6 +7,8 @@ import logging
 from pathlib import Path
 import sys
 from urllib.parse import unquote, urlsplit
+from xml.etree import ElementTree
+from zipfile import ZipFile
 
 
 class Page(HTMLParser):
@@ -34,9 +36,43 @@ def verify(root: Path) -> None:
     root = root.resolve()
     pages = {path: Page(path) for path in root.rglob("*.html")}
     assert root / "index.html" in pages
+    assert root / "brand.html" in pages
+    assert "./brand.html" in pages[root / "index.html"].links
+    assert "./brand/contextplay-brand-kit.zip" in pages[root / "brand.html"].links
+    brand = root / "brand"
+    archive = brand / "contextplay-brand-kit.zip"
+    assets = sorted(path for path in brand.iterdir() if path.name not in {
+        archive.name, "styles.css", "guide.js",
+    })
+    assert assets
+    with ZipFile(archive) as kit:
+        assert kit.namelist() == [asset.name for asset in assets]
+        static_mark = ElementTree.fromstring(kit.read("mark.svg"))
+        motion_mark = ElementTree.fromstring(kit.read("mark-motion.svg"))
+        assert static_mark.attrib["viewBox"] == motion_mark.attrib["viewBox"]
+        for theme, suffix in (("light", ""), ("dark", "-reverse")):
+            for stem in ("mark", "lockup"):
+                for ext in ("png", "svg"):
+                    assert f"./brand/{stem}{suffix}.{ext}" in pages[root / "brand.html"].links
+            for size in (180, 192, 512, 1024):
+                name = f"phone-{theme}-{size}.png"
+                assert f"./brand/{name}" in pages[root / "brand.html"].links
+                png = kit.read(name)
+                assert png.startswith(b"\x89PNG\r\n\x1a\n")
+                assert png[16:24] == size.to_bytes(4, "big") * 2, name
+                assert png[25] == 2, name  # RGB with no alpha channel
+        for asset in assets:
+            assert kit.read(asset.name) == asset.read_bytes(), asset.name
     assert root / "docs/index.html" in pages
     assert root / "docs/handbook/index.html" in pages
     mark = (root / "mark.svg").read_bytes()
+    assert mark == (brand / "mark-motion.svg").read_bytes()
+    for font in ("manrope", "fraunces-italic", "plex-mono"):
+        for suffix in (".woff2", "-OFL.txt"):
+            file = font + suffix
+            expected = (brand / file).read_bytes()
+            assert expected and expected == (root / "docs/fonts" / file).read_bytes()
+            assert expected == (Path(__file__).resolve().parents[1] / "web/dist" / file).read_bytes()
     assert mark == (root / "docs/mark.svg").read_bytes()
     assert mark == (Path(__file__).resolve().parents[1] / "docs/site/mark.svg").read_bytes()
     assert "install" in pages[root / "docs/index.html"].ids

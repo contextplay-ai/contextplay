@@ -1,14 +1,15 @@
 <div align="center">
 
-<img src="web/dist/mark.svg" width="64" height="64" alt="">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/contextplay-ai/contextplay/main/website/brand/lockup-reverse.svg">
+  <img src="https://raw.githubusercontent.com/contextplay-ai/contextplay/main/website/brand/lockup.svg" width="308" alt="ContextPlay">
+</picture>
 
-# ContextPlay
+# Change the context. Keep the code.
 
-**Change one prompt. See what happens next.**
+Edit user prompts, system prompts and instructions at one node or across your AI workflow. Compare outputs, refine the context and release the version you approve without rewriting the workflow.
 
-Inspect the context behind a model call. Test an edit on its own, then replay it through the full AI workflow and compare the results.
-
-[Website](https://contextplay-ai.github.io/contextplay/) · [Install](#install-contextplay-010) · [Interactive guide](https://contextplay-ai.github.io/contextplay/docs/) · [Handbook](https://contextplay-ai.github.io/contextplay/docs/handbook/) · [Examples](https://github.com/contextplay-ai/contextplay-examples/blob/main/standalone.md)
+[Try the demo](https://contextplay-ai.github.io/contextplay/#demo) · [Install](#install-contextplay-010) · [Interactive guide](https://contextplay-ai.github.io/contextplay/docs/) · [Handbook](https://contextplay-ai.github.io/contextplay/docs/handbook/) · [Examples](https://github.com/contextplay-ai/contextplay-examples/blob/main/standalone.md) · [Brand kit](https://contextplay-ai.github.io/contextplay/brand.html)
 
 [![CI](https://github.com/contextplay-ai/contextplay/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/contextplay-ai/contextplay/actions/workflows/ci.yml)
 [![License Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-5137a4)](LICENSE)
@@ -16,9 +17,21 @@ Inspect the context behind a model call. Test an edit on its own, then replay it
 [![PyPI](https://img.shields.io/pypi/v/contextplay?color=5137a4)](https://pypi.org/project/contextplay/)
 [![npm](https://img.shields.io/npm/v/contextplay?color=5137a4)](https://www.npmjs.com/package/contextplay)
 
-<img src="website/assets/replay.svg" width="720" alt="Two replays of a survey workflow change Open to Close. Only the full workflow reads the tide board. Both return Close the survey gate at 06:40.">
+<img src="https://raw.githubusercontent.com/contextplay-ai/contextplay/main/website/assets/replay.svg" width="720" alt="A writer names the platform and cites the source after an instruction change. Replaying with a newly retrieved note adds mobile support to the answer.">
 
 </div>
+
+## What changed the answer?
+
+A release summary says a feature works offline. Does it work on mobile? Change the writer’s instruction to **name the platform and cite the release note**. With the saved note, the writer can only confirm desktop support. When the full workflow retrieves an updated note, the answer includes mobile too.
+
+| Your question | Where to start |
+| --- | --- |
+| Did the instruction help? | [Replay a single call](https://contextplay-ai.github.io/contextplay/docs/#replay) with the same inputs for the original and edited prompts. |
+| What else changed? | [Test the full workflow](#investigate-an-analysis-step) and inspect which agents ran, what tools returned and how later answers changed. |
+| Can we ship it? | [Review the evidence](https://contextplay-ai.github.io/contextplay/docs/handbook/governance.html), evaluate the candidate on held-out cases and promote the approved version. |
+
+Once a workflow exposes its context to ContextPlay, edits are versioned separately from the application. Observation alone records metadata. Replay also needs approved inputs and a way to reconstruct the call.
 
 ## Install ContextPlay 0.1.0
 
@@ -63,7 +76,7 @@ Already cloned? After pulling, run `git submodule update --init --recursive` for
 
 ## Your first experiment
 
-The preview above uses the standalone survey workflow. The first step extracts a tide time. The second writes instructions for the field team. Change **Open** to **Close** and run either experiment first.
+Try a second example with a standalone LangGraph workflow. The first step extracts a tide time. The second writes instructions for the field team. Change **Open** to **Close** and run either experiment first.
 
 | Run | Model steps executed | Candidate |
 | --- | --- | --- |

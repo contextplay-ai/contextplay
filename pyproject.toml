@@ -3,7 +3,7 @@ license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 name = "contextplay"
 version = "0.1.0"
-description = "Python SDK for observing AI workflows and comparing scoped prompt edits"
+description = "Test context edits on one model call or across an AI workflow. Compare outputs and traces in Python."
 readme = "sdk/python/README.md"
 requires-python = ">=3.11"
 classifiers = ["Programming Language :: Python :: 3", "Programming Language :: Python :: 3 :: Only"]

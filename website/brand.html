@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en" id="top">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="The ContextPlay brand guide. Explore the mark, typography, language, illustration and downloadable assets for ContextPlay.ai.">
+  <meta name="theme-color" content="#faf9f6">
+  <title>Brand Guide — ContextPlay</title>
+  <link rel="icon" type="image/svg+xml" href="./brand/mark.svg">
+  <link rel="preload" href="./brand/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./brand/fraunces-italic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./brand/tokens.css">
+  <link rel="stylesheet" href="./brand/styles.css">
+  <script src="./brand/guide.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead wrap">
+    <a class="signature" href="./index.html"><img src="./brand/mark.svg" width="27" height="27" alt=""> ContextPlay</a>
+    <span class="masthead-title">Brand guide</span>
+    <div class="masthead-actions">
+      <details class="index">
+        <summary>Index <span aria-hidden="true">↓</span></summary>
+        <nav aria-label="Guide sections">
+          <a href="#idea"><span>01</span> The idea</a>
+          <a href="#mark"><span>02</span> The mark</a>
+          <a href="#colour"><span>03</span> Colour</a>
+          <a href="#type"><span>04</span> Typography</a>
+          <a href="#graphics"><span>05</span> Graphics &amp; motion</a>
+          <a href="#voice"><span>06</span> Voice</a>
+          <a href="#use"><span>07</span> In use</a>
+          <a href="#assets"><span>08</span> Assets</a>
+        </nav>
+      </details>
+      <a class="button button-small" href="./brand/contextplay-brand-kit.zip" download>Get assets <span aria-hidden="true">↓</span></a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <p class="folio"><span aria-hidden="true">+</span> ContextPlay.ai / Brand guide</p>
+        <h1 id="hero-title">Change the context. <em>Keep the code.</em></h1>
+        <p class="hero-deck">Edit prompts and instructions across your AI workflow. Compare the outputs, refine the changes and release the context you approve without editing application code.</p>
+        <a class="underlink" href="#idea">Explore the identity <span aria-hidden="true">↘</span></a>
+      </div>
+      <figure class="hero-plate">
+        <img id="context-illustration" src="./brand/context-window.svg" width="640" height="560" alt="Editing the writer’s system prompt changes “v2.1 works offline.” to “Offline mode on desktop. [§2.1]” Compare the answers and refine the context before release.">
+        <figcaption>
+          <span><span class="caption-index">Fig. 01</span> From edit to release</span>
+          <button type="button" class="quiet-button" data-replay="illustration" hidden><span aria-hidden="true">↻</span> Replay edit</button>
+        </figcaption>
+      </figure>
+    </section>
+
+    <div class="wrap">
+      <section id="idea" class="chapter" aria-labelledby="idea-title">
+        <div class="chapter-label"><span>01</span> The idea</div>
+        <div class="chapter-main">
+          <h2 id="idea-title">Start with one node.<br><em>Follow the change.</em></h2>
+          <p class="intro">Edit user or system prompts and instructions for one agent or across several agent and tool nodes. Test a selected call with saved inputs or replay the workflow to see how upstream steps affect the result. Compare against the baseline, revise and run again before approving context for release.</p>
+          <fieldset class="scope">
+            <legend class="sr-only">Choose a replay scope</legend>
+            <input class="sr-only" type="radio" name="scope" id="scope-prompt" checked>
+            <input class="sr-only" type="radio" name="scope" id="scope-workflow">
+            <div class="scope-header">
+              <p class="micro">Release notes experiment</p>
+              <div class="scope-switch">
+                <label for="scope-prompt">Prompt replay</label>
+                <label for="scope-workflow">Full workflow</label>
+              </div>
+            </div>
+            <div class="scope-body">
+              <div class="scope-trace">
+                <p class="micro">Context sent to the model</p>
+                <dl class="context-stack">
+                  <div><dt>System edit</dt><dd><del>Use one sentence.</del><ins>Name the platform. Cite the release note.</ins></dd></div>
+                  <div><dt>History</dt><dd>“Keep the summary focused on offline mode.”</dd></div>
+                  <div><dt>Retrieval</dt><dd><span class="prompt-only">“Includes offline mode. Desktop only.” <small>Saved release notes · §2.1</small></span><span class="workflow-only">“Offline mode on desktop and mobile.” <small>Newly retrieved release notes · §2.1</small></span></dd></div>
+                  <div><dt>Tool result</dt><dd><code>version = 2.1</code></dd></div>
+                  <div><dt>User</dt><dd>“Summarize the release.”</dd></div>
+                </dl>
+              </div>
+              <div class="scope-result">
+                <p class="micro">Response comparison</p>
+                <div class="answer"><span class="micro">Baseline</span><p>“v2.1 works offline.”</p></div>
+                <div class="answer edited"><span class="micro">Edited</span><p class="prompt-only">“Offline mode on desktop. <span>[§2.1]</span>”</p><p class="workflow-only">“Offline mode on desktop and mobile. <span>[§2.1]</span>”</p></div>
+                <p class="scope-explain prompt-only">Both arms use saved inputs. Only the answer model runs.</p>
+                <p class="scope-explain workflow-only">Both arms use the updated note. Retrieval and the version tool run before the answer model.</p>
+              </div>
+            </div>
+            <div class="scope-foot micro">
+              <span>Synthetic · offline</span>
+              <span class="prompt-only">Saved context</span>
+              <span class="workflow-only">Fresh context</span>
+            </div>
+          </fieldset>
+        </div>
+      </section>
+
+      <section id="mark" class="chapter" aria-labelledby="mark-title">
+        <div class="chapter-label"><span>02</span> The mark</div>
+        <div class="chapter-main">
+          <h2 id="mark-title">A workflow <em>you can replay.</em></h2>
+          <p class="intro">The violet C represents the workflow that stays in place. The lilac fold represents the context you can edit. The play shape between them marks the moment you run the workflow again.</p>
+          <figure class="figure motion-figure">
+            <div class="figure-stage motion-stage">
+              <img id="motion-logo" src="./brand/mark.svg" data-source="./brand/mark-motion.svg" width="240" height="240" alt="A curved violet C and a lilac fold frame a right-pointing play shape.">
+            </div>
+            <figcaption><span>Workflow replay</span><button type="button" class="quiet-button" data-replay="mark" hidden><span aria-hidden="true">↻</span> Replay mark</button></figcaption>
+          </figure>
+          <div class="mark-plates logo-plates">
+            <figure class="figure">
+              <div class="figure-stage lockup-stage"><img src="./brand/lockup.svg" width="380" height="78" alt="ContextPlay primary lockup"></div>
+              <figcaption class="logo-files">
+                <strong>Light pages</strong>
+                <span>Logo <a href="./brand/lockup.svg" download aria-label="Light logo, SVG">SVG</a> <a href="./brand/lockup.png" download aria-label="Light logo, PNG">PNG</a></span>
+                <span>Symbol <a href="./brand/mark.svg" download aria-label="Light symbol, SVG">SVG</a> <a href="./brand/mark.png" download aria-label="Light symbol, PNG">PNG</a></span>
+                <span>Motion <a href="./brand/mark-motion.svg" download aria-label="Light motion symbol, SVG">SVG</a></span>
+              </figcaption>
+            </figure>
+            <figure class="figure">
+              <div class="figure-stage reverse-stage"><img src="./brand/lockup-reverse.svg" width="380" height="78" alt="ContextPlay reverse lockup"></div>
+              <figcaption class="logo-files">
+                <strong>Dark pages</strong>
+                <span>Logo <a href="./brand/lockup-reverse.svg" download aria-label="Dark logo, SVG">SVG</a> <a href="./brand/lockup-reverse.png" download aria-label="Dark logo, PNG">PNG</a></span>
+                <span>Symbol <a href="./brand/mark-reverse.svg" download aria-label="Dark symbol, SVG">SVG</a> <a href="./brand/mark-reverse.png" download aria-label="Dark symbol, PNG">PNG</a></span>
+                <span>Motion <a href="./brand/mark-motion-reverse.svg" download aria-label="Dark motion symbol, SVG">SVG</a></span>
+              </figcaption>
+            </figure>
+          </div>
+          <h3 id="phone-icons">Home screen icons</h3>
+          <p class="intro">Choose Paper for light mode or Ink for dark mode. The preview shows rounded corners. Each download is a square so the device can apply its own shape.</p>
+          <div class="mark-plates">
+            <figure class="figure">
+              <div class="phone-stage phone-light">
+                <img src="./brand/phone-light-180.png" width="64" height="64" alt="Light home screen icon">
+                <span>ContextPlay</span>
+              </div>
+              <figcaption><span>Light icon</span><a href="./brand/phone-light.svg" download aria-label="Light phone icon, SVG">SVG ↓</a></figcaption>
+              <div class="icon-links"><a href="./brand/phone-light-180.png" download aria-label="Light icon, 180 pixels, PNG">180</a><a href="./brand/phone-light-192.png" download aria-label="Light icon, 192 pixels, PNG">192</a><a href="./brand/phone-light-512.png" download aria-label="Light icon, 512 pixels, PNG">512</a><a href="./brand/phone-light-1024.png" download aria-label="Light icon, 1024 pixels, PNG">1024</a></div>
+            </figure>
+            <figure class="figure">
+              <div class="phone-stage phone-dark">
+                <img src="./brand/phone-dark-180.png" width="64" height="64" alt="Dark home screen icon">
+                <span>ContextPlay</span>
+              </div>
+              <figcaption><span>Dark icon</span><a href="./brand/phone-dark.svg" download aria-label="Dark phone icon, SVG">SVG ↓</a></figcaption>
+              <div class="icon-links"><a href="./brand/phone-dark-180.png" download aria-label="Dark icon, 180 pixels, PNG">180</a><a href="./brand/phone-dark-192.png" download aria-label="Dark icon, 192 pixels, PNG">192</a><a href="./brand/phone-dark-512.png" download aria-label="Dark icon, 512 pixels, PNG">512</a><a href="./brand/phone-dark-1024.png" download aria-label="Dark icon, 1024 pixels, PNG">1024</a></div>
+            </figure>
+          </div>
+          <p class="icon-note">PNG sizes in pixels · 180 for Apple touch icons, 192 and 512 for web apps, 1024 for the master artwork.</p>
+          <div class="anatomy">
+            <img src="./brand/construction.svg" width="512" height="300" alt="Construction grid showing the violet C, the lilac fold and the clear space around the mark.">
+            <div>
+              <h3>Construction &amp; clear space</h3>
+              <p>The lilac fold meets the opening of the C and leaves the play shape in the space between. Leave a quarter of the symbol width clear around the symbol or lockup.</p>
+              <p>Use the symbol at 16 CSS pixels or larger. Keep the full lockup at least 132 pixels wide. Preserve the proportions and set the artwork on a quiet background.</p>
+              <p>Use the lockup when readers need the name and the symbol where ContextPlay is already identified.</p>
+              <ul class="mark-sizes" aria-label="Symbol at three sizes">
+                <li><img src="./brand/mark.svg" width="16" height="16" style="--mark-size: 16px;" alt="">16 px</li>
+                <li><img src="./brand/mark.svg" width="24" height="24" style="--mark-size: 24px;" alt="">24 px</li>
+                <li><img src="./brand/mark.svg" width="40" height="40" style="--mark-size: 40px;" alt="">40 px</li>
+              </ul>
+              <a class="underlink" href="./brand/mark.svg" download aria-label="Light symbol, SVG">Download the symbol <span aria-hidden="true">↓</span></a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="colour" class="chapter" aria-labelledby="colour-title">
+        <div class="chapter-label"><span>03</span> Colour</div>
+        <div class="chapter-main">
+          <h2 id="colour-title">Paper, ink, <em>violet.</em></h2>
+          <p class="intro">Paper is the default surface. Ink carries the reading. Violet identifies actions and the active path. Lilac and Mist support comparisons and artwork.</p>
+          <div class="swatches" aria-label="Brand colours">
+            <div class="swatch swatch-paper"><strong>Paper</strong><span>#FAF9F6</span><button type="button" data-copy="#FAF9F6" aria-label="Copy Paper hex code" hidden>Copy</button></div>
+            <div class="swatch swatch-ink"><strong>Ink</strong><span>#252033</span><button type="button" data-copy="#252033" aria-label="Copy Ink hex code" hidden>Copy</button></div>
+            <div class="swatch swatch-violet"><strong>Violet</strong><span>#5137A4</span><button type="button" data-copy="#5137A4" aria-label="Copy Violet hex code" hidden>Copy</button></div>
+            <div class="swatch swatch-lilac"><strong>Lilac</strong><span>#B5A0EE</span><button type="button" data-copy="#B5A0EE" aria-label="Copy Lilac hex code" hidden>Copy</button></div>
+            <div class="swatch swatch-mist"><strong>Mist</strong><span>#F0EAFB</span><button type="button" data-copy="#F0EAFB" aria-label="Copy Mist hex code" hidden>Copy</button></div>
+            <div class="swatch swatch-white"><strong>White</strong><span>#FFFFFF</span><button type="button" data-copy="#FFFFFF" aria-label="Copy White hex code" hidden>Copy</button></div>
+          </div>
+          <div class="contrast">
+            <h3>Text pairings</h3>
+            <dl>
+              <div><dt>Ink / Paper</dt><dd>15.0:1</dd></div>
+              <div><dt>White / Violet</dt><dd>8.6:1</dd></div>
+              <div><dt>Ink / Lilac</dt><dd>6.9:1</dd></div>
+            </dl>
+            <p>Each pairing passes WCAG AA for normal text. Pair state colour with a label such as <strong>Executed</strong> or <strong>Skipped</strong>.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="type" class="chapter" aria-labelledby="type-title">
+        <div class="chapter-label"><span>04</span> Typography</div>
+        <div class="chapter-main">
+          <h2 id="type-title">Precise by default.<br><em>Expressive in print.</em></h2>
+          <p class="intro">Manrope sets headlines and body text. Fraunces Italic marks an editorial turn in a headline. IBM Plex Mono sets code, role labels, token counts and captions.</p>
+          <div class="specimen">
+            <div class="specimen-header">
+              <p class="micro">Type specimen</p>
+              <label class="type-control" hidden>Typeface
+                <select id="typeface">
+                  <option value="sans">Manrope</option>
+                  <option value="serif">Fraunces Italic</option>
+                  <option value="mono">IBM Plex Mono</option>
+                </select>
+              </label>
+            </div>
+            <p class="specimen-text" id="type-preview" data-face="sans">What changed?</p>
+            <label class="type-input" hidden>Try your own text <input id="type-input" type="text" value="What changed?" maxlength="48"></label>
+          </div>
+          <dl class="type-list">
+            <div><dt>Manrope</dt><dd>Display 80/80 · Body 18/28</dd><dd class="type-sans">Read the run.</dd></div>
+            <div><dt>Fraunces Italic</dt><dd>Editorial 80/80 · Weight 500</dd><dd class="type-serif">Follow the edit.</dd></div>
+            <div><dt>IBM Plex Mono</dt><dd>Labels 12/18 · Weight 500</dd><dd class="type-mono">SYSTEM / EDIT 01</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section id="graphics" class="chapter" aria-labelledby="graphics-title">
+        <div class="chapter-label"><span>05</span> Graphics &amp; motion</div>
+        <div class="chapter-main">
+          <h2 id="graphics-title">The parts of <em>a request.</em></h2>
+          <p class="intro">Build illustrations from the instructions, conversation history, retrieved content, tool results and user prompts supplied to the model. Highlight the edited fragment in violet and label its role so readers can tell which input changed.</p>
+          <div class="graphics-plates">
+            <figure class="figure">
+              <div class="figure-stage graphics-stage"><img src="./brand/context-layers.svg" width="528" height="324" alt="An edited system instruction, retrieved text and a tool result run into the same model context."></div>
+              <figcaption><span>Context layers</span><a href="./brand/context-layers.svg" download>SVG <span aria-hidden="true">↓</span></a></figcaption>
+            </figure>
+            <div class="motion-notes">
+              <h3>Motion follows execution</h3>
+              <p>Show a single pass through the active inputs or workflow path, then settle on the complete image. Keep the selected state legible in a static frame for reduced motion.</p>
+              <a class="underlink" href="#mark">See the mark in motion <span aria-hidden="true">↑</span></a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="voice" class="chapter" aria-labelledby="voice-title">
+        <div class="chapter-label"><span>06</span> Voice</div>
+        <div class="chapter-main">
+          <h2 id="voice-title">Write what <em>ran.</em></h2>
+          <p class="intro">Lead with a concrete question or action. Name the scope, identify the source and show what changed in the answer. Write <strong>ContextPlay</strong> in prose and <strong>ContextPlay.ai</strong> when referring to the site.</p>
+          <dl class="voice-list">
+            <div><dt>Product promise</dt><dd>“Change the context. Keep the code.”</dd><dd>Use when introducing context edits without application code changes.</dd></div>
+            <div><dt>Primary action</dt><dd>“Run this prompt”</dd><dd>Use for a single selected call with explicit or authorized saved inputs.</dd></div>
+            <div><dt>Secondary action</dt><dd>“Run full workflow”</dd><dd>Use when replay begins at the workflow entry point.</dd></div>
+            <div><dt>Evidence caption</dt><dd>“Prompt replay used the saved note. Full workflow replay retrieved the updated note.”</dd><dd>Report the observable difference between scopes.</dd></div>
+            <div><dt>Release action</dt><dd>“Release approved context”</dd><dd>Use once the context is approved for the release.</dd></div>
+            <div><dt>Incomplete replay</dt><dd>“Replay stopped at retrieval. The answer model did not run.”</dd><dd>Give the stopping point and identify the missing result.</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <section id="use" class="chapter" aria-labelledby="use-title">
+        <div class="chapter-label"><span>07</span> In use</div>
+        <div class="chapter-main">
+          <h2 id="use-title">Put the context<br><em>in the story.</em></h2>
+          <p class="intro">Show the edit, the replay scope and the resulting output. Use the same terms in launch copy, replay reports and release notes so readers can follow the change from test to approval.</p>
+          <div class="applications">
+            <figure class="figure">
+              <div class="poster-stage">
+                <img src="./brand/social-poster.svg" width="1200" height="630" alt="ContextPlay. Change the context. Keep the code. Test, compare and release.">
+              </div>
+              <figcaption><span>Social announcement</span><a href="./brand/social-poster.svg" download>SVG <span aria-hidden="true">↓</span></a></figcaption>
+            </figure>
+            <figure class="figure">
+              <div class="report-stage">
+                <p class="micro">Replay report <span>v2.1</span></p>
+                <div class="report-title">Release notes<br><em>summary</em></div>
+                <dl>
+                  <div><dt>Edit</dt><dd>System prompt</dd></div>
+                  <div><dt>Scope</dt><dd>Full workflow</dd></div>
+                  <div><dt>Source</dt><dd>Release notes §2.1</dd></div>
+                </dl>
+                <p class="report-footer"><span aria-hidden="true">↳</span> Offline mode on desktop and mobile.</p>
+              </div>
+              <figcaption>Technical release note</figcaption>
+            </figure>
+          </div>
+          <div class="campaign">
+            <h3>Ready-to-use copy</h3>
+            <dl class="voice-list">
+              <div><dt>Short description</dt><dd>ContextPlay is an open-source toolkit for testing and releasing prompt and instruction changes without editing application code.</dd><dd>Repository, directory or event listing.</dd></div>
+              <div><dt>Boilerplate</dt><dd>ContextPlay lets teams inspect the inputs to a model call and change user prompts, system prompts or instructions at one node or across a workflow. Compare edits with a baseline, refine them through replay and release approved context without changing application code.</dd><dd>Project announcements and partner materials.</dd></div>
+              <div><dt>Launch post</dt><dd>Change the context. Keep the code. Edit a user prompt for one agent or revise the instructions across agents and tools. Replay the change, compare the outputs and iterate until you’re ready to release approved context. Try it with the offline example.</dd><dd>Use for a launch announcement.</dd></div>
+              <div><dt>Social CTA</dt><dd>Test a prompt edit and compare the output.</dd><dd><a class="underlink" href="./docs/#replay">Open the replay guide <span aria-hidden="true">↗</span></a></dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <section id="assets" class="chapter" aria-labelledby="assets-title">
+        <div class="chapter-label"><span>08</span> Assets</div>
+        <div class="chapter-main">
+          <h2 id="assets-title">Take the <em>kit.</em></h2>
+          <p class="intro">Download the mark, lockups, illustrations, social poster and CSS variables. The SVG artwork scales without loss and needs no external fonts.</p>
+          <div class="asset-list">
+            <a href="./brand/contextplay-brand-kit.zip" download><span><strong>Brand kit</strong><small>Light and dark logos, phone icons, artwork, fonts and tokens</small></span><span class="asset-format">ZIP <span aria-hidden="true">↓</span></span></a>
+            <a href="#mark"><span><strong>Light and dark logos</strong><small>Transparent logos, symbols and motion marks</small></span><span class="asset-format">View ↑</span></a>
+            <a href="#phone-icons"><span><strong>Phone icons</strong><small>Light and dark, 180–1024 px</small></span><span class="asset-format">View ↑</span></a>
+            <a href="./brand/mark-motion.svg" download aria-label="Light motion symbol, SVG"><span><strong>Motion mark</strong><small>Workflow replay animation</small></span><span class="asset-format">SVG <span aria-hidden="true">↓</span></span></a>
+            <a href="./brand/context-window.svg" download><span><strong>From edit to release</strong><small>Hero illustration</small></span><span class="asset-format">SVG <span aria-hidden="true">↓</span></span></a>
+            <a href="./brand/tokens.css" download><span><strong>Design tokens</strong><small>Colour, typography, spacing and motion</small></span><span class="asset-format">CSS <span aria-hidden="true">↓</span></span></a>
+          </div>
+          <details class="token-panel">
+            <summary>Preview CSS tokens <span aria-hidden="true"></span></summary>
+            <pre><code>:root {
+  --cp-paper: #faf9f6;
+  --cp-ink: #252033;
+  --cp-violet: #5137a4;
+  --cp-lilac: #b5a0ee;
+  --cp-mist: #f0eafb;
+  --cp-white: #fff;
+  --cp-motion-duration: 420ms;
+  --cp-motion-stagger: 70ms;
+}</code></pre>
+          </details>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="footer wrap">
+    <a class="signature" href="./index.html"><img src="./brand/mark.svg" width="27" height="27" alt=""> ContextPlay</a>
+    <nav aria-label="Footer navigation">
+      <a href="./docs/">Docs</a>
+      <a href="https://github.com/contextplay-ai/contextplay">GitHub <span aria-hidden="true">↗</span></a>
+      <a href="#top">Back to top <span aria-hidden="true">↑</span></a>
+    </nav>
+  </footer>
+  <p id="announcer" class="sr-only" role="status"></p>
+</body>
+</html>

@@ -62,7 +62,7 @@ function render(restore) {
       <nav aria-label="Workspace">${Object.entries(routes).map(([id,[glyph,label]]) =>
         `<a href="#${id}" ${state.route === id ? 'aria-current="page"' : ''}>${icon(glyph,18)}<span>${label}</span></a>`).join('')}</nav>
       <div class="sidebar-bottom">
-        <a href="/" class="platform-link">${icon('dashboard',18)} ContextPlay Platform</a>
+        <a href="/" class="platform-link">${icon('dashboard',18)} Workflow Playground</a>
         <button data-action="guide">${icon('book',18)} Workbench guide</button>
         <button data-action="connect">${icon('plug',18)} ${state.connection.federated ? 'Sign out' : 'Connection'}</button>
         <div class="profile"><span class="avatar">${escape(state.workspace?.team?.actor?.slice(0,2)?.toUpperCase() || 'S')}</span>
@@ -337,7 +337,7 @@ function runResult() {
 function workbench() {
   const invocation = active();
   const canSave = !state.workspace.team || list(state.workspace.team.roles).includes('editor');
-  return heading('Slides Studio','Edit a title, compare the results, then check the full slide.',
+  return heading('Slides <em>Studio</em>','Edit the title instruction, compare the titles, then replay the full slide workflow.',
     list(state.workspace.drafts).length ? button('load-draft','Open draft','layers') : '') +
     `<div class="work-grid">${draftPanel(invocation)}${previewPanel(invocation)}</div>
     <section class="card next-step" aria-label="Full workflow test">

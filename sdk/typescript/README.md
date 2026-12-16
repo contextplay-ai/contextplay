@@ -1,6 +1,10 @@
+<img src="https://raw.githubusercontent.com/contextplay-ai/contextplay/main/website/brand/mark.svg" width="48" height="48" alt="ContextPlay">
+
 # ContextPlay for Node.js
 
-Test an edit to a model call with an approved input, then try the same edit through your workflow. ContextPlay records both traces so you can see which calls ran and which inputs changed.
+**Change the context. Keep the code.** Edit one instruction, compare both answers, then trace the change through a Node.js workflow. The example below runs entirely on your machine.
+
+[Documentation](https://contextplay-ai.github.io/contextplay/docs/) · [Examples](https://github.com/contextplay-ai/contextplay-examples)
 
 ## Install
 

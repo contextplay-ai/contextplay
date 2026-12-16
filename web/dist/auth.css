@@ -1,24 +1,23 @@
 .auth-screen {
   min-height:100vh; min-height:100dvh; max-width:none; display:grid; place-items:center;
-  padding:20px; background:radial-gradient(ellipse at 50% 22%,#f0eafb,transparent 71%),#faf9f6; color:#252033; line-height:1.55;
+  padding:20px; background:radial-gradient(ellipse at 50% 22%,var(--accent-wash),transparent 71%),var(--canvas); color:var(--ink); line-height:1.55;
 }
 .auth-screen section {
-  width:min(424px,100%); min-width:0; background:#fffdfa; padding:clamp(22px,6vw,39px);
-  border:1px solid #e4ddea; border-radius:16px; box-shadow:0 18px 56px #39275a1b;
+  width:min(448px,100%); min-width:0; background:var(--surface); padding:clamp(22px,6vw,39px);
+  border:1px solid var(--line); border-top:2px solid var(--accent); border-radius:12px; box-shadow:0 18px 56px #39275a14;
 }
-.auth-brand {display:inline-flex;align-items:center;gap:9px;font-size:19px;font-weight:760;letter-spacing:-.035em}
-.auth-brand img {width:26px;height:26px;flex:none}
-.auth-screen h1 {font-size:clamp(26px,5vw,34px);line-height:1.1;font-weight:710;letter-spacing:-.036em;margin:24px 0 10px}
-.auth-screen p,.auth-screen small {color:#605970;overflow-wrap:anywhere}
+.auth-brand {display:inline-flex;align-items:center;gap:9px}
+.auth-screen h1 {font-size:clamp(30px,5vw,39px);line-height:1.08;margin:24px 0 10px}
+.auth-screen p,.auth-screen small {color:var(--muted);overflow-wrap:anywhere}
 .auth-screen p {margin:10px 0 22px}
 .auth-screen small {display:block;font-size:12px;margin-top:18px}
 .auth-screen button {
-  border:0;color:white;background:#5137a4;min-height:46px;padding:10px 14px;
+  border:0;color:white;background:var(--accent);min-height:46px;padding:10px 14px;
   font:inherit;font-weight:680;border-radius:8px;cursor:pointer;width:100%;
 }
-.auth-screen button:hover {background:#38216f}
+.auth-screen button:hover {background:var(--accent-dark)}
 .auth-screen button[hidden],.auth-screen p:empty {display:none}
-.auth-screen button:focus-visible {outline:2px solid #5137a4;outline-offset:4px}
+.auth-screen button:focus-visible {outline:2px solid var(--accent);outline-offset:4px}
 #app:has(.auth-screen) {display:block}
 
 /* Keep both workbench surfaces consistent with the website's controls. */

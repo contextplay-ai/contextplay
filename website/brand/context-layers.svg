@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="528" height="324" viewBox="0 0 528 324">
+  <title>Stacked context layers</title>
+  <desc>System instructions, retrieved evidence and a tool response are inputs to the answer model.</desc>
+  <defs>
+    <pattern id="dots" width="13" height="13" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r=".85" fill="#b5a0ee" opacity=".54"/>
+    </pattern>
+    <linearGradient id="wash"><stop stop-color="#f0eafb"/><stop offset="1" stop-color="#e0d4f6"/></linearGradient>
+  </defs>
+  <rect width="528" height="324" fill="url(#wash)"/>
+  <rect x="14" y="15" width="500" height="294" fill="url(#dots)"/>
+  <g fill="none" stroke="#5137a4" stroke-width="1" opacity=".65">
+    <path d="M25 17v18m-9-9h18m469-9v18m-9-9h18M25 289v18m-9-9h18m469-9v18m-9-9h18"/>
+    <path d="M343 79h25q12 0 12 12v57q0 14 14 14h26M343 162h77m-77 83h25q12 0 12-12v-57q0-14 14-14"/>
+    <path d="M406 156l6 6-6 6"/>
+  </g>
+  <g font-family="monospace" font-size="13" fill="#5137a4">
+    <rect x="51" y="49" width="292" height="62" rx="7" fill="#fff" stroke="#997ad6"/>
+    <text x="69" y="72" letter-spacing="1.75" font-weight="bold">SYSTEM</text>
+    <rect x="66" y="82" width="182" height="18" rx="2" fill="#e0d4f6"/>
+    <text x="70" y="95" fill="#252033">Name the platform.</text>
+    <rect x="51" y="131" width="292" height="62" rx="7" fill="#faf9f6" stroke="#997ad6"/>
+    <text x="69" y="154" letter-spacing="1.75" font-weight="bold">RETRIEVAL</text>
+    <text x="69" y="177" fill="#252033">Desktop only. [§2.1]</text>
+    <rect x="51" y="213" width="292" height="62" rx="7" fill="#faf9f6" stroke="#997ad6"/>
+    <text x="69" y="236" letter-spacing="1.75" font-weight="bold">TOOL RESULT</text>
+    <text x="69" y="259" fill="#252033">version = 2.1</text>
+    <text x="450" y="211" text-anchor="middle" font-size="11" font-weight="bold" letter-spacing="1">MODEL</text>
+  </g>
+  <circle cx="450" cy="162" r="29" fill="#352066"/>
+  <g transform="translate(428 140) scale(1.6923)">
+    <path fill="#fff" d="M23 1H13a12 12 0 0 0 0 24h10l-6-6H9c-3-3.4-3-8.6 0-12h8Z"/>
+    <path fill="#b5a0ee" d="M9 7h8l8 6-8 6H9l8-6Z"/>
+  </g>
+</svg>

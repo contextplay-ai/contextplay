@@ -123,7 +123,7 @@ function playground(state) {
     guidedResult(run,state.agent,state.call,state.panels.trace,state.resultEpoch !== state.epoch,state.resultScope) :
     card('Latest run',icon('activity',16),runBody(run,state.agent,state.call),button('open-run','Open in Runs','arrow','quiet',`data-value="${escape(run.id)}"`));
   return `<div class="experiment-lane">
-    ${heading('What changes if I edit this prompt?', 'Compare the original and your edit on the same input.')}
+    ${heading('What changes if I edit <em>this prompt?</em>', 'Compare the original and your edit on the same input.')}
     ${context(state)}
     ${result}
     <div class="optional-tools">
@@ -201,7 +201,7 @@ function releases(state) {
   const followups = state.inventory.followups ?? [];
   const signoffs = state.inventory.signoffs ?? [];
   const canPublish = !governance || governance.publisher;
-  return heading('Releases', 'Review exact evidence, stage a candidate and manage the next-run environment pin.',
+  return heading('Releases', 'Review the evidence, stage a candidate and manage the version used by future runs.',
     `${button('resolve','Resolve pin','shield')}${!governance || governance.reviewer ? button('review','Review evidence','check','primary') : ''}${governance?.signoff_duties.length ? button('signoff','Record signoff','shield') : ''}`) +
     `<div class="split"><div class="content-stack">
     ${environments.map(env => {
