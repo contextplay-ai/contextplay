@@ -65,6 +65,7 @@ def check(site: Path) -> None:
                     for width in (320, 768, 1440):
                         page.set_viewport_size({"width": width, "height": 900})
                         seen = set()
+                        diagram_page = None
                         for guide in guides:
                             assert page.goto(base + guide).ok
                             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, guide)
@@ -72,8 +73,12 @@ def check(site: Path) -> None:
                                 assert item.evaluate("""img => img.complete && img.alt && img.naturalWidth > 0 &&
                                   img.height > 0 && img.width <= innerWidth && img.parentElement.href === img.src""")
                                 seen.add(Path(item.get_attribute("src")).name)
+                                diagram_page = guide
                         assert seen == diagrams, seen ^ diagrams
                         logging.info("%s %dpx rendered %d diagrams", engine.name, width, len(seen))
+                    # The header logo appears even on pages without diagrams.
+                    assert diagram_page is not None
+                    assert page.goto(base + diagram_page).ok
                     page.locator("main img").first.click()
                     page.locator("svg").wait_for()
                     with browser.new_context(java_script_enabled=False) as vector_context:
