@@ -7,6 +7,7 @@ import logging
 from pathlib import Path
 import sys
 from urllib.parse import unquote, urlsplit
+from xml.etree import ElementTree
 from zipfile import ZipFile
 
 
@@ -46,6 +47,9 @@ def verify(root: Path) -> None:
     assert assets
     with ZipFile(archive) as kit:
         assert kit.namelist() == [asset.name for asset in assets]
+        static_mark = ElementTree.fromstring(kit.read("mark.svg"))
+        motion_mark = ElementTree.fromstring(kit.read("mark-motion.svg"))
+        assert static_mark.attrib["viewBox"] == motion_mark.attrib["viewBox"]
         for asset in assets:
             assert kit.read(asset.name) == asset.read_bytes(), asset.name
     assert root / "docs/index.html" in pages

@@ -1,0 +1,27 @@
+<svg id="replay" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 26 26">
+  <title>ContextPlay symbol in motion</title>
+  <desc>A pulse follows the workflow from the lilac node to the white node. The play triangle responds.</desc>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      .trace { animation: follow 420ms cubic-bezier(.2,.7,.2,1) }
+      .play {
+        transform-origin: 13.5px 13px;
+        animation: pulse 210ms 350ms ease-in-out;
+      }
+      @keyframes follow {
+        from { stroke-dashoffset: 17 }
+        to { stroke-dashoffset: -43 }
+      }
+      @keyframes pulse {
+        0%, 100% { transform: scale(1) }
+        50% { transform: scale(1.14) }
+      }
+    }
+  </style>
+  <rect width="26" height="26" rx="7" fill="#5137a4"/>
+  <path d="M19.5 7.5a8.5 8.5 0 1 0 0 11" fill="none" stroke="#fff" stroke-width="3"/>
+  <path class="trace" d="M19.5 7.5a8.5 8.5 0 1 0 0 11" fill="none" stroke="#b5a0ee" stroke-width="3" stroke-dasharray="14 60" stroke-dashoffset="17" stroke-linecap="round"/>
+  <circle cx="19.5" cy="7.5" r="2.8" fill="#b5a0ee"/>
+  <circle cx="19.5" cy="18.5" r="2.8" fill="#fff"/>
+  <path class="play" d="M11.5 9.5 17.5 13 11.5 16.5Z" fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>
+</svg>

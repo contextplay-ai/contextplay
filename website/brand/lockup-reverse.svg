@@ -2,8 +2,10 @@
   <title id="lockup-title">ContextPlay</title>
   <g transform="translate(2 4) scale(2.69)">
     <rect width="26" height="26" rx="7" fill="#5137a4"/>
-    <rect x="5" y="8" width="10" height="10" rx="2" transform="rotate(45 10 13)" fill="#b5a0ee"/>
-    <rect x="12" y="8" width="10" height="10" rx="2" transform="rotate(45 17 13)" fill="#fff"/>
+  <path d="M19.5 7.5a8.5 8.5 0 1 0 0 11" fill="none" stroke="#fff" stroke-width="3"/>
+  <circle cx="19.5" cy="7.5" r="2.8" fill="#b5a0ee"/>
+  <circle cx="19.5" cy="18.5" r="2.8" fill="#fff"/>
+  <path d="M11.5 9.5 17.5 13 11.5 16.5Z" fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>
   </g>
   <g fill="#faf9f6" aria-hidden="true">
     <path transform="translate(88.000 56.000) scale(0.027 -0.027)" d="M758 -30Q542 -30 385.5 64.0Q229 158 144.5 327.0Q60 496 60 720Q60 944 144.5 1113.0Q229 1282 385.5 1376.0Q542 1470 758 1470Q1006 1470 1174.5 1347.0Q1343 1224 1412 1014L1138 938Q1098 1069 1003.0 1141.5Q908 1214 758 1214Q621 1214 529.5 1153.0Q438 1092 392.0 981.0Q346 870 346 720Q346 570 392.0 459.0Q438 348 529.5 287.0Q621 226 758 226Q908 226 1003.0 299.0Q1098 372 1138 502L1412 426Q1343 216 1174.5 93.0Q1006 -30 758 -30Z"/>

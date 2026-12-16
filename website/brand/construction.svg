@@ -1,25 +1,42 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="300" viewBox="0 0 512 300">
-  <title>Construction and clear space</title>
-  <desc>A 26 unit symbol with a minimum border of 6.5 units around it.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="300" viewBox="0 0 512 300" role="img" aria-labelledby="title description">
+  <title id="title">Workflow mark construction and clear space</title>
+  <desc id="description">A violet tile holds the open workflow path and play triangle. Lilac identifies the edited node. Reserve one quarter of the tile width as clear space.</desc>
   <defs>
-    <pattern id="grid" width="12.5" height="12.5" patternUnits="userSpaceOnUse">
-      <path d="M 12.5 0 H 0 V 12.5" fill="none" stroke="#b5a0ee" stroke-width=".75"/>
+    <pattern id="grid" width="13" height="13" patternUnits="userSpaceOnUse">
+      <path d="M13 0H0V13" fill="none" stroke="#c5b4ea" stroke-width=".65"/>
     </pattern>
+    <g id="tile">
+      <rect width="26" height="26" rx="7" fill="#5137a4"/>
+  <path d="M19.5 7.5a8.5 8.5 0 1 0 0 11" fill="none" stroke="#fff" stroke-width="3"/>
+  <circle cx="19.5" cy="7.5" r="2.8" fill="#b5a0ee"/>
+  <circle cx="19.5" cy="18.5" r="2.8" fill="#fff"/>
+  <path d="M11.5 9.5 17.5 13 11.5 16.5Z" fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>
+    </g>
   </defs>
   <rect width="512" height="300" rx="7" fill="#f0eafb"/>
-  <path d="M100 150H412M256 18v267" fill="none" stroke="#b5a0ee" stroke-dasharray="4 5"/>
-  <rect x="139" y="33" width="234" height="234" fill="url(#grid)" stroke="#5137a4" stroke-width="1" stroke-dasharray="5 5"/>
-  <g transform="translate(178 72) scale(6)">
-    <rect width="26" height="26" rx="7" fill="#5137a4"/>
-    <rect x="5" y="8" width="10" height="10" rx="2" transform="rotate(45 10 13)" fill="#b5a0ee"/>
-    <rect x="12" y="8" width="10" height="10" rx="2" transform="rotate(45 17 13)" fill="#fff"/>
-    <path d="M2 13h22M10 5v16m7-16v16" stroke="#252033" stroke-width=".115" stroke-dasharray=".4 .5" opacity=".52"/>
+  <path d="M253 33v234M36 56h188m55 0h197" fill="none" stroke="#c5b4ea"/>
+  <g fill="#5137a4" font-family="ui-monospace, monospace" font-size="11" font-weight="600" letter-spacing="1.2">
+    <text x="36" y="45">CLEAR SPACE</text>
+    <text x="279" y="45">WORKFLOW SYMBOL</text>
   </g>
-  <path fill="none" stroke="#5137a4" d="M139 242v13m39-13v13m-39-6.5h39M178 46v13m156-13v13m-156-6.5h156"/>
-  <g fill="#5137a4" font-family="monospace" font-size="12" font-weight="600">
-    <text x="255" y="47" text-anchor="middle">1×</text>
-    <text x="158" y="239" text-anchor="middle">¼×</text>
-    <text x="385" y="155">45°</text>
+
+  <rect x="52" y="76" width="156" height="156" fill="url(#grid)" stroke="#8061c4" stroke-width="1" stroke-dasharray="4 4"/>
+  <use href="#tile" transform="translate(78 102) scale(4)"/>
+  <path d="M52 239v13m26-13v13m-26-6.5h26M78 239v13m104-13v13m-104-6.5h104" fill="none" stroke="#5137a4"/>
+  <g fill="#5137a4" font-family="ui-monospace, monospace" font-size="11" font-weight="600" text-anchor="middle">
+    <text x="65" y="268">¼×</text>
+    <text x="130" y="268">1×</text>
   </g>
-  <path d="M334 150h39m-11-15 11 15-11 15" fill="none" stroke="#5137a4" stroke-width="1"/>
+
+  <use href="#tile" transform="translate(310 99) scale(4.5)"/>
+  <g fill="none" stroke="#7259b6" stroke-width="1">
+    <path d="M371 79h76v54h-37"/>
+    <path d="M326 157h-37v86h14"/>
+    <path d="M396 157h50v85h-13"/>
+  </g>
+  <g fill="#5137a4" font-family="ui-monospace, monospace" font-size="10" font-weight="600">
+    <text x="370" y="75" text-anchor="middle">EDITED NODE</text>
+    <text x="299" y="257">WORKFLOW</text>
+    <text x="436" y="257" text-anchor="end">REPLAY</text>
+  </g>
 </svg>

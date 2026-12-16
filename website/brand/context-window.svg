@@ -1,6 +1,6 @@
 <svg id="replay" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="640" height="560" viewBox="0 0 640 560" role="img" aria-labelledby="title description">
-  <title id="title">ContextPlay · Anatomy of a model call</title>
-  <desc id="description">An edited system instruction, a retrieved note, a tool result and a user request feed a language model. Its response names the platform and cites the release note.</desc>
+  <title id="title">ContextPlay · Replay a context edit</title>
+  <desc id="description">The writer node keeps its retrieved note, tool result and user message. Its edited system prompt asks for the platform and a citation. Replay changes “v2.1 works offline.” to “Offline mode on desktop. [§2.1]”. Compare the answers, iterate and release the approved context.</desc>
   <style>
     text { fill: currentColor; font-family: Arial, Helvetica, sans-serif }
     .label { font: bold 15px ui-monospace, "Courier New", monospace; letter-spacing: 1.4px }
@@ -145,7 +145,7 @@
         <use xlink:href="#ripple" x="140"/>
       </g>
       <use xlink:href="#sheet"/>
-      <text x="40" y="33" class="label">01 / SYSTEM</text>
+      <text x="40" y="33" class="label">01 / SYSTEM EDIT</text>
       <path d="M41 47H286" stroke="currentColor" opacity=".65"/>
       <path d="M36 64H309V99H36Z" fill="#efe5ff"/>
       <text x="41" y="90" class="headline" style="color:#36156d">Name the platform.</text>
@@ -154,32 +154,57 @@
     </g>
   </g>
 
-  <!-- Token packets converge at the model and leave as one grounded answer. -->
+  <!-- The selected writer stays on the same route when its context changes. -->
+  <g transform="translate(540 85)" color="#5137a4">
+    <path d="M-54 0H54M0 12V37L-105 69" stroke="currentColor" fill="none" stroke-width="1.4" stroke-dasharray="3 3"/>
+    <g fill="#f0eafb" stroke="currentColor" stroke-width="2">
+      <circle cx="-54" r="5"/>
+      <circle cx="54" r="5"/>
+      <circle r="11"/>
+    </g>
+    <circle r="6.5" fill="#5137a4"/>
+    <text y="-22" class="label" text-anchor="middle">WRITER</text>
+  </g>
+
+  <!-- The replay follows the same connections as the original call. -->
   <g fill="none">
     <use xlink:href="#trace" stroke="#cfc0fb" stroke-width="8" opacity=".39"/>
     <use xlink:href="#trace" stroke="#8967d2" stroke-width="1.4"/>
     <use xlink:href="#trace" class="tokens" stroke="#5137a4" stroke-width="5" stroke-dasharray="5 12 10 25"/>
   </g>
+  <circle cx="435" cy="154" r="10" fill="#b5a0ee" stroke="#fff" stroke-width="1.2"/>
   <use xlink:href="#terminal" x="435" y="154"/>
   <use xlink:href="#terminal" x="435" y="232"/>
   <use xlink:href="#terminal" x="435" y="310"/>
   <use xlink:href="#terminal" x="435" y="388"/>
   <g transform="translate(548 234)">
-    <circle r="44" stroke="#9166c6" stroke-dasharray="1 3" fill="none"/>
-    <circle r="36" fill="#352066"/>
-    <g transform="scale(2.7)">
-      <rect x="-8.5" y="-5" width="10" height="10" rx="2" transform="rotate(45 -3.5 0)" fill="#b5a0ee"/>
-      <rect x="-1.5" y="-5" width="10" height="10" rx="2" transform="rotate(45 3.5 0)" fill="#fff"/>
+    <circle r="45" stroke="#9166c6" stroke-dasharray="1 3" fill="none"/>
+    <g transform="translate(-36 -36) scale(2.76923)">
+      <rect width="26" height="26" rx="7" fill="#5137a4"/>
+      <path d="M19.5 7.5a8.5 8.5 0 1 0 0 11" fill="none" stroke="#fff" stroke-width="3"/>
+      <circle cx="19.5" cy="7.5" r="2.8" fill="#b5a0ee"/>
+      <circle cx="19.5" cy="18.5" r="2.8" fill="#fff"/>
+      <path d="M11.5 9.5 17.5 13 11.5 16.5Z" fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>
     </g>
   </g>
-  <g transform="matrix(.96 -.19 .53 .9 210 477)" color="#fff">
+  <g transform="matrix(.96 -.19 .53 .9 165 486)" color="#fff">
     <g class="layer answer">
-      <path d="M0 0H380V70H0Z" fill="#311961" stroke="#251049" stroke-width="1.5"/>
-      <path d="M0 0H380V70H0Z" fill="url(#dots)" opacity=".25"/>
+      <path d="M171 68H425V99H171Z" fill="#d8c8ff" stroke="#5137a4" stroke-width="1"/>
+      <g color="#37216e">
+        <path d="M194 82a7 7 0 1 1-6-4h6m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <text x="204" y="90" class="label">ITERATE</text>
+        <path d="M289 85h17m-5-5 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        <text x="320" y="90" class="label">RELEASE</text>
+      </g>
+      <path d="M0 0H425V70H0Z" fill="#311961" stroke="#251049" stroke-width="1.5"/>
+      <path d="M0 0H425V70H0Z" fill="url(#dots)" opacity=".25"/>
       <path d="M0 0H13V70H0Z" fill="url(#stripe)"/>
-      <text x="29" y="24" class="label" style="color:#d6beff">RESPONSE</text>
-      <text x="29" y="53" class="copy">Offline mode on desktop. [§2.1]</text>
-      <path d="M342 35h11v20h-11Z" fill="#c5acff"/>
+      <g color="#d6beff">
+        <text x="29" y="26" class="label">BEFORE</text>
+        <text x="110" y="26" class="copy">v2.1 works offline.</text>
+      </g>
+      <text x="29" y="55" class="label">AFTER</text>
+      <text x="110" y="55" class="copy">Offline mode on desktop. [§2.1]</text>
     </g>
   </g>
 </svg>

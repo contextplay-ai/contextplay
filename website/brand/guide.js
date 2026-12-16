@@ -2,7 +2,7 @@
 
 const index = document.querySelector(".index");
 const announcer = document.querySelector("#announcer");
-let illustrationReplay = 0;
+let replayCount = 0;
 
 index.addEventListener("click", (event) => {
   if (event.target.closest("a")) {
@@ -57,32 +57,36 @@ async function copyValue(button) {
   window.setTimeout(() => { button.textContent = "Copy"; }, 1500);
 }
 
-function playIllustration() {
-  const image = document.querySelector("#context-illustration");
+function restartImage(image) {
   const source = image.dataset.source ?? image.getAttribute("src");
   image.dataset.source = source;
   const url = new URL(source, document.baseURI);
-  illustrationReplay += 1;
-  if (["http:", "https:", "file:"].includes(url.protocol)) {
-    url.searchParams.set("play", illustrationReplay);
+  replayCount += 1;
+  if (url.protocol === "data:") {
+    // Change the SVG bytes so browsers restart animation even when the source is embedded.
+    const separator = url.pathname.indexOf(",");
+    const mediaType = url.pathname.slice(0, separator);
+    const payload = url.pathname.slice(separator + 1);
+    const replayComment = `<!-- replay ${replayCount} -->`;
+    const refreshed = mediaType.endsWith(";base64")
+      ? btoa(atob(decodeURIComponent(payload)) + replayComment)
+      : payload + encodeURIComponent(replayComment);
+    image.src = `data:${mediaType},${refreshed}#replay`;
+    return;
   }
+  url.searchParams.set("play", replayCount);
   url.hash = "replay";
-  if (image.src !== url.href) {
-    image.src = url.href;
-  }
+  image.src = url.href;
+}
+
+function playIllustration() {
+  const image = document.querySelector("#context-illustration");
+  restartImage(image);
   image.getAnimations().forEach((animation) => animation.cancel());
   image.animate(
     [{ opacity: 0.86, transform: "scale(.986)" }, { opacity: 1, transform: "scale(1)" }],
     { duration: 490, easing: "cubic-bezier(.2,.7,.2,1)" },
   );
-}
-
-function playMark() {
-  const mark = document.querySelector("#motion-logo");
-  mark.classList.remove("mark-playing");
-  // Resolve the resting geometry before applying the same animation again.
-  mark.getBoundingClientRect();
-  mark.classList.add("mark-playing");
 }
 
 document.querySelectorAll("[data-replay]").forEach((button) => {
@@ -95,7 +99,7 @@ document.querySelectorAll("[data-replay]").forEach((button) => {
     if (button.dataset.replay === "illustration") {
       playIllustration();
     } else {
-      playMark();
+      restartImage(document.querySelector("#motion-logo"));
     }
     announce("Animation replayed");
   });
