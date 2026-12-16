@@ -4,6 +4,8 @@ The workflow Playground at `/`, Slides Studio at `/slides.html` and organization
 
 `dist/mark.svg` uses the [same animated mark](../website/brand/mark-motion.svg) as the brand guide. The lilac fold moves once and remains still when the operating system requests reduced motion. The workbench pulses only the graph steps present in a completed run. The paper, ink and violet tokens in `dist/brand.css` support the editor and evidence views, with explicit text for run and release status.
 
+When a direct title test has a blank Topic, Slides Studio identifies the field, moves focus to it, and clears the error when the editor corrects the topic, switches input sources or leaves Workbench.
+
 ## Verify the browser
 
 Run `CONTEXTPLAY_WEBKIT=1 scripts/test-web.sh` with the locked application dependencies and Python Playwright installed. The script starts a fresh local workspace for each path.

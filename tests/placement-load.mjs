@@ -141,7 +141,9 @@ async function call(url,tenant,{body,id = randomUUID(),timeout = 4000} = {}) {
     const text = await response.text();
     let result;
     try { result = JSON.parse(text); } catch { result = text; }
-    return {status:response.status,code:result?.code ?? null,result,ms:now()-begin};
+    const retryAfter = response.headers.get("retry-after");
+    return {status:response.status,code:result?.code ?? null,result,ms:now()-begin,
+      retry_after_ms:retryAfter && /^\d+$/.test(retryAfter) ? 1000 * Number(retryAfter) : null};
   } catch (error) {
     return {status:0,code:error.cause?.code ?? error.name,ms:now()-begin};
   }
@@ -150,6 +152,25 @@ async function ok(listener,path,tenant,options) {
   const value = await call(listener.url+path,tenant,options);
   assert.equal(value.status,200,path + " " + JSON.stringify(value));
   return value.result;
+}
+
+async function witnessBatch(listener, options) {
+  // Saturation is part of the workload. Retry only a confirmed busy response
+  // and keep the request key and body fixed so the witness identifies one batch.
+  const deadline = now() + 4000;
+  let retries = 0;
+  while (true) {
+    const remaining = Math.max(1, Math.ceil(deadline - now()));
+    const value = await call(listener.url + observations, "moving", {...options, timeout:remaining});
+    const delay = Math.max(1000, value.retry_after_ms ?? 1000);
+    if (value.status === 429 && value.code === "COLLECTOR_BUSY" && now() + delay < deadline) {
+      await sleep(delay);
+      retries++;
+      continue;
+    }
+    assert.equal(value.status, 200, JSON.stringify(value));
+    return {receipt:value.result, retries};
+  }
 }
 function observation(run) {
   return JSON.stringify({events:[{
@@ -256,12 +277,8 @@ try {
     pinned[tenant] = releaseIdentity(await resolve(destinations[tenant],tenant));
   }
 
-  loadsStarted = now();
-  workers = Object.values(lanes).map(lane => schedule(lane,lane.type === "capture" ? captureRate : readRate));
-  await sleep(warmMs);
-
-  // Force one known ambiguous outcome. A real local proxy forwards the batch
-  // and receives the successful upstream receipt, but retains the client socket.
+  // Establish a known ambiguous request before the warm workload can consume collector capacity.
+  // The relay holds the client socket across warm traffic until the source cells die.
   let committed;
   const committedPromise = new Promise((resolve,reject) => { committed = {resolve,reject}; });
   relay = createServer(async (incoming,response) => {
@@ -269,11 +286,10 @@ try {
       const chunks = [];
       for await (const chunk of incoming) chunks.push(chunk);
       heldResponse = response;
-      const upstream = await call(source.collector.url+observations,"moving",{
+      const upstream = await witnessBatch(source.collector,{
         body:Buffer.concat(chunks).toString(),id:incoming.headers["idempotency-key"],
       });
-      assert.equal(upstream.status,200,JSON.stringify(upstream));
-      committed.resolve(upstream.result);
+      committed.resolve(upstream);
     } catch (error) {
       response.destroy();
       committed.reject(error);
@@ -282,15 +298,20 @@ try {
   relay.listen(0,"127.0.0.1");
   await once(relay,"listening");
   const ambiguous = capture("moving");
-  const ambiguousClient = call("http://127.0.0.1:"+relay.address().port+"/","moving",ambiguous);
-  const witnessedReceipt = await committedPromise;
+  const ambiguousClient = call("http://127.0.0.1:"+relay.address().port+"/","moving",{...ambiguous,timeout:warmMs+6000});
+  const {receipt:witnessedReceipt, retries:witnessRetries} = await committedPromise;
+  loadsStarted = now();
+  workers = Object.values(lanes).map(lane => schedule(lane,lane.type === "capture" ? captureRate : readRate));
+  await sleep(warmMs);
   timing.loss = now();
   phase = "recovering";
   const deaths = await Promise.all([kill(source.api.child,"SIGKILL"),kill(source.collector.child,"SIGKILL")]);
   assert.deepEqual(deaths,[[null,"SIGKILL"],[null,"SIGKILL"]]);
+  assert.ok(heldResponse.socket && !heldResponse.socket.destroyed,"the relay client must stay connected until source loss");
   heldResponse.destroy();
   ambiguous.first = await ambiguousClient;
   assert.equal(ambiguous.first.status,0);
+  assert.notEqual(ambiguous.first.code,"TimeoutError","the relay must close the reply after source loss");
   relay.close();
 
   const frozen = route("moving","a",2,"frozen",a);
@@ -303,9 +324,10 @@ try {
   timing.activated = now();
   const target = await cell(takeover);
   timing.listeners_ready = now();
-  destinations.moving = target;
+  // Verify the recovered release before sending the moving tenant's open-loop traffic.
   const newPin = await resolve(target,"moving");
   assert.deepEqual(releaseIdentity(newPin),pinned.moving);
+  destinations.moving = target;
   timing.recovered = now();
   phase = "after_recovery";
   await sleep(postMs);
@@ -374,11 +396,12 @@ try {
     workload:{capture_rps_per_tenant:captureRate,read_rps_per_tenant:readRate,max_in_flight_per_client:cap,
       events_per_batch:1,configured_warm_ms:warmMs,configured_frozen_hold_ms:freezeMs,configured_post_recovery_ms:postMs,
       capture_batch_bytes:Buffer.byteLength(ambiguous.body),tenants:members.length,shared_postgres:true,shared_volume:true,
-      lost_reply_injection:"loopback relay witnesses durable receipt then closes the client socket during source SIGKILL"},
+      lost_reply_injection:"relay witnesses the receipt before warm traffic and closes the client socket after source SIGKILL"},
     observed_phase_ms:Object.fromEntries(Object.entries(durations).map(([k,v])=>[k,round(v)])),
     failover:{source_signals:deaths.map(death=>death[1]),freeze_committed_ms:round(timing.frozen-timing.loss),
       activation_committed_ms:round(timing.activated-timing.loss),listeners_ready_ms:round(timing.listeners_ready-timing.loss),
-      first_verified_resolution_ms:round(timing.recovered-timing.loss),known_ambiguous_receipts_verified:1},
+      first_verified_resolution_ms:round(timing.recovered-timing.loss),known_ambiguous_receipts_verified:1,
+      witness_busy_retries:witnessRetries},
     clients:observationsByClient,verification,stable_releases_verified:true,tenant_isolation_verified:true,
   },null,2));
 } finally {

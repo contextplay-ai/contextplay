@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The local cell-loss benchmark establishes the witnessed receipt before warm traffic and withholds the reply until source loss. It preserves the batch key across confirmed backpressure retries and verifies the recovered release before switching traffic.
+- Slides Studio identifies a missing Topic before testing a title, focuses the field and links it to the error for assistive technology.
+
 - The website footer opens the ContextPlay brand guide, which illustrates how model context changes across replay scopes and includes a downloadable kit of logos, fonts and design tokens.
 
 - The registered workflow workbench, Slides Studio and browser sign-in share the website’s colors, typography and animated Folded Replay mark. The violet C stays fixed as the lilac fold moves. Workflow maps highlight completed steps and honor the system’s reduced-motion setting.
