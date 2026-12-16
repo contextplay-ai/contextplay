@@ -27,11 +27,9 @@
     <text x="69" y="259" fill="#252033">version = 2.1</text>
     <text x="450" y="211" text-anchor="middle" font-size="11" font-weight="bold" letter-spacing="1">MODEL</text>
   </g>
-  <g transform="translate(422 134) scale(2.15)">
-    <rect width="26" height="26" rx="7" fill="#5137a4"/>
-  <path d="M19.5 7.5a8.5 8.5 0 1 0 0 11" fill="none" stroke="#fff" stroke-width="3"/>
-  <circle cx="19.5" cy="7.5" r="2.8" fill="#b5a0ee"/>
-  <circle cx="19.5" cy="18.5" r="2.8" fill="#fff"/>
-  <path d="M11.5 9.5 17.5 13 11.5 16.5Z" fill="#fff" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="450" cy="162" r="29" fill="#352066"/>
+  <g transform="translate(428 140) scale(1.6923)">
+    <path fill="#fff" d="M23 1H13a12 12 0 0 0 0 24h10l-6-6H9c-3-3.4-3-8.6 0-12h8Z"/>
+    <path fill="#b5a0ee" d="M9 7h8l8 6-8 6H9l8-6Z"/>
   </g>
 </svg>
