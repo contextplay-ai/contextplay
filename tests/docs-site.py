@@ -53,7 +53,7 @@ def serve_site() -> Iterator[str]:
 
 def verify_document(page: Page, mobile: bool) -> None:
     """Check navigation, scope controls, examples, search, and the operations disclosure."""
-    expect(page.get_by_role("heading", name="Try a change. Choose its scope.")).to_be_visible()
+    expect(page.get_by_role("heading", name="Change the context. Keep the code.", level=1, exact=True)).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
     nav = page.get_by_role("navigation", name="Documentation")
     if mobile:
