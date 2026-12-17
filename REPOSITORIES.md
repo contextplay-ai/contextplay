@@ -13,7 +13,7 @@ Start in [contextplay](https://github.com/contextplay-ai/contextplay) to build t
 
 ## Keep changes in sync
 
-Core owns the engine, SDKs, fixtures, API contracts, website, release notes and measurement drivers. Git pins three public repositories at `docs/`, `examples/` and `tools/` (bench). Tutorials remain a separate learning path. After pulling core, run `git submodule update --init --recursive`. Verify each checkout with `git submodule status`.
+Core owns the engine, SDKs, fixtures, API contracts, website, release notes and measurement drivers. Git pins four public repositories at `docs/`, `examples/`, `tools/` (bench) and `tutorials/`. The website build publishes the pinned tutorials as the Learn section at `learn/`. After pulling core, run `git submodule update --init --recursive`. Verify each checkout with `git submodule status`.
 
 Change a companion in its own repository first. After its PR merges, fetch and check out that reviewed commit inside the submodule, then stage just the updated path in core. For example, run `git -C docs fetch origin main`, `git -C docs switch --detach FETCH_HEAD` and `git add docs`. Verify the diff with `git diff --cached --submodule=log`. [Website builds](website/README.md) use the exact reviewed docs pin.
 

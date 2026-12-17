@@ -134,7 +134,7 @@ def check_sources() -> None:
 
     modules = ConfigParser()
     modules.read(ROOT / ".gitmodules")
-    expected = {"docs": "docs", "examples": "examples", "tools": "bench"}
+    expected = {"docs": "docs", "examples": "examples", "tools": "bench", "tutorials": "tutorials"}
     assert len(modules.sections()) == len(expected)
     for directory, name in expected.items():
         module = modules[f'submodule "{directory}"']

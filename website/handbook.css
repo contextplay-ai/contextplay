@@ -1,5 +1,5 @@
 .header-inner { max-width: 1060px; flex-wrap: wrap; padding: 14px 20px; gap: 10px; }
-nav { display: flex; gap: 18px; font-size: .9rem; font-weight: 600; }
+nav { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .9rem; font-weight: 600; }
 main { margin: 0 auto; padding: 48px 20px 92px; max-width: 940px; overflow-wrap: anywhere; }
 main h1 { font-size: clamp(2rem, 5vw, 3rem); letter-spacing: -.025em; }
 main h2 { margin-top: 2em; font-size: 1.65rem; letter-spacing: -.03em; }
@@ -31,3 +31,7 @@ main img[src$=".svg"] {
 @media (prefers-reduced-motion: no-preference) {
   .catalog li a { transition: background-color .16s ease-out, color .16s ease-out; }
 }
+
+.learn-nav { display: flex; flex-wrap: wrap; gap: 6px 18px; max-width: 1060px; margin: 0 auto; padding: 12px 20px 0; font-size: .86rem; font-weight: 600; }
+.learn-nav a { padding: 4px 0; border-bottom: 2px solid transparent; }
+.learn-nav a[aria-current="page"] { border-bottom-color: var(--violet, #5137a4); }
