@@ -11,7 +11,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = ".gitignore .gitmodules CHANGELOG.md LICENSE NOTICE REPOSITORIES.md README.md AGENTS.md config.yaml team.example.yaml Cargo.toml Cargo.lock pyproject.toml uv.lock".split()
-TREES = ".github bindings contracts crates examples deploy docs ops scripts sdk website src tests web workflows tools".split()
+TREES = ".github bindings contracts crates examples deploy docs ops scripts sdk website src tests web workflows tools tutorials".split()
 SKIP = {"target", "node_modules", "__pycache__", ".venv", ".pytest_cache", ".DS_Store", ".ruff_cache"}
 EXTENSIONS = set("java go mod md js cjs mjs ts rs py sql json lock toml yaml yml sh css html svg conf txt in".split())
 
@@ -19,13 +19,13 @@ EXTENSIONS = set("java go mod md js cjs mjs ts rs py sql json lock toml yaml yml
 def sources() -> list[Path]:
     """Collect source files and reject links, hidden material and unexpected formats."""
     paths = [Path(item) for item in FILES]
-    for companion in ("docs", "examples", "tools"):
+    for companion in ("docs", "examples", "tools", "tutorials"):
         if not (ROOT / companion / "README.md").is_file():
             raise ValueError("Missing companion repository. Run git submodule update --init --recursive")
     for tree in TREES:
         for path in (ROOT / tree).rglob("*"):
             item = path.relative_to(ROOT)
-            if tree in {"docs", "examples", "tools"} and item.parts[1] in {".git", ".gitignore", ".github"}:
+            if tree in {"docs", "examples", "tools", "tutorials"} and item.parts[1] in {".git", ".gitignore", ".github"}:
                 continue
             if SKIP.intersection(item.parts) or item.is_relative_to("sdk/typescript/dist"):
                 continue
@@ -39,7 +39,7 @@ def sources() -> list[Path]:
             if item.parent in {Path("website/brand"), Path("docs/site/fonts"), Path("web/dist")} and item.suffix == ".woff2":
                 paths.append(item)
                 continue
-            if path.name not in {"Dockerfile", "Dockerfile.dockerignore", "LICENSE", "NOTICE", "CORE_REVISION"} and path.suffix[1:] not in EXTENSIONS:
+            if path.name not in {"Dockerfile", "Dockerfile.dockerignore", "LICENSE", "NOTICE", "CORE_REVISION", "core.ref"} and path.suffix[1:] not in EXTENSIONS:
                 raise ValueError(f"Review unexpected format {item}")
             paths.append(item)
     for item in paths:
