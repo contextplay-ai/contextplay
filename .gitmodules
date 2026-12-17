@@ -7,3 +7,6 @@
 [submodule "tools"]
 	path = tools
 	url = https://github.com/contextplay-ai/contextplay-bench.git
+[submodule "tutorials"]
+	path = tutorials
+	url = https://github.com/contextplay-ai/contextplay-tutorials.git

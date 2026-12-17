@@ -31,3 +31,7 @@ main img[src$=".svg"] {
 @media (prefers-reduced-motion: no-preference) {
   .catalog li a { transition: background-color .16s ease-out, color .16s ease-out; }
 }
+
+.learn-nav { display: flex; flex-wrap: wrap; gap: 6px 18px; max-width: 1060px; margin: 0 auto; padding: 12px 20px 0; font-size: .86rem; font-weight: 600; }
+.learn-nav a { padding: 4px 0; border-bottom: 2px solid transparent; }
+.learn-nav a[aria-current="page"] { border-bottom-color: var(--violet, #5137a4); }
