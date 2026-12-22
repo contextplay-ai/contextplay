@@ -388,6 +388,21 @@ async fn require_loopback_host(request: Request<Body>, next: Next) -> Response {
     response
 }
 
+/// The policy source for an endpoint: its origin, or its scheme when a policy cannot name the host.
+fn connect_source(endpoint: &reqwest::Url) -> String {
+    // A policy source cannot hold an IPv6 literal, underscore or separator, and not every browser takes a trailing dot.
+    let nameable = endpoint.host_str().is_some_and(|host| {
+        host.split('.').all(|label| {
+            !label.is_empty() && label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+        })
+    });
+    if nameable {
+        endpoint.origin().ascii_serialization()
+    } else {
+        format!("{}:", endpoint.scheme())
+    }
+}
+
 /// Limit workbench pages to their own origin and the registered sign-in token endpoint.
 async fn with_page_policy(app: Router) -> Result<Router> {
     let request = Request::builder()
@@ -397,12 +412,7 @@ async fn with_page_policy(app: Router) -> Result<Router> {
     let body = to_bytes(response.into_body(), 1024 * 1024).await?;
     let config: Value = serde_json::from_slice(&body)?;
     let issuer = match config["browser"]["token_endpoint"].as_str() {
-        Some(endpoint) => format!(
-            " {}",
-            reqwest::Url::parse(endpoint)?
-                .origin()
-                .ascii_serialization()
-        ),
+        Some(endpoint) => format!(" {}", connect_source(&reqwest::Url::parse(endpoint)?)),
         None => String::new(),
     };
     // The workflow graph sets its column count in a style attribute.
@@ -658,6 +668,34 @@ async fn main() -> ExitCode {
                 json!({"code":"CLI_ERROR","message":error.to_string()})
             );
             ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::connect_source;
+
+    #[test]
+    fn connect_source_is_valid_in_a_page_policy() {
+        for (endpoint, source) in [
+            (
+                "https://issuer.example:8443/token",
+                "https://issuer.example:8443",
+            ),
+            ("https://issuer.example:443/token", "https://issuer.example"),
+            ("https://issuer.example/token", "https://issuer.example"),
+            ("https://192.0.2.1/token", "https://192.0.2.1"),
+            ("http://127.0.0.1:9000/token", "http://127.0.0.1:9000"),
+            ("https://[2001:db8::1]:8443/token", "https:"),
+            ("https://[2001:db8::1]/token", "https:"),
+            ("http://[::1]:9000/token", "http:"),
+            ("https://my_issuer.example/token", "https:"),
+            ("https://a;b,c.example/token", "https:"),
+            ("https://issuer.example./token", "https:"),
+        ] {
+            let url = reqwest::Url::parse(endpoint).unwrap();
+            assert_eq!(connect_source(&url), source, "{endpoint}");
         }
     }
 }

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import test from "node:test";
 import {Delivery, StreamObserver} from "../dist/index.js";
 
@@ -116,4 +117,18 @@ test("stream events with credential text inside a valid label are not exported",
   await delivery.close();
   assert.deepEqual(delivered.map(({invocation}) => invocation), ["title", "title", "title"]);
   assert.equal(delivery.metrics().rejected_unsafe_or_oversize, 3);
+});
+
+test("credential text matches the shared Python cases", async () => {
+  const cases = JSON.parse(readFileSync(new URL("../../fixtures/private-text.json", import.meta.url)));
+  for (const [verdict, texts] of Object.entries(cases)) {
+    assert.deepEqual((await send(texts.map((value) => ({value})))).admitted, texts.map(() => verdict === "plain"), verdict);
+  }
+});
+
+test("repeated credential prefixes are scanned in linear time", async () => {
+  const value = "ask-".repeat(16_250);
+  const started = performance.now();
+  assert.deepEqual((await send(Array(8).fill({value}))).admitted, Array(8).fill(true));
+  assert.ok(performance.now() - started < 1000);
 });

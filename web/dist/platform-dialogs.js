@@ -14,6 +14,10 @@ const workflowExample = {
     user_prompt:'{{ entry.text }}', model:{id:'offline'}},offline_output:'Summary: {{ context.user_prompt }}'}]}],
 };
 
+// The server's rule for branch names and case IDs. Browsers add the title to their own message.
+const identifierRule = 'Use letters, digits, dots, hyphens or underscores, up to 100 characters.';
+const identifier = `required pattern="(?!\\.{1,2}$)[A-Za-z0-9_.\\-]{1,100}" title="${identifierRule}"`;
+
 export function dialogForm(model, state) {
   const {type} = model;
   switch (type) {
@@ -52,7 +56,7 @@ export function dialogForm(model, state) {
         `<p>Create a development dataset for run <code>${escape(shortId(model.run))}</code>.</p>` +
         details('Recorded workflow input', model.input, true) +
         input('dataset-name','Dataset name','', 'required placeholder="Research regressions"') +
-        input('regression-id','Case ID',`run-${shortId(model.run)}`,'required pattern="[A-Za-z][A-Za-z0-9_\\-]{0,63}"') +
+        input('regression-id','Case ID',`run-${shortId(model.run)}`,identifier,identifierRule) +
         area('regression-checks','Output checks (JSON array)','[]',5,
           'Write the expected behavior using JSON Pointer paths and equals, contains, excludes or exists.')};
     case 'save-version':
@@ -63,7 +67,7 @@ export function dialogForm(model, state) {
         details('Draft overrides',state.draft)};
     case 'new-branch':
       return {title:'Create branch', submit:'Create branch', body:
-        input('branch-name','Branch name','','required pattern="[A-Za-z][A-Za-z0-9_\\-]{0,63}" placeholder="concise-analysis"') +
+        input('branch-name','Branch name','',identifier + ' placeholder="concise-analysis"',identifierRule) +
         select('fork-version','Base version',versions(state),state.base)};
     case 'merge':
       return {title:'Preview branch merge', submit:'Preview merge', body:

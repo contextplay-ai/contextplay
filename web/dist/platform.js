@@ -19,7 +19,7 @@ const live = document.querySelector('#announcement');
 const params = new URLSearchParams(location.search);
 const state = {
   connection:await connectWorkspace(root, params.get('project') || 'studio'),
-  route:routeFromLocation(), loading:true, menu:false, workflows:[], inventory:{}, workflow:null,
+  route:routeFromLocation(), loading:true, menu:false, workflows:[], listed:false, inventory:{}, workflow:null,
   panels:{}, guidedScope:'prompt', guidedResult:false, resultScope:null, resultEpoch:null, exampleUndo:null,
   draft:{}, saved:{}, base:'', branch:'', branchGeneration:0, dirty:false, editorDirty:false,
   simpleEntry:false, query:'battery storage', entryText:'{}', baseline:'', boundary:'', directText:'{}', budget:32, visit:1, singleVisit:false,
@@ -303,6 +303,8 @@ function initialEntry(schema) {
 
 async function loadWorkspace(preferred) {
   const loading = ++state.loadEpoch;
+  const focus = snapshotFocus();
+  state.requested = preferred;
   invalidate();
   state.error = '';
   state.loading = true;
@@ -311,6 +313,7 @@ async function loadWorkspace(preferred) {
   state.workflow = null;
   state.inventory = {};
   state.workflows = [];
+  state.listed = false;
   state.run = null;
   state.panels = {};
   state.guidedScope = 'prompt';
@@ -328,6 +331,7 @@ async function loadWorkspace(preferred) {
     const catalog = await request(connection,'/platform/workflows');
     if (loading !== state.loadEpoch) return;
     state.workflows = catalog.items ?? [];
+    state.listed = true;
     const selection = state.workflows.find(item => item.id === preferred)
       ?? state.workflows.find(item => item.id === 'research')
       ?? state.workflows[0];
@@ -384,7 +388,9 @@ async function loadWorkspace(preferred) {
   } finally {
     if (loading === state.loadEpoch) {
       state.loading = false;
-      render();
+      // The loading screen removed the control that started this load. If it is gone, continue from the page content.
+      render(document.activeElement === document.body ? focus : undefined);
+      if (focus && document.activeElement === document.body) root.querySelector('#workspace')?.focus({preventScroll:true});
       if (state.route === 'operations' && !state.operationsLoading) void refreshOperations();
     }
   }
@@ -1328,7 +1334,7 @@ async function action(target) {
     case 'reload':
       syncDraft();
       invalidate();
-      if (state.workflow) {
+      if (state.workflow && !state.loading) {
         const connection = state.connection;
         const workflow = state.workflow;
         const stamp = state.epoch;
@@ -1349,7 +1355,7 @@ async function action(target) {
         }
         render();
         announce('Workspace refreshed.');
-      } else await loadWorkspace();
+      } else await loadWorkspace(state.requested);
       break;
     case 'agent':
       selectAgent(value);
@@ -1569,7 +1575,7 @@ root.addEventListener('change',async event => {
   } catch (error) {
     if (node.id === 'selected-call') node.value = state.call;
     if (node.id === 'agent-picker') node.value = state.agent;
-    if (node.id === 'workflow-picker') node.value = state.workflow.id;
+    if (node.id === 'workflow-picker') node.value = state.workflow?.id ?? '';
     errorInWorkspace(error);
   }
 });

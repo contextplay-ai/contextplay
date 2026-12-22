@@ -11,7 +11,7 @@ const DENIALS_PER_WINDOW: u32 = 60;
 
 /// Denials are an audit record that nothing expires, so bound repeats before they are stored.
 /// Actors and codes are closed sets, and a flood of one code cannot hide another.
-// shortcut: each process counts alone and drops repeats past the ceiling, count them in PostgreSQL if exact totals matter.
+// shortcut: each process counts alone, counts a denial whose insert fails and drops repeats past the ceiling, count them in PostgreSQL if exact totals matter.
 #[derive(Default)]
 pub(super) struct Denials(Mutex<HashMap<Denial, (Instant, u32)>>);
 type Denial = (String, String, bool, &'static str);

@@ -1,3 +1,4 @@
+import {secretText} from "./replay-capture.js";
 import {SigningTrust} from "./trust.js";
 export {SigningTrust};
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -542,21 +543,7 @@ const credentials = new Set([
   "password", "secret", "cookie", "setcookie", "headers", "credentials", "clientsecret",
   "sessiontoken", "token", "reasoning", "thinking", "chainofthought", "thought", "thoughtsignature",
 ]);
-// Same credential text and reasoning-block rules as the Python capture path.
-// Python also counts U+001C to U+001F and U+0085 as whitespace, but not U+FEFF.
-const privateTextBody = /(?:Bearer[\s\x1c-\x1f\x85]+[\S\uFEFF]|sk-[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{20,})/giu;
-// Like Python's pattern: a credential counts unless an ASCII word character precedes it. A \b under /iu
-// would also treat U+017F and U+212A as letters, and regex modifiers need Node 23.
-const privateText = {test(text: string): boolean {
-  for (let from = 0; ; ) {
-    privateTextBody.lastIndex = from;
-    const found = privateTextBody.exec(text);
-    if (!found) return false;
-    if (found.index === 0 || !/[A-Za-z0-9_]/.test(text[found.index - 1]!)) return true;
-    from = found.index + 1;
-  }
-}};
-
+// Same reasoning-block rules as the Python capture path.
 function privateField(key: string, value: unknown): boolean {
   return credentials.has(key.toLowerCase().replace(/[^a-z0-9]/g, "")) ||
     (key === "type" && typeof value === "string" && /reasoning|thinking|thought|redacted/iu.test(value));
@@ -567,7 +554,7 @@ function sanitized(value: unknown, depth = 0, budget = {nodes: 4096, bytes: 6553
   if (typeof value === "string") {
     const size = Buffer.byteLength(value);
     budget.bytes -= size;
-    if (size > 8192 || budget.bytes < 0 || privateText.test(value)) {
+    if (size > 8192 || budget.bytes < 0 || secretText.test(value)) {
       throw new Error("capture string limit or credential");
     }
     return value;
@@ -602,7 +589,7 @@ function detached(value: unknown, depth: number, budget: {nodes: number; size: n
   if (typeof value === "string") {
     if ((budget.size -= value.length) < 0) throw new Error("event exceeds delivery limits");
     validString(value);
-    if (privateText.test(value)) throw new Error("credential text");
+    if (secretText.test(value)) throw new Error("credential text");
     return value;
   }
   if (value === null || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value))) return value;

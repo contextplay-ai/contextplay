@@ -13,13 +13,14 @@
 - The Rust renderer rejects an Ollama model name outside the local `model:tag` form, or one that names cloud routing, with `INVALID_INPUT`, as the SDKs already did. It also reports history errors in the same order as the SDKs. The planner sources changed, so refresh pending plans and worker attestations.
 - `PlatformAuthority.watch` in the Python and Node.js SDKs rejects an invalid `renew_within` or `renewWithin` instead of retrying forever.
 - The workflow playground shows a failure that follows a discarded draft or an observation import, and escapes generation numbers in release dialogs. Browser sign-in no longer reloads at once for a session longer than about 24 days, and shows its error screen when sign-in cannot restart.
-- The workbench shows an error when a workflow fails to load at startup instead of staying on “Loading project…”. Branch name and Case ID fields check their format in the browser again. Shortened run IDs end on a clean boundary and usage deltas are rounded like the figures beside them.
+- The workbench shows an error when a workflow fails to load at startup instead of staying on “Loading project…”. It keeps the workflow picker and the refresh button on screen, so you can retry or choose another workflow without reloading the page. Refresh is also offered when the workflow list does not load, and it retries the workflow you asked for. Keyboard focus returns to the control that started a load, or to the page content when that control is gone, and it stays on a sidebar link when the page is redrawn. Branch name and Case ID fields check their format in the browser again, by the server's rule, and state the rule beside the field. Shortened run IDs end on a clean boundary and usage deltas are rounded like the figures beside them.
 - The website landing page sets a Content-Security-Policy. Small text on the website and brand guide is at least 11 px, and the brand guide’s Index menu stays on screen on phones.
 - The registered renderer rejects a provider `style` other than `standard`, `compact` or `detailed` with `INVALID_INPUT`, in Rust and in the Node.js SDK. The Python renderer and sidecar clients return `INVALID_INPUT` for a malformed tool or output JSON Schema instead of raising `PlannerUnavailable`.
 - Node.js `Delivery` applies the Python delivery policy. It queues detached copies, rejects credential text, reasoning content, values that are not JSON and oversized events, falls back to metadata for exact events, and accepts optional event, queue and batch byte limits.
 - Node.js `ProviderReplayVault.capture` rejects repeated editable pointers and repeated source identities before the native call.
 - The Python and Node.js planner and sidecar clients reject a decision that repeats a JSON key at any depth.
 - Capture in both SDKs detects credential text placed directly after a letter outside ASCII. Python also rejects credential field names that contain such letters.
+- The Python and Node.js SDKs give the same verdict on credential text that has unusual whitespace or the letters outside ASCII that case-insensitive matching treats as `i`, `k` or `s`. Python now also detects `sk-` and `AIza` prefixes written with such letters. Node.js follows Python on whitespace: after `Bearer`, U+FEFF no longer counts as a space, and U+001C to U+001F and U+0085 no longer count as a token.
 - The Python package ships a `py.typed` marker, so type checkers use its annotations.
 - A registered workflow whose last call has several visits no longer fails with `MODEL_INCOMPLETE` when an earlier visit returns only proposed tools. The Python worker package changed, so refresh worker attestations.
 - Python replay capture treats a stream that finishes cleanly without any chunk as a complete request that can be replayed.
@@ -35,11 +36,11 @@
 - Platform dataset, experiment, optimize, version, workflow registration, transition and resolve requests now reject unknown fields with `INVALID_INPUT` and name the allowed fields, so a misspelled `holdout`, `repeats` or `max_calls` can no longer be ignored. Studies already queued before an upgrade still run.
 - Unknown top-level keys in `config.yaml` stop startup with a `CONFIG_ERROR` that names the key. Remove any stray keys before upgrading.
 - `replay --dry-run` and `replays:plan` apply the same worker input limit as execution.
-- `contextplay calls --run` returns every call of the run, in turn order, not only those among the 50 newest calls.
+- `contextplay calls --run` returns every call of the run, in turn order, not only those among the 50 newest calls. A run ID with characters other than ASCII letters, digits and `-_:.@`, or one that is only `.` or `..`, is still searched among the 50 newest calls.
 - `--remote` and `CONTEXTPLAY_URL` reject a URL with a path, query or fragment instead of ignoring it.
-- Read-only commands, drafts, versions, cases and prompt-scope replay no longer need the Python worker in `.venv`.
+- The `workspace`, `calls`, `draft`, `version` and `case` commands and `replay` in `inspect`, `call`, `prompt` or `rebuild` mode no longer need the Python worker in `.venv`. Neither does `api` without a file, unless the endpoint starts with `platform/`.
 - The local server without sign-in rejects requests whose `Host` is not `localhost` or a loopback address with `403 HOST_DENIED`. Reach it by one of those names.
-- `contextplay serve` sends a Content-Security-Policy that limits the workbench to its own origin and the configured sign-in token endpoint.
+- `contextplay serve` sends a Content-Security-Policy that limits the workbench to its own origin and the configured sign-in token endpoint. When the token endpoint is an IPv6 address, the policy allows any HTTPS host instead, because a policy cannot name an IPv6 address. The same applies to a host name with an underscore, a trailing dot or another character that browsers do not all accept in a policy.
 
 - The website footer opens the ContextPlay brand guide, which illustrates how model context changes across replay scopes and includes a downloadable kit of logos, fonts and design tokens.
 

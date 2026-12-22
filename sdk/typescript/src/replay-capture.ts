@@ -42,19 +42,9 @@ const externalFields = new Set([
   "file_url", "vector_store_ids", "remote_server_url", "mcp_server_url", "url", "uri",
 ]);
 const labelPattern = /^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$/u;
-// Python also counts U+001C to U+001F and U+0085 as whitespace, but not U+FEFF.
-const secretTextBody = /(?:Bearer[\s\x1c-\x1f\x85]+[\S\uFEFF]|sk-[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{20,})/giu;
-// Like Python's pattern: a credential counts unless an ASCII word character precedes it. A \b under /iu
-// would also treat U+017F and U+212A as letters, and regex modifiers need Node 23.
-const secretText = {test(text: string): boolean {
-  for (let from = 0; ; ) {
-    secretTextBody.lastIndex = from;
-    const found = secretTextBody.exec(text);
-    if (!found) return false;
-    if (found.index === 0 || !/[A-Za-z0-9_]/.test(text[found.index - 1]!)) return true;
-    from = found.index + 1;
-  }
-}};
+// Same verdicts as PRIVATE_TEXT in Python: its whitespace set, and the letters U+0130, U+0131, U+017F and U+212A that
+// re.I folds to ASCII. Without the u flag, /i folds ASCII only. Fixed-length tails keep the scan linear.
+export const secretText = /(?<![a-z0-9_])(?:bearer[\t-\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+[^\t-\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]|[s\u017f][k\u212a]-[a-z0-9_\-\u0130\u0131\u017f\u212a]{12}|a[i\u0130\u0131]za[a-z0-9_\-\u0130\u0131\u017f\u212a]{20})/i;
 const isRecord = (value: unknown): value is Json => typeof value === "object" && value !== null &&
   [null, Object.prototype].includes(Object.getPrototypeOf(value));
 const id = (value: unknown): string | undefined =>

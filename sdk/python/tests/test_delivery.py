@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import AsyncIterator
 from pathlib import Path
 from threading import Event
@@ -14,6 +15,8 @@ from contextplay import CaptureUnavailable, Delivery, DeliveryPolicy, Lab
 from contextplay.delivery import encode
 from contextplay.integrations import InstrumentedClient, Observer
 from contextplay.replay_capture import ReplayDenied, safe_copy
+
+PRIVATE_TEXT_CASES = json.loads((Path(__file__).parents[2] / "fixtures/private-text.json").read_text())
 
 
 def packet(identifier: str, *, body: str | None = None, state: str = "complete") -> dict[str, Any]:
@@ -192,3 +195,16 @@ def test_credential_markers_inside_ascii_words_remain_text() -> None:
     value = {"body": "task-management_overview and forbearer notes", "tokenizer": "日本"}
     assert encode({"id": "one", **value}, 65536) is not None
     assert safe_copy(value) == value
+
+
+@pytest.mark.parametrize(("text", "private"), [
+    (text, verdict == "private") for verdict, texts in PRIVATE_TEXT_CASES.items() for text in texts
+], ids=ascii)
+def test_private_text_matches_the_shared_cases(text: str, private: bool) -> None:
+    """Give the verdicts of the Node.js SDK in both capture paths."""
+    assert (encode({"id": "one", "body": text}, 65536) is None) is private
+    if private:
+        with pytest.raises(ReplayDenied):
+            safe_copy({"body": text})
+    else:
+        assert safe_copy({"body": text}) == {"body": text}

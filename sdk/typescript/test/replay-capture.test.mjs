@@ -97,3 +97,27 @@ test("shared capture fixture retains native tool links, explicit null and Unicod
   fixture.request.messages[2].tool_call_id = "missing";
   assert.throws(() => normalizeCapturedRequest(fixture.request), /unique preceding call/);
 });
+
+test("credential text matches the shared Python cases", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const cases = JSON.parse(await readFile(new URL("../../fixtures/private-text.json", import.meta.url), "utf8"));
+  const vault = new ProviderReplayVault(() => 100);
+  const grant = vault.authorize("author", "local", "run", ["capture", "inspect"], []);
+  for (const [verdict, texts] of Object.entries(cases)) for (const [index, user] of texts.entries()) {
+    const invocationId = `${verdict}-${index}`;
+    await vault.capture(grant, { invocationId }, { ...request, user }, async () => ({ model: "fixture" }));
+    assert.equal(vault.inspect(vault.captureId(grant, invocationId), grant).fidelity,
+      verdict === "private" ? "opaque" : "complete", JSON.stringify(user));
+  }
+});
+
+test("repeated credential prefixes are scanned in linear time", async () => {
+  const vault = new ProviderReplayVault(() => 100);
+  const grant = vault.authorize("author", "local", "run", ["capture"], []);
+  const messages = Array(7).fill({ role: "user", content: "ask-".repeat(2_000) });
+  const started = performance.now();
+  for (let index = 0; index < 50; index++) {
+    await vault.capture(grant, { invocationId: `run-${index}` }, { ...request, messages }, async () => ({ model: "fixture" }));
+  }
+  assert.ok(performance.now() - started < 1000);
+});
