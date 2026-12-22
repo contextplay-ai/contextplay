@@ -75,11 +75,18 @@ def verify(root: Path) -> None:
             assert expected == (Path(__file__).resolve().parents[1] / "web/dist" / file).read_bytes()
     assert mark == (root / "docs/mark.svg").read_bytes()
     assert mark == (Path(__file__).resolve().parents[1] / "docs/site/mark.svg").read_bytes()
+    for page in ("index", "start/first-replay", "quickstarts/python", "quickstarts/langgraph",
+                 "gallery/index", "playbook/index", "reference/glossary", "reference/troubleshooting"):
+        assert root / "learn" / f"{page}.html" in pages, page
+    assert "../../learn/start/first-replay.html" in pages[root / "docs/handbook/start-here.html"].links
+    assert "./learn/" in pages[root / "index.html"].links
     assert "install" in pages[root / "docs/index.html"].ids
     assert "guide-filter" in pages[root / "docs/handbook/index.html"].ids
     errors = []
     for path, page in pages.items():
         assert "language-mermaid" not in path.read_text(), path
+        assert not any(link.split("#")[0].endswith(".md") for link in page.links
+                       if not link.startswith("http")), path
         for link in page.links:
             parts = urlsplit(link)
             if parts.scheme in {"https", "http", "mailto"}:
