@@ -21,6 +21,10 @@ main img[src$=".svg"] {
   padding: 10px; background: white; border: 1px solid var(--line); border-radius: 12px;
   cursor: zoom-in;
 }
+main img[src$=".png"] {
+  display: block; max-width: 100%; height: auto; margin: 20px auto;
+  border: 1px solid var(--line); border-radius: 12px;
+}
 @media print { main img { break-inside: avoid; max-height: 90vh; } }
 
 .catalog-search label { display: block; margin-bottom: 5px; font-size: .85rem; font-weight: 700; }

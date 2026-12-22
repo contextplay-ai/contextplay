@@ -86,6 +86,13 @@ def build(output: Path) -> None:
         if not re.fullmatch(r"[a-z][a-z0-9-]+", name) or path.is_symlink():
             raise ValueError("Invalid diagram path")
         shutil.copyfile(path, handbook / "diagrams" / path.name)
+    screenshots = docs / "screenshots"
+    if screenshots.is_dir() and not screenshots.is_symlink():
+        (handbook / "screenshots").mkdir()
+        for path in sorted(screenshots.glob("*.png")):
+            if not re.fullmatch(r"[a-z][a-z0-9-]+\.png", path.name) or path.is_symlink():
+                raise ValueError("Invalid screenshot path")
+            shutil.copyfile(path, handbook / "screenshots" / path.name)
     articles = {"index" if p.stem == "README" else p.stem: render(p) for p in guides}
     catalog = "".join(f'<li><a href="{slug}.html">{escape(title)}</a></li>'
                       for slug, (title, _) in sorted(articles.items(), key=lambda row: row[1][0].lower())
