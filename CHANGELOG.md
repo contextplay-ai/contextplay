@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The local cell-loss benchmark establishes the witnessed receipt before warm traffic and withholds the reply until source loss. It preserves the batch key across confirmed backpressure retries and verifies the recovered release before switching traffic.
+- The published handbook includes PNG screenshots from the handbook's `screenshots` directory and scales them to the page width.
 - Slides Studio identifies a missing Topic before testing a title, focuses the field and links it to the error for assistive technology.
 
 - The website footer opens the ContextPlay brand guide, which illustrates how model context changes across replay scopes and includes a downloadable kit of logos, fonts and design tokens.
