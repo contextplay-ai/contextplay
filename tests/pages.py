@@ -80,7 +80,10 @@ def verify(root: Path) -> None:
         assert root / "learn" / f"{page}.html" in pages, page
     assert "../../learn/start/first-replay.html" in pages[root / "docs/handbook/start-here.html"].links
     assert "./learn/" in pages[root / "index.html"].links
-    assert "install" in pages[root / "docs/index.html"].ids
+    assert "walkthrough" in pages[root / "docs/index.html"].ids
+    assert "../learn/" in pages[root / "docs/index.html"].links
+    for shelf in ("do", "look-up", "advanced-reference", "your-own-app"):
+        assert root / "docs/handbook" / f"{shelf}.html" in pages, shelf
     assert "guide-filter" in pages[root / "docs/handbook/index.html"].ids
     errors = []
     for path, page in pages.items():
