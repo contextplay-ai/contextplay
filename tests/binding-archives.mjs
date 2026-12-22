@@ -39,6 +39,12 @@ export async function checkArchives({api,decision,action,request,queue,getJob,ru
     while (!ready() && poller.exitCode===null && Date.now()<deadline) await sleep(40);
     assert.ok(ready(),"Worker did not start");
     assert.ok(poller.kill("SIGSTOP"));
+    // A stop inside a claim would keep the queue row locked. Resume and stop again until every session is idle.
+    const busy = ()=>sql("SELECT count(*) FROM pg_stat_activity WHERE usename='archive_poller' AND state<>'idle'")!=="0";
+    for (let tries=0; busy(); tries++) {
+      assert.ok(tries<50,"Worker never paused between claims");
+      poller.kill("SIGCONT"); await sleep(5); poller.kill("SIGSTOP");
+    }
     stranded = await queue("runs",run(await api("plans",prompt)));
     settings.governance = {enabled:true,binding_archives:true,epoch:2,replaces:hashes()};
     await start();

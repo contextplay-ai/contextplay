@@ -695,6 +695,13 @@ fixture: try {
   while (!pollerReady() && poller.exitCode === null && Date.now() < readyUntil) await sleep(40);
   assert.ok(pollerReady(), "Original worker did not reach the queue poll: " + pollerLog);
   assert.ok(poller.kill("SIGSTOP"));
+  // A stop inside a claim would keep the queue row locked. Resume and stop again until every session is idle.
+  const pollerBusy = () => run("psql", "-XAt", "-v", "ON_ERROR_STOP=1", env.CONTEXTPLAY_DB_URL,
+    "-c", "SELECT count(*) FROM pg_stat_activity WHERE usename='governance_poller' AND state<>'idle'").trim() !== "0";
+  for (let tries = 0; pollerBusy(); tries++) {
+    assert.ok(tries < 50, "Original worker never paused between claims: " + pollerLog);
+    poller.kill("SIGCONT"); await sleep(5); poller.kill("SIGSTOP");
+  }
   const pollingStudy = {operation: "optimize", request: study({
     path: "/analysis/analyze/system_prompt", values: ["Acknowledge assumptions in the polling fixture."],
   })};
