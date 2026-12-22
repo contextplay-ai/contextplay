@@ -33,7 +33,7 @@ def sources() -> list[Path]:
                 raise ValueError(f"Review unexpected path {item}")
             if path.is_dir():
                 continue
-            if item.parent == Path("website/brand") and item.suffix == ".png":
+            if item.parent in {Path("website/brand"), Path("docs/screenshots")} and item.suffix == ".png":
                 paths.append(item)
                 continue
             if item.parent in {Path("website/brand"), Path("docs/site/fonts"), Path("web/dist")} and item.suffix == ".woff2":
