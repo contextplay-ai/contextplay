@@ -69,7 +69,11 @@ def check(site: Path) -> None:
                         for guide in guides:
                             assert page.goto(base + guide).ok
                             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, guide)
-                            for item in page.locator("main img").all():
+                            for item in page.locator('main img[src$=".png"]').all():
+                                # Screenshots scale to the page and are not linked to a full-size view.
+                                assert item.evaluate("""img => img.complete && img.alt && img.naturalWidth > 0 &&
+                                  img.height > 0 && img.width <= innerWidth"""), (width, guide)
+                            for item in page.locator('main img[src$=".svg"]').all():
                                 assert item.evaluate("""img => img.complete && img.alt && img.naturalWidth > 0 &&
                                   img.height > 0 && img.width <= innerWidth && img.parentElement.href === img.src""")
                                 seen.add(Path(item.get_attribute("src")).name)
@@ -79,7 +83,7 @@ def check(site: Path) -> None:
                     # The header logo appears even on pages without diagrams.
                     assert diagram_page is not None
                     assert page.goto(base + diagram_page).ok
-                    page.locator("main img").first.click()
+                    page.locator('main img[src$=".svg"]').first.click()
                     page.locator("svg").wait_for()
                     with browser.new_context(java_script_enabled=False) as vector_context:
                         vector_context.route("http**://**", lambda route: route.abort())
