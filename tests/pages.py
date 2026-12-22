@@ -80,7 +80,8 @@ def verify(root: Path) -> None:
         assert root / "learn" / f"{page}.html" in pages, page
     assert "../../learn/start/first-replay.html" in pages[root / "docs/handbook/start-here.html"].links
     assert "./learn/" in pages[root / "index.html"].links
-    assert "walkthrough" in pages[root / "docs/index.html"].ids
+    # Published links still point at docs/#install, so the lesson keeps that anchor.
+    assert {"install", "walkthrough"} <= set(pages[root / "docs/index.html"].ids)
     assert "../learn/" in pages[root / "docs/index.html"].links
     for shelf in ("do", "look-up", "advanced-reference", "your-own-app"):
         assert root / "docs/handbook" / f"{shelf}.html" in pages, shelf
