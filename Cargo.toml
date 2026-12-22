@@ -29,7 +29,7 @@ serde_json = { version = "1", features = ["raw_value"] }
 serde_yaml = "0.9"
 sha2 = "0.10"
 tokio = { version = "1", features = ["full"] }
-tower-http = { version = "0.6", features = ["fs"] }
+tower-http = { version = "0.7", features = ["fs"] }
 uuid = { version = "1", features = ["v4", "serde"] }
 anyhow = "1"
 ed25519-dalek = "3"
