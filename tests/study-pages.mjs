@@ -30,8 +30,10 @@ delete env.CONTEXTPLAY_URL;
 const run = (file, ...args) => execFileSync(file, args, {
   env, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], timeout: 60000,
 });
-const sql = query => run("psql", "-XAt", "-v", "ON_ERROR_STOP=1",
-  env.CONTEXTPLAY_DB_URL, "-c", query).trim();
+// The statement goes on standard input: Linux allows one argument 128 KiB, and a checkpoint is larger.
+const sql = query => execFileSync("psql", ["-XAt", "-v", "ON_ERROR_STOP=1", env.CONTEXTPLAY_DB_URL], {
+  env, encoding: "utf8", input: query, stdio: ["pipe", "pipe", "inherit"], timeout: 60000,
+}).trim();
 const workerArgs = ["--config", config, "worker", "--team", team, "--once"];
 const work = () => run(bin, ...workerArgs);
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
