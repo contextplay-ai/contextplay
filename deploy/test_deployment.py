@@ -126,12 +126,16 @@ class DeploymentTests(unittest.TestCase):
             for secret in (state / "secrets").iterdir():
                 self.assertNotIn(secret.read_text().strip(), output)
             services = json.loads(output)["services"]
+            # Compose versions differ on whether a false bind option is printed, so it is read from the overlay.
+            overlay = yaml.safe_load((DEPLOY / "compose.collector.yaml").read_text())
+            self.assertIs(overlay["x-split-policy"]["bind"]["create_host_path"], False)
             for name in ("api", "runner", "collector", "backup"):
+                self.assertEqual(overlay["services"][name]["volumes"], [overlay["x-split-policy"]])
                 mounts = {mount["target"]: mount for mount in services[name]["volumes"]}
                 policy_mount = mounts["/run/contextplay/team.yaml"]
                 self.assertEqual(policy_mount["source"], str(generated))
                 self.assertTrue(policy_mount["read_only"])
-                self.assertFalse(policy_mount["bind"]["create_host_path"])
+                self.assertIsNot(policy_mount.get("bind", {}).get("create_host_path"), True)
                 self.assertEqual(mounts["/var/lib/contextplay"]["source"], "objects")
                 self.assertEqual(mounts["/run/cp-pg"]["source"], "pg_socket")
 
