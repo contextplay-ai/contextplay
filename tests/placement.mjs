@@ -76,7 +76,7 @@ function team(name, settings) {
   writeFileSync(file, JSON.stringify(settings));
   return file;
 }
-async function install(name, settings, envelopes, expected = true) {
+async function install(name, settings, envelopes, refusal) {
   const file = team(name, settings);
   writeFileSync(join(root, routes), JSON.stringify(envelopes));
   let result;
@@ -87,9 +87,12 @@ async function install(name, settings, envelopes, expected = true) {
     await sleep(40);
   }
   assert.doesNotMatch(result.stderr, /Placement scope is busy/, "Signed installation never acquired its scope lock");
-  if (expected) assert.equal(result.status, 0, result.stderr);
-  else assert.ok(result.status > 0, "Invalid placement was installed: " + name);
-  return expected ? JSON.parse(result.stdout) : undefined;
+  if (!refusal) assert.equal(result.status, 0, result.stderr);
+  else {
+    assert.ok(result.status > 0, "Invalid placement was installed: " + name);
+    assert.match(result.stderr, refusal, name);
+  }
+  return refusal ? undefined : JSON.parse(result.stdout);
 }
 
 async function eventually(predicate, message) {
@@ -101,7 +104,7 @@ async function eventually(predicate, message) {
   assert.fail(message);
 }
 
-async function start(mode, tag, settings, expected = true) {
+async function start(mode, tag, settings, refusal) {
   const file = team(tag, settings);
   const child = spawn(bin, [mode, "--team", file, "--listen", "127.0.0.1:0"],
     {env, stdio: ["ignore", "ignore", "pipe"]});
@@ -111,9 +114,9 @@ async function start(mode, tag, settings, expected = true) {
   await eventually(() => /http:\/\/127\.0\.0\.1:\d+/.test(log) || child.exitCode !== null,
     "Server did not start: " + tag);
   const url = log.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
-  if (!expected) {
+  if (refusal) {
     assert.ok(!url && child.exitCode > 0, "Stale listener started: " + tag);
-    assert.match(log, /placement/i);
+    assert.match(log, refusal, tag);
     return null;
   }
   assert.ok(url, log);
@@ -199,23 +202,23 @@ try {
   const a = place("a");
   const onlyA = place("a", [tenants[0]]);
   const b = place("b", [tenants[0]]);
-  await install("bad-signature", onlyA, [signRoute(route("sandbox", "a", 1, "active"), rogue.privateKey)], false);
+  await install("bad-signature", onlyA, [signRoute(route("sandbox", "a", 1, "active"), rogue.privateKey)], /Invalid placement signature/);
   await install("changed-body", onlyA, [{
     ...signedA,
     payload: Buffer.from(JSON.stringify(route("sandbox", "a", 1, "active", null, {expires_at: epochTime + 1199}))).toString("base64"),
-  }], false);
+  }], /Invalid placement signature/);
   await install("wrong-region", onlyA, [signRoute(route("sandbox", "a", 1, "active", null,
-    {region: "outside", legal_regions: ["outside"]}))], false);
+    {region: "outside", legal_regions: ["outside"]}))], /not current for the configured authority/);
   await install("expired-initial", onlyA, [signRoute(route("sandbox", "a", 1, "active", null,
-    {expires_at: unix() - 1}))], false);
+    {expires_at: unix() - 1}))], /not current for the configured authority/);
   assert.deepEqual(await api(legacy, workflow + "/graphs/original"), graph);
   assert.equal(object(), originalObject);
 
   await install("enroll", a, [signedA, signedSecond]);
   await expectFence(legacy, workflow);
   await expectFence(legacyCapture, capture, {body: notice, id: receipt});
-  await start("serve", "removed-settings", baseConfig, false);
-  await start("collect", "removed-collector-settings", baseConfig, false);
+  await start("serve", "removed-settings", baseConfig, /settings are required for an enrolled scope/);
+  await start("collect", "removed-collector-settings", baseConfig, /settings are required for an enrolled scope/);
   // The signed input file belongs only to the installer.
   renameSync(join(root, routes), join(root, "installed-routes.json"));
   const old = await start("serve", "active-a", a);
@@ -225,9 +228,9 @@ try {
   assert.deepEqual(await api(oldCapture, capture, {body: notice, id: receipt}), original);
 
   const direct = signRoute(route("sandbox", "b", 2, "active", digest(signedA)));
-  await install("no-direct-move", b, [direct], false);
+  await install("no-direct-move", b, [direct], /require a frozen predecessor/);
   const wrongPrevious = signRoute(route("sandbox", "a", 2, "frozen", "0".repeat(64)));
-  await install("wrong-predecessor", onlyA, [wrongPrevious], false);
+  await install("wrong-predecessor", onlyA, [wrongPrevious], /must link the next epoch/);
   // Keep the sandbox job behind a durable quota until after placement
   // moves. Prove the existing worker reached its poll loop with a peer job.
   sql(`INSERT INTO cp_queue_charges(id,scope,reserved) VALUES('placement-test-quota',${projectScope},4)`);
@@ -252,7 +255,7 @@ try {
   const frozenPayload = route("sandbox", "a", 2, "frozen", digest(signedA));
   const roguePublic = rogue.publicKey.export({format: "der", type: "spki"}).subarray(-32).toString("base64");
   await install("wrong-pinned-operator-key", {...onlyA, placement: {...onlyA.placement, public_key: roguePublic}},
-    [signRoute(frozenPayload, rogue.privateKey)], false);
+    [signRoute(frozenPayload, rogue.privateKey)], /authority or key differs from the enrolled binding/);
   const frozen = signRoute(frozenPayload);
   await install("freeze", onlyA, [frozen]);
   await expectFence(old, workflow + "/graphs/original");
@@ -266,38 +269,38 @@ try {
   assert.doesNotMatch(remainingProgress, /"state":"(?:running|complete)"/);
   assert.ok(await api(old, workflow + "/graphs/peer-original", {actor: "second"}));
   assert.equal((await api(oldCapture, capture, {actor: "second", body: observation("peer-during-freeze")})).accepted, 1);
-  await start("serve", "frozen-a", onlyA, false);
-  await start("serve", "premature-b", b, false);
+  await start("serve", "frozen-a", onlyA, /not active for this cell and region/);
+  await start("serve", "premature-b", b, /not active for this cell and region/);
 
   const activated = signRoute(route("sandbox", "b", 3, "active", digest(frozen)));
   await install("cross-region-transfer", {...b, region: "outside"}, [signRoute(
     route("sandbox", "b", 3, "active", digest(frozen), {region: "outside", legal_regions: [region, "outside"]}),
-  )], false);
+  )], /must link the next epoch/);
   mkdirSync(isolated);
-  await install("wrong-object-volume", place("b", [tenants[0]], isolated), [activated], false);
+  await install("wrong-object-volume", place("b", [tenants[0]], isolated), [activated], /authenticate state for placement activation/);
   const activatedStatus = (await install("activate-b", b, [activated])).routes[0];
   assert.equal(activatedStatus.changed, true);
   assert.equal(activatedStatus.payload_sha256, digest(activated));
   assert.deepEqual((await install("exact-installer-retry", b, [activated])).routes[0], {...activatedStatus, changed: false});
-  await install("replayed-epoch", onlyA, [signedA], false);
+  await install("replayed-epoch", onlyA, [signedA], /must link the next epoch/);
 
   sql(`CREATE TABLE saved_test_anchor AS SELECT * FROM cp_placement_anchors WHERE scope=${projectScope}`);
   try {
     sql(`UPDATE cp_placement_anchors SET epoch=1,payload_sha256='${digest(signedA)}'
       WHERE scope=${projectScope}`);
-    await start("serve", "rewound-anchor-a", onlyA, false);
+    await start("serve", "rewound-anchor-a", onlyA, /anchor does not match/);
     sql(`DELETE FROM cp_placement_anchors WHERE scope=${projectScope}`);
     assert.equal(sql(`SELECT count(*) FROM cp_placement_history WHERE scope=${projectScope}`), "3");
-    await start("serve", "missing-anchor-unconfigured", {...baseConfig, tenants:[tenants[0]]}, false);
+    await start("serve", "missing-anchor-unconfigured", {...baseConfig, tenants:[tenants[0]]}, /anchor does not match/);
   } finally {
     sql(`DELETE FROM cp_placement_anchors WHERE scope=${projectScope};
       INSERT INTO cp_placement_anchors SELECT * FROM saved_test_anchor;
       DROP TABLE saved_test_anchor`);
   }
-  await start("serve", "stale-a", a, false);
-  await start("collect", "stale-a-collector", a, false);
-  await start("serve", "active-b-wrong-volume", place("b", [tenants[0]], isolated), false);
-  await start("collect", "active-b-collector-wrong-volume", place("b", [tenants[0]], isolated), false);
+  await start("serve", "stale-a", a, /not active for this cell and region/);
+  await start("collect", "stale-a-collector", a, /not active for this cell and region/);
+  await start("serve", "active-b-wrong-volume", place("b", [tenants[0]], isolated), /authenticate state on the startup placement volume/);
+  await start("collect", "active-b-collector-wrong-volume", place("b", [tenants[0]], isolated), /authenticate state on the startup placement volume/);
   const current = await start("serve", "active-b", b);
   const currentCapture = await start("collect", "active-b-collector", b);
   await expectFence(old, workflow);
@@ -406,7 +409,7 @@ try {
   assert.equal(sql(`SELECT count(*) FROM cp_requests WHERE request_key='job-${expiringJob.id}'`), "0");
   assert.equal(object(), beforeExpiry);
   await expectFence(expiring, capture, {body: observation("after-expiry")});
-  await start("collect", "expired-restart", b, false);
+  await start("collect", "expired-restart", b, /not active for this cell and region/);
   assert.equal((await api(expiring, capture, {actor: "second", body: observation("peer-after-expiry")})).accepted, 1);
 
   // Keep this exact autoscaling process alive through another handoff.

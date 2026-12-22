@@ -304,6 +304,8 @@ def verify_browser(browser: Browser, issuer: Issuer) -> None:
                 expect(page.get_by_role(
                     "heading", name="Sign in to your workspace", exact=True,
                 )).not_to_be_attached()
+                # The startup load replaces the page, which can swallow a click.
+                expect(page.get_by_text(re.compile("^Loading"))).not_to_be_attached(timeout=15_000)
                 sign_out = page.get_by_role("button", name="Sign out", exact=True)
                 if not sign_out.is_visible():
                     toggle = page.get_by_role("button", name="Toggle navigation", exact=True)
@@ -341,6 +343,35 @@ def verify_browser(browser: Browser, issuer: Issuer) -> None:
     assert not nonlocal_origins, nonlocal_origins
 
 
+def verify_session_edges(browser: Browser, issuer: Issuer) -> None:
+    """Report a failed sign-in restart and keep a session longer than the browser timer limit."""
+    def far_expiry(route: Route) -> None:
+        """Extend only the expiry that the workbench reads."""
+        # 30 days overflows a 32-bit millisecond timer to a negative delay. 60 days would wrap to a positive one.
+        response = route.fetch()
+        route.fulfill(response=response, json={**response.json(), "expires_at": int(time.time()) + 30 * 86_400})
+
+    with browser.new_context(viewport={"width": 1440, "height": 940}) as context:
+        page = context.new_page()
+        page_errors: list[str] = []
+        page.on("pageerror", lambda error: page_errors.append(str(error)))
+        page.goto(issuer.workbench_origin)
+        page.evaluate("() => { window.open = () => null; }")
+        page.get_by_role("button", name="Sign in with organization", exact=True).click()
+        page.evaluate("""() => {
+            crypto.subtle.digest = () => Promise.reject(new Error('Synthetic digest failure'));
+        }""")
+        page.get_by_role("button", name="Cancel", exact=True).click()
+        expect(page.get_by_role("heading", name="Sign-in unavailable", exact=True)).to_be_visible()
+
+        page.route("**/v1/auth/session", far_expiry)
+        page.get_by_role("button", name="Reload", exact=True).click()
+        sign_in(page)
+        expect(page.locator("#workflow-picker")).to_be_visible(timeout=15_000)
+        expect(page.get_by_role("button", name="Sign out", exact=True)).to_be_visible()
+        assert not page_errors, page_errors
+
+
 def main() -> None:
     """Run the federation browser matrix on Chromium and WebKit."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
@@ -349,6 +380,7 @@ def main() -> None:
         for engine in (playwright.chromium, playwright.webkit):
             with engine.launch() as browser:
                 verify_browser(browser, issuer)
+                verify_session_edges(browser, issuer)
             logger.info(
                 "%s: organization sign-in and sign-out on phone, tablet and desktop, "
                 "PKCE, wrong-issuer rejection, and API-only browser denial passed",

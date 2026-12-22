@@ -541,6 +541,8 @@ class PlatformAuthority:
         """Run an opt-in background loop until the stop event or workflow erasure."""
         if not math.isfinite(interval_seconds) or interval_seconds <= 0:
             raise ValueError("interval_seconds must be positive")
+        if not math.isfinite(renew_within) or renew_within < 0:
+            raise ValueError("renew_within must be nonnegative")
         while not stop.is_set():
             try:
                 if await self.sync_invalidations(fetch_notices,fetch_pin,renew_within=renew_within) is None:

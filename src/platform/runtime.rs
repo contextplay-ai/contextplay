@@ -443,26 +443,24 @@ pub(super) fn check_matrix(
 }
 
 pub(super) fn create_plan(store: &Store, input: Value) -> Result<Value> {
-    let permitted = [
-        "candidate",
-        "edit_scope",
-        "baseline",
-        "input",
-        "scope",
-        "target",
-        "call",
-        "binding",
-        "visit",
-        "boundary_run",
-        "direct_upstream",
-        "max_calls",
-    ];
-    if input
-        .as_object()
-        .is_none_or(|body| body.keys().any(|key| !permitted.contains(&key.as_str())))
-    {
-        return Err(invalid("Unknown plan request field"));
-    }
+    known_fields(
+        &input,
+        "plan request",
+        &[
+            "candidate",
+            "edit_scope",
+            "baseline",
+            "input",
+            "scope",
+            "target",
+            "call",
+            "binding",
+            "visit",
+            "boundary_run",
+            "direct_upstream",
+            "max_calls",
+        ],
+    )?;
 
     for field in ["baseline", "target", "call", "boundary_run"] {
         if input.get(field).is_some_and(|value| !value.is_null()) {

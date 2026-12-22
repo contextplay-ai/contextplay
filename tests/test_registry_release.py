@@ -73,6 +73,28 @@ def test_sealed_inventory_requires_exact_event_and_regular_files(tmp_path: Path,
         artifacts.verify(directory, VERSION)
 
 
+def test_github_token_reaches_only_the_github_api(monkeypatch: pytest.MonkeyPatch) -> None:
+    urls = {"https://api.github.com/repos/contextplay-ai/contextplay/releases/19": "Bearer synthetic-token",
+            "https://registry.npmjs.org/contextplay/0.1.0": None,
+            "https://api.github.com.example/releases/19": None}
+    with patch.object(artifacts, "build_opener") as opener:
+        send = opener.return_value.open
+        send.return_value.__enter__.return_value.read.return_value = b"{}"
+        for token in ("synthetic-token", "", None):
+            if token is None:
+                monkeypatch.delenv("GH_TOKEN")
+            else:
+                monkeypatch.setenv("GH_TOKEN", token)
+            for url, authorization in urls.items():
+                assert artifacts.api(url) == {}
+                assert send.call_args.args[0].get_header("Authorization") == (authorization if token else None)
+        monkeypatch.setenv("GH_TOKEN", "synthetic-token")
+        send.side_effect = artifacts.HTTPError(next(iter(urls)), 403, "rate limited", None, None)
+        with pytest.raises(RuntimeError, match="HTTP 403") as failure:
+            artifacts.api(next(iter(urls)))
+        assert "synthetic-token" not in str(failure.value)
+
+
 def test_crates_wire_keeps_checked_archive_bytes(tmp_path: Path) -> None:
     archive = tmp_path / "contextplay-0.1.0.crate"
     with tarfile.open(archive, "w:gz") as bundle:

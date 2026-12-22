@@ -7,7 +7,9 @@ use anyhow::{Context, Result, bail, ensure};
 use axum::{
     Router,
     body::{Body, to_bytes},
-    http::Request,
+    http::{HeaderValue, Request, StatusCode, header, uri::Authority},
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
 };
 use clap::{Parser, Subcommand, ValueEnum};
 use contextplay::{Config, Service};
@@ -15,7 +17,7 @@ use serde_json::{Value, json};
 use std::{
     fs,
     io::Read,
-    net::SocketAddr,
+    net::{IpAddr, SocketAddr},
     path::{Path, PathBuf},
     process::ExitCode,
 };
@@ -203,9 +205,36 @@ fn read(path: &Path) -> Result<String> {
     }
 }
 
+/// Whether a run ID can be a path segment on the local and the team route.
+fn addressable(run: &str) -> bool {
+    !matches!(run, "" | "." | "..")
+        && run
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-_:.@".contains(c))
+}
+
+/// Whether a local command can start the Python worker, directly or through a project route.
+fn uses_worker(cmd: &Command) -> bool {
+    match cmd {
+        Command::Workspace
+        | Command::Calls { .. }
+        | Command::Draft { .. }
+        | Command::Version { .. }
+        | Command::Case { .. } => false,
+        Command::Replay { mode, .. } => {
+            matches!(mode, Scope::Workflow | Scope::Node | Scope::Branch)
+        }
+        Command::Api { endpoint, file } => file.is_some() || endpoint.starts_with("platform/"),
+        _ => true,
+    }
+}
+
 fn build_request(cmd: &Command) -> Result<(String, Option<Value>)> {
     let (path, mut body) = match cmd {
         Command::Platform(action) => return action.request(),
+        Command::Calls { run: Some(run), .. } if addressable(run) => {
+            return Ok((format!("runs/{run}/calls"), None));
+        }
         Command::Workspace | Command::Calls { .. } => ("workspace", None),
         Command::Replay {
             invocation,
@@ -324,6 +353,76 @@ fn build_request(cmd: &Command) -> Result<(String, Option<Value>)> {
     Ok((path.into(), body))
 }
 
+/// Keep the status and text of a non-JSON rejection, such as a body limit or query error.
+fn response_json(status: reqwest::StatusCode, bytes: &[u8]) -> Result<Value> {
+    match serde_json::from_slice(bytes) {
+        Ok(value) => Ok(value),
+        Err(_) if !status.is_success() => Ok(json!({
+            "code":"HTTP_ERROR","status":status.as_u16(),
+            "message":String::from_utf8_lossy(bytes).chars().take(4096).collect::<String>(),
+        })),
+        Err(error) => Err(error).context("Expected a JSON project response"),
+    }
+}
+
+/// Refuse a name that DNS rebinding could point at the unauthenticated loopback listener.
+async fn require_loopback_host(request: Request<Body>, next: Next) -> Response {
+    let host = request.uri().authority().cloned().or_else(|| {
+        let value = request.headers().get(header::HOST)?.to_str().ok()?;
+        value.parse::<Authority>().ok()
+    });
+    let local = host.is_some_and(|authority| {
+        let name = authority.host().trim_matches(['[', ']']);
+        name.eq_ignore_ascii_case("localhost")
+            || name.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
+    });
+    if local {
+        return next.run(request).await;
+    }
+    let mut response = contextplay::Error {
+        code: "HOST_DENIED",
+        message: "Open the local server as localhost or its loopback address".into(),
+    }
+    .into_response();
+    *response.status_mut() = StatusCode::FORBIDDEN;
+    response
+}
+
+/// Limit workbench pages to their own origin and the registered sign-in token endpoint.
+async fn with_page_policy(app: Router) -> Result<Router> {
+    let request = Request::builder()
+        .uri("/v1/auth/config")
+        .body(Body::empty())?;
+    let response = app.clone().oneshot(request).await?;
+    let body = to_bytes(response.into_body(), 1024 * 1024).await?;
+    let config: Value = serde_json::from_slice(&body)?;
+    let issuer = match config["browser"]["token_endpoint"].as_str() {
+        Some(endpoint) => format!(
+            " {}",
+            reqwest::Url::parse(endpoint)?
+                .origin()
+                .ascii_serialization()
+        ),
+        None => String::new(),
+    };
+    // The workflow graph sets its column count in a style attribute.
+    let policy = HeaderValue::from_str(&format!(
+        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; \
+         font-src 'self'; connect-src 'self'{issuer}; form-action 'self'; base-uri 'none'; \
+         frame-ancestors 'none'"
+    ))?;
+    Ok(
+        app.layer(middleware::map_response(move |mut response: Response| {
+            // The sign-in callback already sends a stricter policy.
+            response
+                .headers_mut()
+                .entry(header::CONTENT_SECURITY_POLICY)
+                .or_insert_with(|| policy.clone());
+            std::future::ready(response)
+        })),
+    )
+}
+
 async fn run(args: Args) -> Result<bool> {
     if matches!(args.command, Command::Init) {
         init::create()?;
@@ -338,7 +437,7 @@ async fn run(args: Args) -> Result<bool> {
         return Ok(true);
     }
     let mut cfg = Config::load(&args.config)?;
-    if args.remote.is_none() && args.routing.is_none() {
+    if args.remote.is_none() && args.routing.is_none() && uses_worker(&args.command) {
         init::resolve_worker(&mut cfg)?;
     }
     if args.routing.is_some() {
@@ -371,8 +470,10 @@ async fn run(args: Args) -> Result<bool> {
                         "Unauthenticated local mode requires a loopback address"
                     );
                     contextplay::router(Service::open(cfg)?)
+                        .layer(middleware::from_fn(require_loopback_host))
                 }
             };
+            let app = with_page_policy(app).await?;
             let socket = tokio::net::TcpListener::bind(address).await?;
             eprintln!("ContextPlay at http://{}", socket.local_addr()?);
             axum::serve(socket, app).await?;
@@ -424,16 +525,17 @@ async fn run(args: Args) -> Result<bool> {
                     && matches!(base.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))),
             "Remote access requires HTTPS or loopback"
         );
+        let origin_only = base.path() == "/" && base.query().is_none() && base.fragment().is_none();
         if routed.is_some() {
             ensure!(
-                base.username().is_empty()
-                    && base.password().is_none()
-                    && base.path() == "/"
-                    && base.query().is_none()
-                    && base.fragment().is_none(),
+                base.username().is_empty() && base.password().is_none() && origin_only,
                 "Configure a trusted API origin without credentials or a path"
             );
         }
+        ensure!(
+            origin_only,
+            "Set the remote URL to an origin without a path, query or fragment"
+        );
         let client = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .build()?;
@@ -472,7 +574,8 @@ async fn run(args: Args) -> Result<bool> {
                 "Cannot confirm route receipt. Check the original request key before retrying"
             );
         }
-        (res.status(), res.json().await?)
+        let status = res.status();
+        (status, response_json(status, &res.bytes().await?)?)
     } else {
         let app: Router = contextplay::router(Service::open(cfg)?);
         let mut req = Request::builder().uri(url);
@@ -488,15 +591,11 @@ async fn run(args: Args) -> Result<bool> {
             req.body(Body::empty())?
         };
         let res = app.oneshot(request).await?;
-        (
-            res.status(),
-            serde_json::from_slice(
-                &to_bytes(res.into_body(), 32 * 1024 * 1024)
-                    .await
-                    .map_err(|e| anyhow::anyhow!("{e}"))?,
-            )
-            .context("Expected a JSON project response")?,
-        )
+        let status = res.status();
+        let bytes = to_bytes(res.into_body(), 32 * 1024 * 1024)
+            .await
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
+        (status, response_json(status, &bytes)?)
     };
     if !status.is_success() {
         eprintln!("{result}");
@@ -509,9 +608,21 @@ async fn run(args: Args) -> Result<bool> {
         attempt,
     } = &args.command
     {
-        let Some(items) = result["invocations"].as_array() else {
+        let direct = run.as_deref().is_some_and(addressable);
+        let Some(items) = (if direct {
+            result.as_array()
+        } else {
+            result["invocations"].as_array()
+        }) else {
             bail!("Missing invocations")
         };
+        ensure!(
+            direct
+                || run
+                    .as_ref()
+                    .is_none_or(|r| items.iter().any(|v| v["run_id"] == *r)),
+            "This run is not among the 50 newest calls. An older run can be read only when its ID has letters, digits and -_:.@"
+        );
         result = Value::Array(
             items
                 .iter()

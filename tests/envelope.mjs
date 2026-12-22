@@ -163,7 +163,7 @@ try {
   rejectStartup(/downgrade/i);
   delete env.OLD;
   configure(a);
-  rejectStartup(/key|binding|epoch/i);
+  rejectStartup(/Invalid team key envelope rotation/);
   configure(b);
   const signer=env.SIGNER;
   env.SIGNER=env.FIRST;
@@ -178,11 +178,11 @@ try {
   const c=rotate(b,"wrap3","THIRD");
   const repeated=rotate(b,"wrap4","FIRST");
   configure(repeated);
-  rejectStartup(/key|binding|epoch|unique/i);
+  rejectStartup(/version or wrapping key has already been used/);
   configure({...c,sha256:"0".repeat(64)});
-  rejectStartup(/key|digest|envelope/i);
+  rejectStartup(/envelope digest mismatch/);
   configure(c,{region:"elsewhere"});
-  rejectStartup(/region|envelope|scope/i);
+  rejectStartup(/envelope context mismatch/);
   assert.equal(epoch(),"2");
   assert.deepEqual(ciphertext(),after);
   delete env.FIRST;
@@ -218,7 +218,7 @@ try {
     "--region","test","--key-id","shared","--key-env","FRESH","--import-key-env","OLD");
   delete secondary.key_env;
   configure(null,{tenants:[secondary]});
-  rejectStartup(/scope|shared|another project/i);
+  rejectStartup(/bound to another project/);
   console.log("Envelope rotation passed · legacy import, live lock, ciphertext stability, queue recovery, retired keys and pins");
 } finally {
   for(const child of children) await stop({child});

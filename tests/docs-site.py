@@ -17,14 +17,10 @@ from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[1]
-FRAMEWORKS = {
-    "LangGraph": ("langgraph", "Open the survey gate at 06:40."),
-    "Python": ("python", "FRAGILE | Glass Laboratory Jars"),
-    "LangChain": ("langchain", "Open the survey gate at 06:40."),
-    "Deep Agents": ("deepagents", "Open the survey gate at 06:40."),
-    "Google ADK": ("adk", "Dispatch note: Reserve two Gasket kit GX-42 units."),
-    "CrewAI": ("crewai", "Dispatch note: Reserve two Gasket kit GX-42 units."),
-}
+HANDBOOK = "https://contextplay-ai.github.io/contextplay/docs/handbook/"
+LEARN = "https://contextplay-ai.github.io/contextplay/learn/"
+FACT = "Orbit opens at 10:30 in Hall B."
+BASELINE = "Visitor information: " + FACT
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -52,74 +48,92 @@ def serve_site() -> Iterator[str]:
 
 
 def verify_document(page: Page, mobile: bool) -> None:
-    """Check navigation, scope controls, examples, search, and the operations disclosure."""
+    """Check the lesson: one edit, both scopes, both answers and the next step."""
     expect(page.get_by_role("heading", name="Change the context. Keep the code.", level=1, exact=True)).to_be_visible()
+    # Published links still point at docs/#install, so the lesson keeps that anchor.
+    expect(page.locator("#install")).to_contain_text("Nothing to install. Synthetic data. Runs in your browser.")
     assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
     nav = page.get_by_role("navigation", name="Documentation")
     if mobile:
         expect(nav).to_be_hidden()
         page.get_by_role("button", name="Menu", exact=True).click()
-    nav.get_by_role("link", name="Scope walkthrough").click()
+    nav.get_by_role("link", name="Make one edit").click()
     assert urlsplit(page.url).fragment == "walkthrough"
     if mobile:
         expect(nav).to_be_hidden()
 
-    for command in ("cargo install --locked contextplay", "pip install contextplay==0.1.0", "npm install contextplay@0.1.0"):
-        expect(page.locator("#install")).to_contain_text(command)
+    # The page loads with the example edit already run in prompt scope.
+    scope = page.get_by_role("group", name="Scope")
+    expect(scope.get_by_role("radio", name="Prompt scope")).to_be_checked()
+    expect(page.locator("#baseline-result")).to_have_text(BASELINE)
+    expect(page.locator("#demo-result")).to_have_text("Today: " + FACT)
+    expect(page.locator("#source-status")).to_have_text("Did not run. Its output was supplied.")
+    expect(page.locator("#demo-summary")).to_have_text("Prompt scope · ran answer · research did not run")
 
-    scope = page.get_by_role("group", name="Replay scope")
-    expect(scope.get_by_role("radio", name="Isolated prompt")).to_be_checked()
-    expect(page.locator("#demo-result")).to_have_text("Close the survey gate at 06:40.")
-    expect(page.locator("#source-status")).to_have_text("Skipped")
-    expect(page.locator("#demo-summary")).to_contain_text("1 model call")
-    scope.get_by_text("Full workflow").click()
-    expect(scope.get_by_role("radio", name="Full workflow")).to_be_checked()
-    expect(page.locator("#source-status")).to_have_text("Runs from the tide board entry")
-    expect(page.locator("#demo-summary")).to_contain_text("2 model calls")
-    expect(page.locator("#demo-input")).to_have_text("06:40")
+    # A reader's own edit changes only the candidate, and only when it is run.
+    field = page.get_by_role("textbox", name="Instruction for the answer step")
+    field.fill("Opening times: ")
+    expect(page.locator("#demo-result")).to_have_text("Today: " + FACT)
+    page.get_by_role("button", name="Run", exact=True).click()
+    expect(page.locator("#demo-result")).to_have_text("Opening times: " + FACT)
+    expect(page.locator("#candidate-instruction")).to_have_text("Opening times: ")
+    expect(page.locator("#baseline-result")).to_have_text(BASELINE)
+    baseline, candidate = (page.locator(name).bounding_box() for name in ("#baseline-result", "#demo-result"))
+    assert baseline and candidate
+    if page.viewport_size["width"] > 550:  # The answers sit side by side, and stack on a phone.
+        assert candidate["y"] == baseline["y"] and candidate["x"] > baseline["x"]
+    else:
+        assert candidate["x"] == baseline["x"] and candidate["y"] > baseline["y"]
+
+    # The same edit in workflow scope runs both steps and keeps both answers.
+    scope.get_by_text("Workflow scope").click()
+    expect(scope.get_by_role("radio", name="Workflow scope")).to_be_checked()
+    expect(page.locator("#source-status")).to_have_text("Ran. Found: " + FACT)
+    expect(page.locator("#source-node")).to_have_class("play-node active-node")
+    expect(page.locator("#demo-summary")).to_have_text("Workflow scope · ran research, then answer")
+    expect(page.locator("#demo-result")).to_have_text("Opening times: " + FACT)
+    expect(page.locator("#baseline-result")).to_have_text(BASELINE)
     motion = page.evaluate("""() => {
         document.querySelector('input[value="prompt"]').click();
         return [matchMedia("(prefers-reduced-motion: reduce)").matches,
                 ...[...document.querySelectorAll(".play-node")].map(node => node.getAnimations().length)];
     }""")
     assert motion == ([True, 0, 0] if motion[0] else [False, 0, 1])
-    scope.get_by_text("Full workflow").click()
-    expect(page.locator("#demo-command")).to_contain_text("langgraph workflow --edit 'Close the survey gate'")
-    page.get_by_role("checkbox", name="Use “Close the survey gate”").uncheck()
-    expect(page.locator("#demo-result")).to_have_text("Open the survey gate at 06:40.")
-    expect(page.locator("#demo-command")).to_contain_text("--edit 'Open the survey gate'")
-    page.locator("#walkthrough").get_by_role("button", name="Copy").click()
-    expect(page.locator("#copy-status")).not_to_have_text("")
-    expect(page.locator("#copy-status")).to_have_text("Command copied." if page.evaluate(
-        "() => !window.getSelection().toString()"
-    ) else "Command selected. Copy it with your keyboard.")
+    expect(page.locator("#source-node")).to_have_class("play-node")
 
-    for framework, (track, output) in FRAMEWORKS.items():
-        button = page.get_by_role("button", name=framework, exact=True)
-        button.click()
-        expect(button).to_have_attribute("aria-pressed", "true")
-        expect(page.locator("#framework-command")).to_contain_text(f"examples/{track}/standalone/chain.py")
-        expect(page.locator("#framework-output")).to_have_text(output)
-        expect(page.locator("#framework-counts")).to_contain_text("2 model entries")
+    # Enter submits the edit. An unchanged instruction is reported as such.
+    field.fill("Visitor information: ")
+    field.press("Enter")
+    expect(page.locator("#demo-result")).to_have_text(BASELINE)
+    expect(page.locator("#demo-summary")).to_contain_text("matches the baseline")
 
-    page.keyboard.press("Control+k")
-    dialog = page.get_by_role("dialog", name="Search docs")
-    expect(dialog).to_be_visible()
-    query = dialog.get_by_role("searchbox", name="Search documentation")
-    query.fill("no_such_contextplay_topic")
-    expect(dialog.get_by_role("status")).to_have_text("No matching docs.")
-    query.fill("Google ADK")
-    dialog.get_by_role("link", name="Google ADK chain").click()
-    expect(dialog).not_to_be_visible()
-    assert urlsplit(page.url).fragment == "frameworks"
-    expect(page.get_by_role("button", name="Google ADK")).to_have_attribute("aria-pressed", "true")
-    page.get_by_role("button", name="Search docs").click()
-    page.keyboard.press("Escape")
-    expect(dialog).not_to_be_visible()
-
-    page.get_by_text("Team pilot and recovery", exact=True).click()
-    expect(page.get_by_text("docs/deployment.md", exact=True)).to_be_visible()
+    # Links are checked by address only. Following one would leave the local mount.
+    expect(page.get_by_role("link", name="Continue: install and run your first replay")).to_have_attribute("href", LEARN)
+    shelves = page.get_by_label("The four shelves").get_by_role("link")
+    expect(shelves).to_have_count(4)
+    for index, (name, href) in enumerate((("Learn", LEARN), ("Do", HANDBOOK + "do.html"),
+                                          ("Look up", HANDBOOK + "look-up.html"),
+                                          ("Internals", HANDBOOK + "advanced-reference.html"))):
+        expect(shelves.nth(index)).to_contain_text(name)
+        expect(shelves.nth(index)).to_have_attribute("href", href)
+    # Core's Pages build rewrites this exact brand link.
+    assert '<a href="#overview" class="brand"' in (ROOT / "docs/site/index.html").read_text()
     assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
+
+
+def verify_without_script(browser: Browser, url: str) -> None:
+    """With JavaScript off, the page still shows the example edit and both answers."""
+    context = browser.new_context(viewport={"width": 320, "height": 700}, java_script_enabled=False)
+    try:
+        page = context.new_page()
+        page.goto(url)
+        expect(page.locator("#baseline-result")).to_have_text(BASELINE)
+        expect(page.locator("#demo-result")).to_have_text("Today: " + FACT)
+        # Playwright text selectors skip noscript, so the note is found by element.
+        expect(page.locator("noscript p")).to_be_visible()
+        expect(page.get_by_role("link", name="Continue: install and run your first replay")).to_be_visible()
+    finally:
+        context.close()
 
 
 def exercise(browser: Browser, url: str, viewport: tuple[int, int], screenshots: Path | None, *, reduced: bool = False) -> None:
@@ -152,6 +166,8 @@ def exercise(browser: Browser, url: str, viewport: tuple[int, int], screenshots:
         assert (url + "styles.css", 200) in responses
         assert (url + "docs.js", 200) in responses
         assert (url + "mark.svg", 200) in responses
+        for font in ("manrope.woff2", "fraunces-italic.woff2", "plex-mono.woff2"):
+            assert (url + "fonts/" + font, 200) in responses
         assert not unexpected, unexpected
         assert not errors, errors
     finally:
@@ -170,6 +186,8 @@ def main() -> None:
                     exercise(browser, url, viewport, args.screenshots)
                     print(f"{engine.name} {viewport[0]}×{viewport[1]}: passed")
                 exercise(browser, url, (320, 700), None, reduced=True)
+                verify_without_script(browser, url)
+                print(f"{engine.name} without JavaScript: passed")
 
 
 if __name__ == "__main__":

@@ -698,7 +698,7 @@ class CapturedClient:
                 if stream is not None and status != "complete" and hasattr(stream, "close"):
                     stream.close()
             finally:
-                self._vault._store(record, status, observed)
+                self._vault._store(record, status, observed or status == "complete")
 
     async def astream(self, *, capture: CaptureIntent, **request: Any) -> AsyncIterator[Any]:
         """Pass through native async chunks and record an interrupted outcome on closure."""
@@ -720,4 +720,4 @@ class CapturedClient:
                 if stream is not None and status != "complete" and hasattr(stream, "aclose"):
                     await stream.aclose()
             finally:
-                self._vault._store(record, status, observed)
+                self._vault._store(record, status, observed or status == "complete")

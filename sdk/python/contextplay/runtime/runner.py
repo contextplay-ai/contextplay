@@ -360,7 +360,8 @@ class Execution:
                     self.event(**event)
                     tools[proposed.name] = result
                     tool_results.append({"name": proposed.name, **result})
-                if reply.tools and reply.output == "" and call == self.plan.calls[agent.id][-1][0]:
+                if (reply.tools and reply.output == "" and visit == call.visits
+                        and call == self.plan.calls[agent.id][-1][0]):
                     raise RuntimeError("MODEL_INCOMPLETE", "terminal model call returned only proposed tools")
                 internal[call.id] = {"output": output, "tools": tools, "tool_results": tool_results, "visit": visit}
         require_schema(agent.output_schema, output, "AGENT_OUTPUT_SCHEMA")

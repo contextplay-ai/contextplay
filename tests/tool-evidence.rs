@@ -125,7 +125,9 @@ print(json.dumps(response))
     let app = router(Service::open(config).unwrap());
     let workflow = request(&app, "", None).await;
 
+    // The unchanged control proves that each refusal below comes from its forged field.
     for case in [
+        "unchanged",
         "forged history",
         "wrong message",
         "wrong dimension",
@@ -151,6 +153,10 @@ print(json.dumps(response))
         .await;
         let run = request(&app, "/runs", Some(json!({"plan":plan["id"]}))).await;
         assert_eq!(run["baseline"]["status"], "success", "{case}");
+        if case == "unchanged" {
+            assert_eq!(run["candidate"]["status"], "success", "{run}");
+            continue;
+        }
         assert_eq!(run["candidate"]["error"]["code"], "WORKER_ERROR", "{case}");
         assert_eq!(run["status"], "failed", "{case}");
         assert!(run["candidate"].get("effects").is_none(), "{case}");

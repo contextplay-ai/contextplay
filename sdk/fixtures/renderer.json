@@ -953,6 +953,16 @@
         "provider": "ollama",
         "name": "qwen2.5:0.5b"
       }
+    },
+    {
+      "name": "unregistered-style",
+      "context": {},
+      "code": "INVALID_INPUT",
+      "provider": {
+        "provider": "offline",
+        "name": "test:1",
+        "style": "fancy"
+      }
     }
   ]
 }

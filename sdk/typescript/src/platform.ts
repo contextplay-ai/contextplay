@@ -448,6 +448,7 @@ export class PlatformAuthority {
     },
   ): Promise<void> {
     if (!Number.isFinite(intervalMs) || intervalMs <= 0) throw new TypeError("intervalMs must be positive");
+    if (!Number.isFinite(renewWithin) || renewWithin < 0) throw new TypeError("renewWithin must be nonnegative");
     while (!signal.aborted) {
       try {
         if (await this.syncInvalidations(fetchNotices,fetchPin,{renewWithin}) === undefined) return;
@@ -908,7 +909,7 @@ export function renderResolvedRequest(
     }
     if (typeof model.provider !== "string" || typeof model.name !== "string" ||
         !model.name.length || [...model.name].length > 128 ||
-        (model.style !== undefined && typeof model.style !== "string") ||
+        (model.style !== undefined && !["standard", "compact", "detailed"].includes(model.style as string)) ||
         Object.keys(model).some(key => !["provider","name","style"].includes(key)) ||
         (model.provider === "ollama" && (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*:[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(model.name) ||
           model.name.toLowerCase().includes("cloud"))) || (toolChoice !== "none" && toolChoice !== "auto")) {

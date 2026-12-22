@@ -241,4 +241,34 @@ test("verified cache pins an existing run, with metadata capture as the default"
   equal(second.fidelity, "metadata");
   equal(second.release, "");
   equal(Object.hasOwn(second, "request"), false);
+
+  // Credential text in exact fixtures falls back to metadata, matching Python's private_text.
+  const leaks = [];
+  const guarded = new Lab(new Delivery(async (batch) => {leaks.push(...batch);}), cache, "approved-fixtures");
+  for (const [topic, response] of [["Use sk-abcdefghijklmnop", "ok"], ["Plain", "AIza" + "a".repeat(20)],
+    ["x Bearer abc", "ok"]]) {
+    const sources = {...snap.inputs, topic};
+    await guarded.run((pin) => guarded.wrap({generate: async () => response})
+      .generate(pin.render(binding, sources), {sources}));
+  }
+  // Private keys, reasoning blocks and budgets also drop the request hash, as in Python _safe.
+  const plain = {generate: async () => "ok"};
+  for (const request of [{thought: "x"}, {thoughtSignature: "x"}, {m: [{type: "reasoning"}]},
+    {["k".repeat(129)]: 1}, {m: Array(9).fill("a".repeat(8000))}, {m: Array(64).fill(Array(64).fill(0))}]) {
+    await guarded.wrap(plain).generate(request);
+  }
+  // Credential text in caller identity drops the whole event.
+  await guarded.observe({task: "sk-abcdefghijklmnop"}, () => guarded.wrap(plain).generate({}));
+  await guarded.observe({path: "a/Bearer xyz"}, () => guarded.wrap(plain).generate({}));
+  await guarded.observe({parents: ["ok", "Bearer xyz"]}, () => guarded.wrap(plain).generate({}));
+  await guarded.run(() => guarded.wrap(plain).generate({}), "sk-abcdefghijklmnop");
+  // An exact event has a metadata fallback, which must not carry the identity either.
+  await guarded.run((pin) => guarded.wrap(plain).generate(pin.render(binding, snap.inputs),
+    {sources: snap.inputs, invocation: {task: "Bearer xyz"}}));
+  await guarded.delivery.close();
+  equal(guarded.delivery.metrics().rejected_unsafe_or_oversize, 5);
+  deepStrictEqual(leaks.slice(0, 3).map(({invocation}) => [invocation.fidelity, Object.hasOwn(invocation, "request")]),
+    Array(3).fill(["metadata", false]));
+  equal(leaks.slice(3).length, 6);
+  equal(leaks.slice(3).some(({invocation}) => Object.hasOwn(invocation, "request_hash")), false);
 });

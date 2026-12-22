@@ -1,5 +1,7 @@
 """Exercise persisted ContextPlay platform journeys against a disposable service."""
 
+import json
+
 from playwright.sync_api import Browser, Locator, Page, Route, expect
 
 
@@ -329,6 +331,83 @@ def stale_plan(page: Page) -> None:
     expect(page.locator("#agent-picker")).to_have_value("research")
 
 
+def failed_loads(page: Page, url: str) -> None:
+    """Show load failures at startup and after a dialog has closed."""
+    failure = "Synthetic load failure"
+
+    def deny(route: Route) -> None:
+        """Reject a read without changing the service."""
+        route.fulfill(status=500, json={"code": "SYNTHETIC", "message": failure})
+
+    notice = page.locator("main > .notice.error")
+    page.route("**/platform/workflows/research/versions", deny)
+    page.goto(url + "/?workflow=research")
+    expect(notice).to_contain_text(failure, timeout=15_000)
+    page.unroute("**/platform/workflows/research/versions", deny)
+    page.reload()
+    expect(page.locator("#workflow-picker")).to_have_value("research", timeout=15_000)
+
+    page.route("**/platform/workflows/research/versions/*", deny)
+    page.locator("#dimension-value").fill("A draft to discard.")
+    navigate(page, "Versions")
+    page.locator('[data-action="load-version"]').first.click()
+    submit(page, "Discard and switch")
+    expect(notice).to_contain_text(failure)
+    page.unroute("**/platform/workflows/research/versions/*", deny)
+
+    navigate(page, "Playground")
+    page.route("**/platform/workflows/research/versions", deny)
+    click(page, "import-observations")
+    submit(page, "Import observations")
+    expect(notice).to_contain_text("Observations imported. SYNTHETIC · " + failure)
+    page.unroute("**/platform/workflows/research/versions", deny)
+
+
+def short_values(page: Page) -> None:
+    """Keep shortened IDs and usage deltas free of partial groups and float noise."""
+    ids = page.evaluate("""async () => {
+        const {shortId} = await import('/platform-fields.js');
+        return ['6515e142-9b7c-4c1e-8f43-2d6a51b0c7de', 'sha256:' + 'ab12'.repeat(16),
+          'observed-research', 'long-name-example'].map(shortId);
+    }""")
+    assert ids == ["6515e142", "ab12ab12ab", "observed-r", "long-name"], ids
+    delta = page.evaluate("""async () => {
+        const {runBody} = await import('/platform-results.js');
+        const arm = metrics => ({status:'completed', output:'', metrics});
+        const target = document.createElement('template');
+        target.innerHTML = runBody({id:'delta', baseline:arm({tokens:5, latency_ms:0.3, cost_usd:0.3}),
+          candidate:arm({tokens:7, latency_ms:0.238, cost_usd:0.300012})}, 'analysis', 'analyze');
+        return [...target.content.querySelectorAll('details')]
+          .find(node => node.firstElementChild.textContent === 'Usage delta').querySelector('pre').textContent;
+    }""")
+    assert json.loads(delta) == {"tokens": 2, "latency_ms": -0.062, "cost_usd": 0.000012}, delta
+
+
+def name_patterns(page: Page) -> None:
+    """Check branch and case names in the browser, where an invalid pattern is silently skipped."""
+    problems: list[str] = []
+    page.on("console", lambda message: problems.append(message.text) if "pattern" in message.text.lower() else None)
+    results = page.evaluate("""async () => {
+        const {dialogForm} = await import('/platform-dialogs.js');
+        const state = {inventory:{}, workflow:{}, base:''};
+        const form = document.createElement('form');
+        document.body.append(form);
+        const results = {};
+        for (const [type, id] of [['new-branch', 'branch-name'], ['regression-case', 'regression-id']]) {
+            form.innerHTML = dialogForm({type, run:'run', input:{}}, state).body;
+            const field = form.querySelector('#' + id);
+            results[id] = ['1 bad name', 'good-name_2'].map(value => {
+                field.value = value;
+                return field.validity.patternMismatch;
+            });
+        }
+        form.remove();
+        return results;
+    }""")
+    assert results == {"branch-name": [True, False], "regression-id": [True, False]}, (results, problems)
+    assert not problems, problems
+
+
 def check(browser: Browser, url: str, *, extensive: bool = True) -> None:
     """Verify responsive navigation and run complete journeys in the primary browser."""
     page = browser.new_page()
@@ -385,5 +464,8 @@ def check(browser: Browser, url: str, *, extensive: bool = True) -> None:
         run(page,"workflow",1)
         page.reload()
         expect(page.locator("#workflow-picker")).to_have_value("summary")
+    failed_loads(page, url)
+    short_values(page)
+    name_patterns(page)
     assert not errors, errors
     page.close()

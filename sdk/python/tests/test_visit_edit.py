@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from copy import deepcopy
 from typing import Any
 
 import pytest
@@ -80,3 +81,21 @@ async def test_typed_prefix_and_invalid_edits() -> None:
     assert (await execute(**prompt, **first))["code"] == "UNKNOWN_TARGET"
     assert (await execute(**scoped(2, "Pinned")))["code"] == "INVALID_SCOPE"
     assert (await execute(**scoped(4, "Changed")))["code"] == "UNKNOWN_TARGET"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("scope", ["workflow", "agent"])
+async def test_only_the_final_visit_must_answer(scope: str) -> None:
+    """Let an earlier visit return only proposed tools, but not the visit that ends the agent."""
+    workflow = deepcopy(WORKFLOW)
+    call = workflow["agents"][0]["calls"][0]
+    call["context"]["tools"] = [{"name": "note", "description": "Save a note.", "parameters": {"type": "object"}}]
+    call["offline_tools"] = [{"name": "note", "arguments": {}}]
+    workflow["tool_bindings"] = {"note": "stage"}
+    selected = {"workflow": workflow, "scope": scope, **({"target": "writer"} if scope == "agent" else {})}
+    for visit in (1, 2):
+        report = await execute(**selected, **scoped(visit, ""))
+        assert report["ok"], report
+        assert report["result"]["outputs"] == {"writer": "Pinned"}
+        assert report["result"]["counts"]["write"] == 0 and len(report["result"]["effects"]) == 3
+    assert (await execute(**selected, **scoped(3, "")))["code"] == "MODEL_INCOMPLETE"

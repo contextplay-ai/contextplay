@@ -60,7 +60,7 @@ async function eventually(predicate, message) {
   assert.fail(message);
 }
 
-async function start(mode, tag, collector, expectSuccess = true) {
+async function start(mode, tag, collector, refusal) {
   const file = join(root, tag + ".yaml");
   writeFileSync(file, JSON.stringify({...config, ...(collector ? {collector} : {})}));
   const child = spawn(bin, [mode, "--team", file, "--listen", "127.0.0.1:0"], {
@@ -72,9 +72,9 @@ async function start(mode, tag, collector, expectSuccess = true) {
   await eventually(() => /http:\/\/127\.0\.0\.1:\d+/.test(log) || child.exitCode !== null,
     "Server did not become ready: " + tag);
   const url = log.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
-  if (!expectSuccess) {
+  if (refusal) {
     assert.ok(child.exitCode > 0 && !url, "Untrusted collector configuration started: " + tag);
-    assert.match(log, /collect|intake/i);
+    assert.match(log, refusal, tag);
     return null;
   }
   assert.ok(url, log);
@@ -188,7 +188,7 @@ try {
   run("pg_ctl", "-D", cluster, "-l", join(root, "postgres.log"), "-o",
     "-k " + root + " -c listen_addresses='' -c shared_buffers=16MB", "-w", "start");
   databaseStarted = true;
-  await start("collect", "no-split", undefined, false);
+  await start("collect", "no-split", undefined, /requires collector\.split/);
   const oldControl = await start("serve", "legacy");
   const control = await start("serve", "control", policy);
   let collector = await start("collect", "collector", policy);
@@ -214,7 +214,7 @@ try {
   const object = sql(`SELECT coalesce(object_id,'empty') FROM cp_projects WHERE scope=${sandbox}`);
   const oldWriter = await api(oldControl, traces, {body: trace("stale-control"), status: 500});
   assert.equal(oldWriter.result.code, "STORAGE_ERROR");
-  await start("serve", "disabled-after-binding", undefined, false);
+  await start("serve", "disabled-after-binding", undefined, /cannot reopen with collector admission disabled/);
   assert.equal(sql(`SELECT coalesce(object_id,'empty') FROM cp_projects WHERE scope=${sandbox}`), object);
   assert.deepEqual(await usage(control), [0, 0, 0]);
 
@@ -304,7 +304,7 @@ try {
 
   const replaces = {sandbox: firstPolicy.policy_sha256, second: secondPolicy.policy_sha256};
   const next = {...policy, epoch: 2, batches_per_minute: 1, events_per_minute: 4};
-  await start("collect", "untrusted-replacement", next, false);
+  await start("collect", "untrusted-replacement", next, /changed without an exact next epoch/);
   const nextControl = await start("serve", "rotated-control", {...next, replaces});
   const nextCollector = await start("collect", "rotated-collector", {...next, replaces});
   const nextReplica = await start("collect", "rotated-replica", {...next, replaces});
@@ -401,7 +401,7 @@ try {
   const integrated = {...policy, split: false, epoch: 5, bytes_per_minute: 900,
     replaces: {sandbox: leanFirst.policy_sha256, second: leanSecond.policy_sha256}};
   const unified = await start("serve", "integrated", integrated);
-  await start("collect", "integrated-dedicated-refused", integrated, false);
+  await start("collect", "integrated-dedicated-refused", integrated, /requires collector\.split/);
   const integratedUsage = await usage(unified);
   const impossible = await api(unified, traces, {body: pad(trace("impossible"), 1000), status: 413});
   assert.equal(impossible.result.code, "COLLECTOR_BATCH_LIMIT");

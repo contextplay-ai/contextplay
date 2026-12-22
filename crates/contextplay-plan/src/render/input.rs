@@ -253,6 +253,22 @@ fn identifier(value: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
 }
 
+/// The SDKs' local Ollama tag policy: `model:tag`, without cloud routing.
+fn local_tag(name: &str) -> bool {
+    let part = |value: &str| {
+        value
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_alphanumeric)
+            && value
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-'))
+    };
+    name.split_once(':')
+        .is_some_and(|(model, tag)| part(model) && part(tag))
+        && !name.to_ascii_lowercase().contains("cloud")
+}
+
 fn unique<'a>(ids: impl Iterator<Item = &'a str>) -> bool {
     let mut seen = HashSet::new();
     ids.into_iter().all(|id| identifier(id) && seen.insert(id))
@@ -334,9 +350,6 @@ pub(super) fn validate(document: &Value) -> Outcome<Input<'_>> {
     if !provider
         .keys()
         .all(|key| matches!(key.as_str(), "provider" | "name" | "style"))
-        || provider
-            .get("style")
-            .is_some_and(|style| !style.is_string())
     {
         return Err(Error::InvalidInput);
     }
@@ -347,10 +360,17 @@ pub(super) fn validate(document: &Value) -> Outcome<Input<'_>> {
     if !matches!(kind, "offline" | "ollama") {
         return Err(Error::ProviderUnsupported);
     }
+    if provider
+        .get("style")
+        .is_some_and(|style| !matches!(style.as_str(), Some("standard" | "compact" | "detailed")))
+    {
+        return Err(Error::InvalidInput);
+    }
     let name = provider
         .get("name")
         .and_then(Value::as_str)
         .filter(|name| (1..=128).contains(&name.chars().count()))
+        .filter(|name| kind != "ollama" || local_tag(name))
         .ok_or(Error::InvalidInput)?;
     let tool_choice = root["tool_choice"]
         .as_str()

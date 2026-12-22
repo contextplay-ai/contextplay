@@ -42,7 +42,19 @@ const externalFields = new Set([
   "file_url", "vector_store_ids", "remote_server_url", "mcp_server_url", "url", "uri",
 ]);
 const labelPattern = /^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$/u;
-const secretText = /\b(?:Bearer\s+\S+|sk-[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{20,})/iu;
+// Python also counts U+001C to U+001F and U+0085 as whitespace, but not U+FEFF.
+const secretTextBody = /(?:Bearer[\s\x1c-\x1f\x85]+[\S\uFEFF]|sk-[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{20,})/giu;
+// Like Python's pattern: a credential counts unless an ASCII word character precedes it. A \b under /iu
+// would also treat U+017F and U+212A as letters, and regex modifiers need Node 23.
+const secretText = {test(text: string): boolean {
+  for (let from = 0; ; ) {
+    secretTextBody.lastIndex = from;
+    const found = secretTextBody.exec(text);
+    if (!found) return false;
+    if (found.index === 0 || !/[A-Za-z0-9_]/.test(text[found.index - 1]!)) return true;
+    from = found.index + 1;
+  }
+}};
 const isRecord = (value: unknown): value is Json => typeof value === "object" && value !== null &&
   [null, Object.prototype].includes(Object.getPrototypeOf(value));
 const id = (value: unknown): string | undefined =>
@@ -253,6 +265,10 @@ export class ProviderReplayVault {
     if (!id(intent.invocationId) || !Number.isSafeInteger(attempt) || attempt < 1 || attempt > 128 ||
         !Number.isSafeInteger(ttl) || ttl < 1 || ttl > 86_400 || (intent.editable?.length ?? 0) > 32) {
       throw new Error("invalid capture intent");
+    }
+    const identities = new Set(sources.map((source) => canonical([source.id, source.version, source.occurrence ?? 1])));
+    if (identities.size !== sources.length || new Set(intent.editable).size !== (intent.editable?.length ?? 0)) {
+      throw new Error("capture inputs contain ambiguous source or slot identities");
     }
     const captureId = this.captureId(grant, intent.invocationId, attempt);
     if (this.#active.has(captureId) || this.#records.has(captureId) || this.#active.size >= this.capacity) {

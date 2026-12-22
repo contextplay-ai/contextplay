@@ -736,3 +736,90 @@ fn slides_attempt_ceiling_must_be_bounded() {
         assert_eq!(settings.validate().is_ok(), valid);
     }
 }
+
+#[test]
+fn kit_plan_capacity_is_a_configuration_error() {
+    let mut settings = Config::load(Path::new("config.yaml")).unwrap();
+    for (limit, valid) in [(0, false), (1, true), (4096, true), (4097, false)] {
+        settings.platform.kit_max_plans = limit;
+        match settings.validate() {
+            Ok(()) => assert!(valid),
+            Err(error) => assert!(!valid && error.code == "CONFIG_ERROR"),
+        }
+    }
+}
+
+#[tokio::test]
+async fn misspelled_evaluation_fields_never_consume_holdout_evidence() {
+    let studio = Studio::new();
+    for input in [
+        json!({"datset_id":"titles-dev"}),
+        json!({"dataset_id":"titles-dev","revison":"0"}),
+    ] {
+        studio.rejected("evaluations", input, "INVALID_INPUT").await;
+    }
+    assert_eq!(studio.get("evaluations").await, json!([]));
+    let input = json!({"dataset_id":"titles-dev","compare":true,"instruction":"Write a short title.",
+        "include_audience":false,"target":"slides/title#title.instruction"});
+    let report = studio.post("evaluations", input).await;
+    assert_eq!(report["dataset_id"], "titles-dev");
+    assert_eq!(
+        report["bundle"]["title"],
+        json!({"instruction":"Write a short title.","include_audience":false})
+    );
+    assert!(report["baseline_passed"].is_u64());
+}
+
+#[tokio::test]
+async fn plans_and_execution_share_the_worker_input_limit() {
+    let studio = Studio::new();
+    // Each control character needs six bytes in the JSON sent to the worker.
+    let brief = format!("Tips:{}", "\u{1}".repeat(500));
+    let mut limits = Vec::new();
+    for compare in [false, true] {
+        let input = |audience| {
+            json!({"scope":"workflow","compare":compare,"instruction":"Write a short title.",
+                "entry":{"brief":brief,"audience":format!("{}{}", "\u{1}".repeat(62), "a".repeat(audience))}})
+        };
+        let mut limit = 0;
+        while limit < 100
+            && request(&studio.app, "replays:plan", Some(input(limit + 1)))
+                .await
+                .0
+                == StatusCode::OK
+        {
+            limit += 1;
+        }
+        assert!((1..100).contains(&limit), "{limit}");
+        for path in ["replays:plan", "experiments"] {
+            studio.post(path, input(limit)).await;
+            studio
+                .rejected(path, input(limit + 1), "INVALID_INPUT")
+                .await;
+        }
+        limits.push(limit);
+    }
+    // The baseline instruction is six bytes longer and only a comparison sends it as an arm.
+    assert_eq!(limits[0], limits[1] + 6);
+}
+
+#[test]
+fn unknown_configuration_keys_are_rejected() {
+    let source = std::fs::read_to_string("config.yaml").unwrap();
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("config.yaml");
+    let load = |text: &str| {
+        std::fs::write(&path, text).unwrap();
+        Config::load(&path)
+    };
+    assert!(load(&source).is_ok());
+    let typo = source.replace("seed_demo_invocation: true", "seed_demo_invocations: false");
+    assert_ne!(typo, source);
+    let error = load(&typo).unwrap_err();
+    assert_eq!(error.code, "CONFIG_ERROR");
+    assert!(
+        error.message.contains("seed_demo_invocations"),
+        "{}",
+        error.message
+    );
+}

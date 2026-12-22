@@ -1,22 +1,34 @@
 // Exercise the executable against a disposable studio, independent of the application directory.
 import {strict as assert} from 'node:assert';
-import {spawnSync} from 'node:child_process';
-import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs';
+import {spawn,spawnSync} from 'node:child_process';
+import {once} from 'node:events';
+import {mkdirSync,mkdtempSync,readFileSync,readdirSync,writeFileSync,rmSync} from 'node:fs';
+import {request} from 'node:http';
 import {join,resolve} from 'node:path';
 import {tmpdir} from 'node:os';
+import {setTimeout as sleep} from 'node:timers/promises';
+import {serviceOrigin} from './remote/ready.mjs';
 
 const dir=mkdtempSync(join(tmpdir(),'contextplay-'));
 const config=join(dir,'settings.yaml');
 const fixture=JSON.parse(readFileSync('sdk/fixtures/slides.json'));
-const call=(args,{input,exit=0}={})=>{
-  const result=spawnSync(resolve('target/debug/contextplay'),['--config',config,...args],{
+const bin=resolve('target/debug/contextplay');
+const call=(args,{input,exit=0,settings=config}={})=>{
+  const result=spawnSync(bin,['--config',settings,...args],{
     cwd:dir, encoding:'utf8',input,env:{PATH:process.env.PATH,HOME:process.env.HOME}});
   assert.equal(result.status,exit,args.join(' ')+' '+result.stderr+' '+result.stdout.slice(0,500));
   return JSON.parse(exit && !result.stdout ? result.stderr : result.stdout);
 };
+const get=(origin,path,headers={})=>new Promise((done,fail)=>request(origin+path,{headers},response=>{
+  let text='';
+  response.setEncoding('utf8').on('data',chunk=>{text+=chunk;})
+    .on('end',()=>done({status:response.statusCode,policy:response.headers['content-security-policy'],text}));
+}).on('error',fail).end());
+let server;
 try {
   writeFileSync(config,readFileSync('config.yaml','utf8')
     .replace('executable: .venv','executable: '+resolve('.venv'))
+    .replace('web_dir: web/dist','web_dir: '+resolve('web/dist'))
     .replace('pythonpath: sdk/python','pythonpath: '+resolve('sdk/python')));
   const seed=call(['workspace']);
   assert.equal(seed.channel.revision,fixture.invocation.release);
@@ -37,6 +49,8 @@ try {
   assert.equal(question.candidate.result,'How do you use keyboard shortcuts for beginners?');
   assert.equal(call(['replay','--include-audience','false']).candidate.result,'A practical introduction to keyboard shortcuts');
   assert.equal(call(['replay','--mode','call','--include-audience','false'],{exit:1}).code,'REBUILD_REQUIRED');
+  const oversized=call(['api','drafts','-'],{input:JSON.stringify({instruction:'x'.repeat(1_100_000)}),exit:1});
+  assert.deepEqual([oversized.code,oversized.status],['HTTP_ERROR',413]);
   const preview=call(['replay','--dry-run']);
   const confirmed=['replay','--expected-plan-digest',preview.plan_digest];
   assert.equal(call(confirmed).candidate.result,run.candidate.result);
@@ -102,5 +116,65 @@ try {
   const current=call(['workspace']);
   assert.equal(current.audit.length,3);
   assert.equal(current.channel.generation,3);
-  process.stdout.write('CLI passed · reference parity, scopes, paired workflow, development grid, holdout, CAS and rollback\n');
-} finally {rmSync(dir,{recursive:true,force:true})}
+
+  const observed=(run_id,turn)=>({id:run_id+'-'+turn,invocation:{run_id,turn,attempt:1,
+    path:'slides/title',step:'title',status:'complete',fidelity:'metadata'}});
+  call(['api','events:batch','-'],{input:JSON.stringify({events:
+    [observed('old run',1),...Array.from({length:60},(_,i)=>observed('recent',i+1))]})});
+  assert.equal(call(['calls']).length,50);
+  assert.deepEqual(call(['calls','--run','demo-slides','--visit','1']).map(row=>row.id),['demo-title']);
+  assert.equal(call(['calls','--run','recent']).length,60);
+  assert.equal(call(['calls','--run','recent','--attempt','2']).length,0);
+  assert.deepEqual(call(['calls','--run','unknown']),[]);
+  assert.match(call(['calls','--run','old run'],{exit:1}).message,/not among the 50 newest/);
+
+  server=spawn(bin,['--config',config,'serve','--listen','127.0.0.1:0'],{cwd:dir,stdio:['ignore','ignore','pipe'],
+    env:{PATH:process.env.PATH,HOME:process.env.HOME}});
+  let log='';
+  server.stderr.on('data',chunk=>{log+=chunk;});
+  for (let i=0;i<150 && !serviceOrigin(log) && server.exitCode===null;i++) await sleep(40);
+  const origin=serviceOrigin(log);
+  assert.ok(origin,log);
+  const {port}=new URL(origin);
+  const workspace='/v1/projects/'+seed.project+'/workspace';
+  for (const host of ['localhost','LOCALHOST:'+port,'127.0.0.1','127.0.0.1:'+port,'[::1]','[::1]:'+port])
+    assert.equal((await get(origin,workspace,{host})).status,200,host);
+  for (const host of ['rebind.example','rebind.example:'+port,'localhost.rebind.example','127.0.0.1.rebind.example','192.0.2.1']) {
+    for (const path of [workspace,'/']) {
+      const denied=await get(origin,path,{host});
+      assert.deepEqual([denied.status,JSON.parse(denied.text).code],[403,'HOST_DENIED'],host);
+    }
+  }
+  for (const path of ['/','/slides.html']) {
+    const page=await get(origin,path);
+    assert.equal(page.status,200);
+    assert.match(page.policy,/default-src 'none'; script-src 'self';.*connect-src 'self';.*frame-ancestors 'none'/);
+  }
+  assert.equal(call(['--remote',origin,'calls','--run','recent']).length,60);
+  assert.equal(call(['--remote',origin+'/','calls','--run','demo-slides']).length,1);
+  for (const suffix of ['/prefix','/?tenant=a','/#part'])
+    assert.match(call(['--remote',origin+suffix,'workspace'],{exit:1}).message,/without a path, query or fragment/);
+
+  const starter=join(dir,'starter');
+  mkdirSync(starter);
+  assert.equal(spawnSync(bin,['init'],{cwd:starter}).status,0);
+  const bare=(args,options)=>call(args,{settings:join(starter,'config.yaml'),...options});
+  assert.equal(bare(['workspace']).channel.generation,1);
+  assert.equal(bare(['calls','--run','demo-slides']).length,1);
+  assert.equal(bare(['api','runs/demo-slides/calls']).length,1);
+  assert.equal(bare(['replay','--compare']).candidate.result,run.candidate.result);
+  const saved=bare(['draft','--instruction','Write a short title.']);
+  assert.equal(bare(['version',saved.id]).revision,locked.revision);
+  for (const args of [['replay','--mode','workflow'],['replay','--mode','node'],['search'],['evaluate'],['platform','show'],
+    ['api','platform/workflows'],['serve']])
+    assert.match(bare(args,{exit:1}).message,/^Create \.venv and install contextplay\[worker\]/,args.join(' '));
+  assert.equal(readdirSync(starter).includes('.venv'),false);
+  process.stdout.write('CLI passed · reference parity, scopes, paired workflow, development grid, holdout, CAS, rollback, loopback host and worker-free commands\n');
+} finally {
+  if (server && server.exitCode===null && server.signalCode===null) {
+    const exited=once(server,'exit');
+    server.kill();
+    await exited;
+  }
+  rmSync(dir,{recursive:true,force:true})
+}

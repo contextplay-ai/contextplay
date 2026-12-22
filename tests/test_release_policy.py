@@ -22,7 +22,8 @@ class ReleaseTests(unittest.TestCase):
     def test_release_note(self) -> None:
         """A shipped code change needs an added descriptive bullet."""
         changelog.check(["docs/guide.md", "sdk/python/tests/test_sdk.py", "Cargo.lock"], "")
-        for path in ("src/replay.rs", "sdk/typescript/src/index.ts", "bindings/node/index.cjs", "config.yaml"):
+        for path in ("src/replay.rs", "sdk/typescript/src/index.ts", "bindings/node/index.cjs", "config.yaml",
+                     "workflows/research.yaml", "scripts/team-backup.py", "scripts/attest-worker.py"):
             for content in ("", "+++ b/CHANGELOG.md", "- New behavior", "+- fix"):
                 with self.assertRaises(ValueError):
                     changelog.check([path], content)

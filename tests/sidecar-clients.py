@@ -64,6 +64,8 @@ async def _python(path: Path, probe: Path, key: bytes) -> None:
     with contextlib.suppress(asyncio.CancelledError):
         await task
     assert task.cancelled()
+    # The unmodified frame must be accepted, or every refusal above proves nothing.
+    assert await fake.plan(doc) == PLANS[0]["expected"]
     assert await client.plan(doc) == PLANS[0]["expected"]
 
 
@@ -122,7 +124,7 @@ async def _exercise(root: Path) -> None:
             writer.close()
 
     def connected(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
-        tasks.append(asyncio.create_task(handle(reader, writer, len(tasks) % 8)))
+        tasks.append(asyncio.create_task(handle(reader, writer, len(tasks) % 9)))
 
     try:
         assert proc.stderr is not None
@@ -130,7 +132,7 @@ async def _exercise(root: Path) -> None:
         async with await asyncio.start_unix_server(connected, probe):
             probe.chmod(0o600)
             await _python(path, probe, key)
-            assert len(tasks) == 8
+            assert len(tasks) == 9
             await asyncio.gather(*tasks)
             node = await asyncio.create_subprocess_exec("node", "sidecar-node.mjs", str(path), str(probe),
                                                         env=environment)
@@ -140,7 +142,7 @@ async def _exercise(root: Path) -> None:
                 if node.returncode is None:
                     node.kill()
                     await node.wait()
-            assert len(tasks) == 16
+            assert len(tasks) == 18
             await asyncio.gather(*tasks)
     finally:
         if proc.returncode is None:

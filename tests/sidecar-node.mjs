@@ -36,4 +36,6 @@ const pending = fake.plan(plans[0].input,controller.signal);
 setTimeout(()=>controller.abort(),100);
 await assert.rejects(pending,{name:"AbortError"});
 await assert.rejects(fake.plan(plans[0].input,controller.signal),{name:"AbortError"});
+// The unmodified frame must be accepted, or every refusal above proves nothing.
+assert.deepEqual(await fake.plan(plans[0].input),plans[0].expected);
 assert.deepEqual(await client.plan(plans[0].input),plans[0].expected);

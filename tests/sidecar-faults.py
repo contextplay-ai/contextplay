@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import errno
 import hmac
 import json
 import logging
@@ -64,12 +65,13 @@ class SidecarFaults(unittest.TestCase):
             "max_connections": connections, "timeout_ms": timeout,
         }), encoding="utf-8")
 
-    def _reject_start(self, env: dict[str, str] | None = None) -> None:
+    def _reject_start(self, env: dict[str, str] | None = None, reason: bytes = b"socket unavailable") -> None:
         result = subprocess.run(
             self.command, env=self.env if env is None else env,
             capture_output=True, timeout=4, check=False,
         )
         self.assertGreater(result.returncode, 0)
+        self.assertIn(reason, result.stderr)
         self.assertNotIn(READY, result.stderr)
         self.assertEqual(result.stdout, b"")
         self.assertNotIn(self.encoded, result.stderr)
@@ -168,7 +170,12 @@ class SidecarFaults(unittest.TestCase):
     def _reject(self, peer: socket.socket, data: bytes) -> None:
         try:
             peer.sendall(data)
-            peer.shutdown(socket.SHUT_WR)
+            try:
+                peer.shutdown(socket.SHUT_WR)
+            except OSError as error:
+                # macOS reports ENOTCONN when the server has already closed the rejected peer.
+                if error.errno != errno.ENOTCONN:
+                    raise
         except (BrokenPipeError, ConnectionResetError):
             pass
         self._closed(peer)
@@ -176,13 +183,13 @@ class SidecarFaults(unittest.TestCase):
     def test_startup(self) -> None:
         """Fail on invalid secrets, out-of-range limits, and relative paths."""
         for env in ({}, {KEY_ENV: "invalid!"}, {KEY_ENV: base64.b64encode(b"x" * 31).decode()}):
-            self._reject_start(env)
+            self._reject_start(env, b"invalid settings")
         for connections, timeout in ((0, 1000), (33, 1000), (2, 0), (2, 60_001)):
             with self.subTest(connections=connections, timeout=timeout):
                 self._configure(connections=connections, timeout=timeout)
-                self._reject_start()
+                self._reject_start(reason=b"invalid settings")
         self._configure(path=Path("test.sock"))
-        self._reject_start()
+        self._reject_start(reason=b"invalid settings")
         self.assertFalse(self.path.exists())
 
     def test_bad_paths(self) -> None:
@@ -194,6 +201,9 @@ class SidecarFaults(unittest.TestCase):
             parent.chmod(mode)
             self._reject_start()
         parent.chmod(0o700)
+        occupied, self.path = self.path, parent / self.path.name
+        self._stop(self._start())  # The same path is accepted once its parent is private.
+        self.path = occupied
         alias = self.directory / "alias"
         alias.symlink_to(parent, target_is_directory=True)
         for directory in (alias, parent / ".."):
@@ -262,6 +272,7 @@ class SidecarFaults(unittest.TestCase):
             peer.settimeout(0.4)
             peer.sendall(HEADER.pack(MAX_INPUT + 1))
             self._closed(peer)
+        self.assertEqual(json.loads(self._valid(1, self.plan)), self.expected)
 
     def test_authentication_and_privacy(self) -> None:
         """Reject altered, reflected, and previous-session frames without disclosing data."""

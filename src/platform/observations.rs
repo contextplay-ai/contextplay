@@ -590,4 +590,42 @@ mod tests {
             json!(["a-first", "m-new", "z-last"])
         );
     }
+
+    #[tokio::test]
+    async fn a_full_batch_may_touch_a_different_run_per_event() {
+        // Deliveries batch by arrival order, so concurrent runs share a batch and
+        // a rejected batch is dropped. Bound events per batch, never runs.
+        let temporary = tempfile::tempdir().unwrap();
+        let mut config = crate::Config::load(std::path::Path::new("config.yaml")).unwrap();
+        config.database = temporary.path().join("spread.sqlite3");
+        let service = Service::open(config).unwrap();
+        let batch = |count: usize| {
+            let events = (0..count)
+                .map(|i| metadata(&format!("event-{i}"), &format!("run-{i}"), "target"))
+                .collect::<Vec<_>>();
+            json!({"events":events})
+        };
+        let send = |count, key| {
+            let path = "workflows/research/observations";
+            dispatch(
+                service.clone(),
+                "POST",
+                path,
+                batch(count),
+                "collector",
+                key,
+                false,
+            )
+        };
+        let error = send(MAX_EVENTS_PER_BATCH + 1, "oversized")
+            .await
+            .unwrap_err();
+        assert_eq!(error.code, "INVALID_INPUT");
+        let reply = send(MAX_EVENTS_PER_BATCH, "spread").await.unwrap();
+        assert_eq!(reply["accepted"], MAX_EVENTS_PER_BATCH);
+        assert_eq!(
+            reply["graphs"].as_array().unwrap().len(),
+            MAX_EVENTS_PER_BATCH
+        );
+    }
 }

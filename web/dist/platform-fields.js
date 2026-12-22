@@ -3,7 +3,8 @@ import {icon} from './icons.js';
 export const escape = value => String(value ?? '').replace(/[&<>"']/g, character =>
   ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[character]);
 export const nameOf = id => String(id ?? '').replace(/[_-]+/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
-export const shortId = id => String(id ?? '').replace(/^sha256:/, '').slice(0, 10);
+// Ten characters end inside a UUID's second group, so keep only its first group.
+export const shortId = id => String(id ?? '').replace(/^sha256:/, '').slice(0, 10).replace(/^([\da-f]{8})-.$|-$/, '$1');
 export const json = value => JSON.stringify(value ?? null, null, 2);
 export const pre = value => `<pre tabindex="0">${escape(typeof value === 'string' ? value : json(value))}</pre>`;
 export const details = (label, value, open = false) =>

@@ -192,6 +192,33 @@ async def test_interrupted_stream_has_complete_input_after_first_chunk() -> None
     assert list(vault.execute_stream(plan, permission, port)) == [marker]
 
 
+@pytest.mark.asyncio
+async def test_empty_stream_confirms_the_boundary_only_when_it_finishes() -> None:
+    """A native stream that ends cleanly was executed even if it yielded no chunk."""
+    class Stream:
+        def stream(self, *, fail: bool = False, **request: Any) -> Iterator[Any]:
+            if fail:
+                raise OSError("native failure")
+            yield from ()
+
+        async def astream(self, **request: Any) -> AsyncIterator[Any]:
+            for chunk in self.stream(**request):
+                yield chunk
+
+    vault = Vault()
+    grant = vault.authorize("owner", "fixture", "run", ["capture", "inspect", "replay"])
+    client = vault.wrap(Stream(), grant)
+    assert list(client.stream(capture=CaptureIntent(invocation_id="sync"), **REQUEST)) == []
+    assert [chunk async for chunk in client.astream(capture=CaptureIntent(invocation_id="async"), **REQUEST)] == []
+    for name in ("sync", "async"):
+        summary = vault.inspect(vault.capture_id(grant, name), grant)
+        assert summary["outcome_status"] == "complete"
+        assert summary["fidelity"] == "complete" and not summary["blockers"]
+    with pytest.raises(OSError, match="native failure"):
+        list(client.stream(capture=CaptureIntent(invocation_id="failed"), fail=True, **REQUEST))
+    assert vault.inspect(vault.capture_id(grant, "failed"), grant)["fidelity"] == "incomplete"
+
+
 def test_failure_without_observed_boundary_is_inspect_only() -> None:
     """A rejected provider call cannot manufacture trusted replay input."""
     class Failure:

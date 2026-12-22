@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from contextplay.planner import MAX_DOCUMENT_BYTES, PlannerUnavailable, plan_decision
+from contextplay.planner import MAX_DOCUMENT_BYTES, PlannerUnavailable, _decode_decision, plan_decision
 
 FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "planner.json"
 
@@ -43,6 +43,22 @@ def test_malformed_decision_fails_closed(tmp_path: Path) -> None:
         executable.chmod(0o700)
         with pytest.raises(PlannerUnavailable, match="incompatible decision"):
             plan_decision({}, executable=executable)
+    rejected = json.dumps({"format": "contextplay-plan-v1", "ok": False, "code": "STALE"})
+    for encoding in ("utf-16", "utf-32"):
+        with pytest.raises(PlannerUnavailable, match="incompatible decision"):
+            _decode_decision(rejected.encode(encoding))
+    patch = '{"binding":"a/b","slot":"s","expected":"e","value":"v"}'
+    accepted = ('{"format":"contextplay-plan-v1","ok":true,"actions":[{"kind":"infer_one","patch":'
+                + patch + '}],"inferences":1}')
+    assert _decode_decision(accepted.encode())["ok"] is True
+    for original, repeated in (
+        ('"ok":true', '"ok":false,"ok":true'),
+        ('"ok":true', '"\\u006fk":false,"ok":true'),
+        ('"kind":"infer_one"', '"kind":"run_root","kind":"infer_one"'),
+        ('"value":"v"', '"value":"other","value":"v"'),
+    ):
+        with pytest.raises(PlannerUnavailable, match="incompatible decision"):
+            _decode_decision(accepted.replace(original, repeated).encode())
 
 
 def test_native_python_abi_decisions() -> None:

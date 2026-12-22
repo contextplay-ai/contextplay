@@ -11,7 +11,9 @@ from typing import Any
 import pytest
 
 from contextplay import CaptureUnavailable, Delivery, DeliveryPolicy, Lab
+from contextplay.delivery import encode
 from contextplay.integrations import InstrumentedClient, Observer
+from contextplay.replay_capture import ReplayDenied, safe_copy
 
 
 def packet(identifier: str, *, body: str | None = None, state: str = "complete") -> dict[str, Any]:
@@ -170,3 +172,23 @@ async def test_mandatory_async_stream_preserves_cancellation_and_original_chunks
     assert [event["status"] for event in observed] == ["attempted", "cancelled"]
     assert observed[0]["invocation_id"] == observed[1]["invocation_id"]
     assert "response" not in observed[1]
+
+
+@pytest.mark.parametrize("value", [
+    {"body": "日本sk-abcdefghijklmnop"}, {"body": "éBearer abc"}, {"body": "éAIza" + "a" * 20},
+    *({"body": letter + "sk-abcdefghijklmnop"} for letter in "\u0130\u0131\u017f\u212a"),
+    {"tokené": "synthetic"},
+])
+def test_non_ascii_neighbours_do_not_hide_credentials(value: dict[str, str]) -> None:
+    """Shed credential text and fields next to non-ASCII letters, in both capture paths."""
+    event = {"id": "one", "invocation": {"fidelity": "exact", **value}}
+    assert encode(event, 65536) is None
+    with pytest.raises(ReplayDenied):
+        safe_copy(value)
+
+
+def test_credential_markers_inside_ascii_words_remain_text() -> None:
+    """Keep ordinary words that merely contain a credential prefix."""
+    value = {"body": "task-management_overview and forbearer notes", "tokenizer": "日本"}
+    assert encode({"id": "one", **value}, 65536) is not None
+    assert safe_copy(value) == value

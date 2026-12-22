@@ -7,6 +7,8 @@ from pathlib import Path
 import subprocess
 from typing import Literal, TypedDict, cast
 
+from .dispatch import _unique_object
+
 FORMAT = "contextplay-plan-v1"
 MAX_DOCUMENT_BYTES = 262_144
 MAX_INFERENCES = (1 << 32) - 1
@@ -96,12 +98,13 @@ def _encode_decision(document: object) -> bytes | None:
     return payload if len(payload) <= MAX_DOCUMENT_BYTES else None
 
 
-def _decode_decision(payload: bytes, *, strict_utf8: bool = False) -> Accepted | Rejected:
+def _decode_decision(payload: bytes) -> Accepted | Rejected:
     failure = PlannerUnavailable("local replay planner returned an incompatible decision")
     if len(payload) > MAX_DOCUMENT_BYTES + 1024:
         raise failure
     try:
-        decision = json.loads(payload.decode("utf-8") if strict_utf8 else payload)
+        # Decode explicitly: json.loads(bytes) would also accept UTF-16 and UTF-32 output.
+        decision = json.loads(payload.decode("utf-8"), object_pairs_hook=_unique_object)
     except (ValueError, RecursionError):
         raise failure from None
     if not isinstance(decision, dict) or decision.get("format") != FORMAT:

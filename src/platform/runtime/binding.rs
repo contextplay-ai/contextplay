@@ -118,12 +118,13 @@ impl Service {
         })
     }
 
-    /// Pin the current public name for an authenticated queued study.
+    /// Check a study before the team queue seals it, and pin its current public name.
     pub fn resolve_execution_binding(
         &self,
         workflow: &str,
         input: &Value,
     ) -> Result<Option<Value>> {
+        evaluation::check_study_fields(input)?;
         let pinned = self.with_execution_workflow(workflow, |store| {
             let pinned = select(store, input)?;
             evaluation::check_study_adoption(store, input, pinned.as_ref())?;

@@ -17,8 +17,11 @@ def needs_note(paths: list[str]) -> bool:
         if path.name == "package-lock.json":
             continue
         if name in {"config.yaml", "team.example.yaml", "pyproject.toml", "Cargo.toml"} or name.startswith(
-            ("src/", "crates/", "contracts/", "bindings/", "sdk/", "web/dist/", "deploy/",
-             "scripts/replay.", "scripts/observe.")
+            ("src/", "crates/", "contracts/", "bindings/", "sdk/", "web/dist/", "deploy/", "workflows/",
+             "scripts/replay.", "scripts/observe.",
+             # Copied into the service and backup images by deploy/Dockerfile.
+             "scripts/attest-worker.py", "scripts/team-backup.py", "scripts/team_recovery.py",
+             "scripts/team_continuity.py", "scripts/team_keys.py")
         ):
             return True
     return False

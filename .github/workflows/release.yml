@@ -102,6 +102,8 @@ jobs:
           path: registries
           digest-mismatch: error
       - id: preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 -I scripts/ci/release_artifacts.py crates-preflight registries "$VERSION"
       - id: auth
         if: steps.preflight.outputs.missing == 'true'
@@ -109,8 +111,11 @@ jobs:
       - if: steps.preflight.outputs.missing == 'true'
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
         run: python3 -I scripts/ci/release_artifacts.py crates registries "$VERSION"
       - run: python3 -I scripts/ci/release_artifacts.py crates-check registries "$VERSION"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   pypi:
     needs: [gate, attest]
@@ -132,12 +137,16 @@ jobs:
           path: registries
           digest-mismatch: error
       - id: preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 -I scripts/ci/release_artifacts.py pypi registries "$VERSION"
       - if: steps.preflight.outputs.missing == 'true'
         uses: pypa/gh-action-pypi-publish@cef221092ed1bacb1cc03d23a2d87d1d172e277b # v1.14.0
         with:
           packages-dir: pypi-upload/
       - run: python3 -I scripts/ci/release_artifacts.py pypi-check registries "$VERSION"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   npm:
     needs: [gate, attest]
@@ -159,6 +168,8 @@ jobs:
           path: registries
           digest-mismatch: error
       - id: preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: python3 -I scripts/ci/release_artifacts.py npm registries "$VERSION"
       - if: steps.preflight.outputs.missing == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -171,3 +182,5 @@ jobs:
           node -e 'const [major, minor, patch] = process.argv[1].split(".").map(Number); if (!(major > 11 || (major === 11 && (minor > 5 || (minor === 5 && patch >= 1))))) process.exit(1)' "$npm_version"
           npm publish "./registries/contextplay-$VERSION.tgz" --registry https://registry.npmjs.org/ --access public --ignore-scripts
       - run: python3 -I scripts/ci/release_artifacts.py npm-check registries "$VERSION"
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -106,7 +106,10 @@ async function wireChecks(base, revision, structuredVersion) {
     ]) {
       const response = await submit(path, raw);
       assert.equal(response.status, 422, await response.clone().text());
-      assert.equal((await response.json()).code, "INVALID_INPUT");
+      const refusal = await response.json();
+      assert.equal(refusal.code, "INVALID_INPUT");
+      // A plain {"key":1} is also INVALID_INPUT here, so the wire rule must be the stated reason.
+      assert.match(refusal.message, /unique object keys and integers between/, raw);
     }
     assert.equal((await get(`${work}/wire`)).status, 404);
     const head = await get(`${work}/slides/branches/main`);

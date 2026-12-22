@@ -1,4 +1,4 @@
-import { deepStrictEqual, throws } from 'node:assert';
+import { deepStrictEqual, rejects, throws } from 'node:assert';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -39,6 +39,30 @@ test('malformed planner action lists fail closed', { skip: process.platform === 
       await writeFile(invalid, `#!/bin/sh\n/bin/cat >/dev/null || exit 1\nprintf '%s\\n' '${JSON.stringify(output)}'\n`, { mode: 0o700 });
       throws(() => planDecisionSync(input, invalid), /incompatible decision/);
     }
+    // An invalid UTF-8 byte inside an otherwise valid decision must not become U+FFFD.
+    const bytes = join(directory, 'invalid-utf8');
+    await writeFile(bytes, `#!/bin/sh\n/bin/cat >/dev/null || exit 1\nprintf '${JSON.stringify({
+      format: 'contextplay-plan-v1', ok: true, inferences: 1, actions: [{kind: 'run_root', build: 'b@',
+        patch: {binding: 'a', slot: 's', expected: 'e', value: 'v'}}],
+    }).replace('@', '\\377')}\\n'\n`, { mode: 0o700 });
+    throws(() => planDecisionSync(input, bytes), /incompatible decision/);
+    // Repeated keys are ambiguous at every depth, including an escaped spelling of the same key.
+    const patch = '{"binding":"a","slot":"s","expected":"e","value":"v"}';
+    const accepted = `{"format":"contextplay-plan-v1","ok":true,"actions":[{"kind":"infer_one","patch":${patch}}],"inferences":1}`;
+    const stub = join(directory, 'repeated');
+    const reply = async (text) => {
+      await writeFile(join(directory, 'reply.json'), text);
+      await writeFile(stub, `#!/bin/sh\n/bin/cat >/dev/null || exit 1\n/bin/cat '${join(directory, 'reply.json')}'\n`, { mode: 0o700 });
+      return planDecisionSync(input, stub);
+    };
+    // The same text in different objects or inside a string value is not a repeated key.
+    deepStrictEqual((await reply(accepted.replace('"v"', JSON.stringify('{"value":1,"value":"\\"}')))).ok, true);
+    for (const [from, to] of [
+      ['"ok":true', '"ok":false,"ok":true'], ['"kind":"infer_one"', '"kind":"run_root","kind":"infer_one"'],
+      ['"value":"v"', '"value":"w", "value" : "v"'], ['"value":"v"', '"v\\u0061lue":"w","value":"v"'],
+      ['"value":"v"', '"value":"\\"","value":"v"'],
+    ]) await rejects(reply(accepted.replace(from, to)), PlannerUnavailable);
+    await rejects(reply('{"format":"contextplay-plan-v1","ok":false,"code":"STALE","code":"STALE"}'), PlannerUnavailable);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

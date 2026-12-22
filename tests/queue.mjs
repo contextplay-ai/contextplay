@@ -93,6 +93,46 @@ try {
   await enqueue(a,refused[0].id);
   for(let i=0;i<4;i++) await enqueue(b);
 
+  // One member can hold a bounded number of job streams. Slow polling shows that a
+  // disconnect, not the next poll, returns the slot.
+  await start(config.replace("poll_ms: 500","poll_ms: 60000"));
+  const held=accepted[1].reply.id,closers=[],streams=[];
+  const follow=async(token,id)=>{
+    const closer=new AbortController();
+    closers.push(closer);
+    const response=await fetch(base+"jobs/"+id+"/events",{headers:{authorization:"Bearer "+token},signal:closer.signal});
+    streams.push(response); // An unread response that is collected would close its stream.
+    return response;
+  };
+  const denials=()=>Number(sql("SELECT count(*) FROM cp_denials"));
+  const before=denials();
+  try {
+    for(let i=0;i<128;i++) assert.equal((await follow(a,held)).status,200);
+    const limited=await follow(a,held);
+    assert.equal(limited.status,429);
+    assert.equal(limited.headers.get("retry-after"),"5");
+    const refusal=await limited.json();
+    assert.equal(refusal.code,"JOB_STREAM_LIMIT");
+    assert.ok(refusal.trace_id);
+    assert.equal(denials(),before,"A stream limit is not an access denial");
+    // Another member of the same project keeps an independent allowance.
+    assert.equal((await follow(env.CONTEXTPLAY_REVIEWER_TOKEN,held)).status,200);
+    closers[0].abort();
+    let reopened=429;
+    for(let i=0;i<100&&reopened===429;i++){await sleep(30);reopened=(await follow(a,held)).status;}
+    assert.equal(reopened,200,"A disconnected stream kept its slot");
+  } finally {
+    for(const closer of closers) closer.abort();
+  }
+  // Repeated refusals keep a bounded audit trail. A different refusal is still recorded.
+  const flood=await Promise.all(Array.from({length:70},()=>fetch(base+"jobs",{method:"POST",body:"{}",
+    headers:{authorization:"Bearer "+env.CONTEXTPLAY_REVIEWER_TOKEN,"content-type":"application/json"}}).then(r=>r.status)));
+  assert.deepEqual([...new Set(flood)],[403]);
+  assert.equal(denials(),before+60);
+  await api(b,"jobs/"+held,undefined,404);
+  assert.equal(denials(),before+61);
+  await start(config);
+
   // Deficit round robin carries credits across separate worker processes.
   for(let i=0;i<3;i++) worker();
   assert.equal(sql("SELECT string_agg(scope::json->>0,',' ORDER BY last_claimed) FROM cp_jobs WHERE state='complete'"),

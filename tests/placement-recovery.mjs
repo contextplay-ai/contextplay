@@ -89,7 +89,7 @@ async function start(file, database, expected = true) {
   const url = serviceOrigin(log);
   if (!expected) {
     assert.ok(!url && child.exitCode > 0, "Frozen restored project started");
-    assert.match(log, /placement/i);
+    assert.match(log, /Placement is not active for this cell and region/);
     return null;
   }
   assert.ok(url, log);

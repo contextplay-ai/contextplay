@@ -23,7 +23,7 @@ def check_workflows() -> None:
         config = yaml.load(content, Loader=yaml.BaseLoader)
         if path.name == "dependabot.yml":
             assert {update["package-ecosystem"] for update in config["updates"]} == {
-                "github-actions", "cargo", "npm", "uv"}
+                "github-actions", "cargo", "npm", "uv", "docker", "gomod"}
             continue
         if "jobs" in config:
             assert config["permissions"] == {"contents": "read"}, path
@@ -102,6 +102,10 @@ def check_workflows() -> None:
         assert set(job["needs"]) == {"gate", "attest"} and job["environment"] == env
         assert all(not step.get("uses", "").startswith("actions/upload-artifact@") for step in job["steps"])
         assert all("secrets." not in str(step) for step in job["steps"])
+        # Only the steps that verify the release read the job's token. Publishing steps never do.
+        for step in job["steps"]:
+            verifies = "release_artifacts.py" in step.get("run", "")
+            assert step.get("env", {}).get("GH_TOKEN") == ("${{ github.token }}" if verifies else None)
     for name in ("attest", "crates", "pypi", "npm"):
         downloads = [step for step in jobs[name]["steps"]
                      if step.get("uses", "").startswith("actions/download-artifact@")]

@@ -376,7 +376,11 @@ async function loadWorkspace(preferred) {
     state.singleVisit = false;
     state.budget = 32;
   } catch (error) {
-    if (loading === state.loadEpoch) state.error = compactError(error);
+    if (loading === state.loadEpoch) {
+      state.error = compactError(error);
+      // No agent is selected yet, so the workflow views cannot render.
+      if (state.workflow?.discovery) state.workflow = null;
+    }
   } finally {
     if (loading === state.loadEpoch) {
       state.loading = false;
@@ -784,7 +788,11 @@ async function submitModel(model) {
       const events = readJson(dvalue('observation-events'),'Observation events');
       await idempotent(model,'observations',{events:events.events ?? events});
       closeModel();
-      await refresh();
+      try {
+        await refresh();
+      } catch (error) {
+        state.error = 'Observations imported. ' + compactError(error);
+      }
       render();
       announce('Observation metadata imported.');
       break;
@@ -981,7 +989,12 @@ async function submitModel(model) {
     }
     case 'discard': {
       closeModel();
-      await model.next();
+      // closeModel aborts this model, so the submit handler would drop a failure here.
+      try {
+        await model.next();
+      } catch (error) {
+        errorInWorkspace(error);
+      }
       break;
     }
   }

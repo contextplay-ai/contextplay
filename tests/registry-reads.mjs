@@ -26,7 +26,7 @@ for (const setting of ["URL","CONFIG","TOKEN","OLLAMA_ENDPOINT","PLANNER_PYTHON_
 }
 const actors = {
   author: ["viewer", "payload", "editor", "collector", "eraser", "operator"],
-  reader: ["viewer", "payload"],
+  reader: ["viewer", "payload", "reviewer"],
   metadata: ["viewer"],
   ungranted: ["viewer", "payload"],
   peer: ["viewer", "payload", "editor", "collector"],
@@ -188,7 +188,7 @@ try {
   assert.deepEqual(await api(control, target, {actor: "peer"}), peer);
   assert.deepEqual(await api(control, platform + "/sibling", {actor: "reader"}), sibling);
   await api(collector, target, {actor: "reader", status: 404});
-  const firstObject = object();
+  let firstObject = object();
   assert.ok(firstObject);
   const sealed = projected();
   assert.ok(sealed);
@@ -238,6 +238,17 @@ try {
     renameSync(movedGrants, grantsFile);
   }
 
+  // Each denial below is seen only by a warm read. It must retire the reviewer
+  // epoch, or a restored grant would revive approvals from before the withdrawal.
+  const reviewEpoch = async () => {
+    await api(control, target + "/resolve", {body: {environment: "production"}});
+    firstObject = object(); // Resolving stores a receipt in the project.
+    return sql(`SELECT epoch FROM cp_review_epochs WHERE scope=${scope} AND workflow='projected'`);
+  };
+  const epochs = [await reviewEpoch()];
+  assert.match(epochs[0], /^[a-f0-9-]{36}$/);
+  assert.equal(await reviewEpoch(), epochs[0]);
+
   // Warm reads coexist with capture locks, but must wait behind the lock
   // used for destructive lifecycle operations and recheck the source grant.
   let wait;
@@ -252,6 +263,8 @@ try {
   assert.equal((await wait).code, "SOURCE_DENIED");
   assert.equal(readCount("reader"), previous + 1);
   grant();
+  epochs.push(await reviewEpoch());
+  assert.notEqual(epochs[1], epochs[0], "A warm denial left the earlier reviewer epoch current");
 
   // Inserting the required access audit can block even after the projection
   // was authenticated. A grant withdrawn during that wait must still win.
@@ -267,6 +280,8 @@ try {
   assert.equal(readCount("reader"), previous + 1);
   assert.equal(object(), firstObject);
   grant();
+  epochs.push(await reviewEpoch());
+  assert.notEqual(epochs[2], epochs[1], "A denial after the audit wait left the reviewer epoch current");
 
   const lastSource = () => sql(`SELECT via_projection FROM cp_access
     WHERE scope=${scope} AND workflow='projected' AND actor='reader' ORDER BY id DESC LIMIT 1`);

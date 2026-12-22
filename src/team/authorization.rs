@@ -1,6 +1,45 @@
 //! Bind transport credentials to operator-owned identities, including queued work.
 use super::*;
-use std::collections::{BTreeSet, HashMap};
+use std::{
+    collections::{BTreeSet, HashMap},
+    sync::{Mutex, PoisonError},
+    time::{Duration, Instant},
+};
+
+const DENIAL_WINDOW: Duration = Duration::from_secs(60);
+const DENIALS_PER_WINDOW: u32 = 60;
+
+/// Denials are an audit record that nothing expires, so bound repeats before they are stored.
+/// Actors and codes are closed sets, and a flood of one code cannot hide another.
+// shortcut: each process counts alone and drops repeats past the ceiling, count them in PostgreSQL if exact totals matter.
+#[derive(Default)]
+pub(super) struct Denials(Mutex<HashMap<Denial, (Instant, u32)>>);
+type Denial = (String, String, bool, &'static str);
+
+impl Denials {
+    fn admit(&self, a: &Access, post: bool, code: &'static str, now: Instant) -> bool {
+        let mut seen = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let (start, count) = seen
+            .entry((a.scope.clone(), a.actor.clone(), post, code))
+            .or_insert((now, 0));
+        if now.duration_since(*start) >= DENIAL_WINDOW {
+            (*start, *count) = (now, 0);
+        }
+        *count = count.saturating_add(1);
+        if *count == DENIALS_PER_WINDOW + 1 {
+            eprintln!("ContextPlay stopped recording a repeated access denial for up to a minute");
+        }
+        *count <= DENIALS_PER_WINDOW
+    }
+}
+
+/// Compare every byte. The barrier keeps the optimizer from adding an early exit.
+fn same_digest(a: &[u8; 32], b: &[u8; 32]) -> bool {
+    a.iter()
+        .zip(b)
+        .fold(0, |diff, (x, y)| std::hint::black_box(diff | (x ^ y)))
+        == 0
+}
 
 pub(super) fn sensitive(post: bool, path: &str) -> bool {
     post && (matches!(path, "approvals" | MOVE)
@@ -133,7 +172,10 @@ impl Team {
             Some(access)
         } else {
             let hash: [u8; 32] = Sha256::digest(token).into();
-            self.members.iter().find(|a| a.token == Some(hash)).cloned()
+            self.members
+                .iter()
+                .find(|a| a.token.as_ref().is_some_and(|t| same_digest(t, &hash)))
+                .cloned()
         }
     }
 
@@ -217,6 +259,9 @@ impl Team {
 
     /// Record only known local actors and closed-vocabulary decisions.
     pub(super) async fn denied(&self, a: &Access, post: bool, code: &'static str) {
+        if !self.denials.admit(a, post, code, Instant::now()) {
+            return;
+        }
         let action = if post { "write" } else { "read" };
         let record = async {
             let db = self.scoped(&a.scope).await?;
@@ -228,11 +273,8 @@ impl Team {
             Ok::<_, anyhow::Error>(())
         };
         if !matches!(
-            tokio::time::timeout(
-                std::time::Duration::from_millis(self.config.worker.timeout_ms),
-                record
-            )
-            .await,
+            tokio::time::timeout(Duration::from_millis(self.config.worker.timeout_ms), record)
+                .await,
             Ok(Ok(()))
         ) {
             eprintln!("ContextPlay could not persist an access denial");
@@ -262,4 +304,50 @@ pub(super) async fn session(State(team): State<Arc<Team>>, headers: HeaderMap) -
         "UNAUTHORIZED",
         "A valid browser access token is required",
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use aes_gcm::KeyInit;
+
+    #[test]
+    fn digests_match_only_when_every_byte_does() {
+        let digest: [u8; 32] = std::array::from_fn(|i| i as u8);
+        assert!(same_digest(&digest, &digest));
+        for i in 0..32 {
+            let mut other = digest;
+            other[i] ^= 1;
+            assert!(!same_digest(&digest, &other));
+        }
+    }
+
+    #[test]
+    fn repeated_denials_are_bounded_per_actor_and_code() {
+        let a = Access {
+            tenant: "tenant".into(),
+            scope: "scope".into(),
+            actor: "actor".into(),
+            roles: vec![],
+            owns_bindings: vec![],
+            token: None,
+            identity: None,
+            session: None,
+            cipher: Aes256Gcm::new_from_slice(&[1; 32]).unwrap(),
+        };
+        let peer = Access {
+            actor: "peer".into(),
+            ..a.clone()
+        };
+        let denials = Denials::default();
+        let now = Instant::now();
+        for _ in 0..DENIALS_PER_WINDOW {
+            assert!(denials.admit(&a, false, "FORBIDDEN", now));
+        }
+        assert!(!denials.admit(&a, false, "FORBIDDEN", now));
+        assert!(denials.admit(&a, true, "FORBIDDEN", now));
+        assert!(denials.admit(&a, false, "SOURCE_DENIED", now));
+        assert!(denials.admit(&peer, false, "FORBIDDEN", now));
+        assert!(denials.admit(&a, false, "FORBIDDEN", now + DENIAL_WINDOW));
+    }
 }

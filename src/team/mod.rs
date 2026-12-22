@@ -141,6 +141,8 @@ struct Team {
     governance_pins: BTreeMap<String, Option<String>>,
     reporter: objectives::Reporter,
     gate: collector::Gate,
+    denials: authorization::Denials,
+    streams: jobs::Streams,
     catalog_pins: Arc<BTreeMap<String, String>>,
 }
 
@@ -459,6 +461,8 @@ impl Team {
         Ok(Arc::new_cyclic(move |owner| Self {
             reporter: objectives::Reporter::new(&settings, &members, owner.clone()),
             gate,
+            denials: Default::default(),
+            streams: jobs::streams(&members),
             settings,
             config,
             database,
@@ -770,7 +774,7 @@ async fn authenticated(
             .and_then(|s| s.strip_suffix("/events"))
     {
         let response = jobs::events(t.clone(), a, id, contract.is_some(), &headers).await;
-        if !response.status().is_success() {
+        if !response.status().is_success() && response.status() != StatusCode::TOO_MANY_REQUESTS {
             t.denied(a, false, "JOB_ACCESS_DENIED").await;
         }
         return response;

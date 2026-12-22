@@ -5,11 +5,46 @@
 - The local cell-loss benchmark establishes the witnessed receipt before warm traffic and withholds the reply until source loss. It preserves the batch key across confirmed backpressure retries and verifies the recovered release before switching traffic.
 - The published handbook includes PNG screenshots from the handbook's `screenshots` directory and scales them to the page width.
 - Slides Studio identifies a missing Topic before testing a title, focuses the field and links it to the error for assistive technology.
+- The CLI keeps the status and text of an error response that is not JSON, such as a request body over the size limit. It prints `{"code":"HTTP_ERROR","message":"...","status":413}` instead of a generic `CLI_ERROR`.
+- `config.yaml` rejects unknown keys in datasets and cases with `CONFIG_ERROR`. A misspelled `label` no longer drops the requirement silently. An out-of-range `platform.kit_max_plans` also reports `CONFIG_ERROR`.
+- The Python and Node.js planner clients reject planner output that is not valid UTF-8.
+- Node.js Lab capture follows the Python rules. Credential text, reasoning blocks, `thought` keys and oversized values fall back to metadata without a request hash, and events whose caller identity carries credential text are not delivered.
+- The workbench sidebar uses one text size for its links and tools.
+- The Rust renderer rejects an Ollama model name outside the local `model:tag` form, or one that names cloud routing, with `INVALID_INPUT`, as the SDKs already did. It also reports history errors in the same order as the SDKs. The planner sources changed, so refresh pending plans and worker attestations.
+- `PlatformAuthority.watch` in the Python and Node.js SDKs rejects an invalid `renew_within` or `renewWithin` instead of retrying forever.
+- The workflow playground shows a failure that follows a discarded draft or an observation import, and escapes generation numbers in release dialogs. Browser sign-in no longer reloads at once for a session longer than about 24 days, and shows its error screen when sign-in cannot restart.
+- The workbench shows an error when a workflow fails to load at startup instead of staying on “Loading project…”. Branch name and Case ID fields check their format in the browser again. Shortened run IDs end on a clean boundary and usage deltas are rounded like the figures beside them.
+- The website landing page sets a Content-Security-Policy. Small text on the website and brand guide is at least 11 px, and the brand guide’s Index menu stays on screen on phones.
+- The registered renderer rejects a provider `style` other than `standard`, `compact` or `detailed` with `INVALID_INPUT`, in Rust and in the Node.js SDK. The Python renderer and sidecar clients return `INVALID_INPUT` for a malformed tool or output JSON Schema instead of raising `PlannerUnavailable`.
+- Node.js `Delivery` applies the Python delivery policy. It queues detached copies, rejects credential text, reasoning content, values that are not JSON and oversized events, falls back to metadata for exact events, and accepts optional event, queue and batch byte limits.
+- Node.js `ProviderReplayVault.capture` rejects repeated editable pointers and repeated source identities before the native call.
+- The Python and Node.js planner and sidecar clients reject a decision that repeats a JSON key at any depth.
+- Capture in both SDKs detects credential text placed directly after a letter outside ASCII. Python also rejects credential field names that contain such letters.
+- The Python package ships a `py.typed` marker, so type checkers use its annotations.
+- A registered workflow whose last call has several visits no longer fails with `MODEL_INCOMPLETE` when an earlier visit returns only proposed tools. The Python worker package changed, so refresh worker attestations.
+- Python replay capture treats a stream that finishes cleanly without any chunk as a complete request that can be replayed.
+- A source-grant denial seen only by a cached workflow read now invalidates earlier provisional approvals, as other registry reads already did.
+- Each team member can hold up to 128 open job event streams per server process. Further requests return `429 JOB_STREAM_LIMIT` with `Retry-After`.
+- Repeated identical access denials are recorded at most 60 times per minute per member and server process.
+- Service objectives keep an export gap pending when a placement change blocks its first write.
+- Static team tokens are compared in constant time.
+- Team backups flush every object copy and the backup directory to disk before reporting success.
+- A team restore that runs out of temporary space names the full directory and the setting to raise, and removes its partial objects directory.
+- The interactive docs menu on small screens closes with Escape and returns focus to the Menu button.
+- Evaluation requests reject unknown fields with `INVALID_INPUT`, so a misspelled `dataset_id` can no longer run against the holdout.
+- Platform dataset, experiment, optimize, version, workflow registration, transition and resolve requests now reject unknown fields with `INVALID_INPUT` and name the allowed fields, so a misspelled `holdout`, `repeats` or `max_calls` can no longer be ignored. Studies already queued before an upgrade still run.
+- Unknown top-level keys in `config.yaml` stop startup with a `CONFIG_ERROR` that names the key. Remove any stray keys before upgrading.
+- `replay --dry-run` and `replays:plan` apply the same worker input limit as execution.
+- `contextplay calls --run` returns every call of the run, in turn order, not only those among the 50 newest calls.
+- `--remote` and `CONTEXTPLAY_URL` reject a URL with a path, query or fragment instead of ignoring it.
+- Read-only commands, drafts, versions, cases and prompt-scope replay no longer need the Python worker in `.venv`.
+- The local server without sign-in rejects requests whose `Host` is not `localhost` or a loopback address with `403 HOST_DENIED`. Reach it by one of those names.
+- `contextplay serve` sends a Content-Security-Policy that limits the workbench to its own origin and the configured sign-in token endpoint.
 
 - The website footer opens the ContextPlay brand guide, which illustrates how model context changes across replay scopes and includes a downloadable kit of logos, fonts and design tokens.
 
 - The registered workflow workbench, Slides Studio and browser sign-in share the website’s colors, typography and animated Folded Replay mark. The violet C stays fixed as the lilac fold moves. Workflow maps highlight completed steps and honor the system’s reduced-motion setting.
-- Install the public Node.js SDK with `npm install contextplay`. The tarball is named `contextplay-0.1.0.tgz`, and its dispatch, planner, renderer and sidecar entry points use the same package name.
+- The Node.js SDK's npm package is `contextplay`, replacing the earlier `@contextplay/sdk` name. Its dispatch, planner, renderer and sidecar entry points use the same package name.
 - Registry release automation verifies and attests artifacts before publishing through the protected crates.io, PyPI and npm environments.
 - Update Rust dependencies and the reviewed graph pins. AES-GCM cursors and snapshots and CP01 challenges use fallible OS entropy while preserving their existing wire formats.
 

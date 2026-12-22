@@ -33,7 +33,8 @@ OBSERVATION_METADATA = {
     "source", "request_digest", "messages_digest", "requested_model", "observed_model", "session_id",
     "native_event_id",
 }
-PRIVATE_TEXT = re.compile(r"(?:\bBearer\s+\S+|\bsk-[A-Za-z0-9_-]{12,}|\bAIza[A-Za-z0-9_-]{20,})", re.I)
+# A case-sensitive ASCII lookbehind: \b and re.I would both count some non-ASCII letters as word characters.
+PRIVATE_TEXT = re.compile(r"(?<!(?-i:[A-Za-z0-9_]))(?:Bearer\s+\S+|sk-[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{20,})", re.I)
 
 
 class CaptureUnavailable(RuntimeError):
@@ -80,7 +81,7 @@ def private_text(value: str) -> bool:
 
 def private_field(key: str, value: Any) -> bool:
     """Recognize unsafe keys and reasoning content blocks."""
-    normalized = "".join(char for char in key.lower() if char.isalnum())
+    normalized = "".join(char for char in key.lower() if char.isascii() and char.isalnum())
     if normalized in CREDENTIAL_KEYS:
         return True
     return key == "type" and isinstance(value, str) and any(

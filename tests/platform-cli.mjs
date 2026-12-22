@@ -97,7 +97,7 @@ try {
   assert.equal(selected.candidate.calls[0].visit,2);
   assert.equal(selected.candidate.calls[0].source_inputs.internal.review.visit,1);
   assert.equal(invoke([...repeat,'0'],inputs,1).code,'INVALID_INPUT');
-  assert.ok(invoke([...repeat,'3'],inputs,1).code);
+  assert.equal(invoke([...repeat,'3'],inputs,1).code,'UNKNOWN_TARGET');
   // A visit edit inherits the chosen version everywhere except its single target.
   const draft=invoke(['version','research','-','--parent',merged.id],
     {...merged.context,source_review:{review:{system_prompt:'Check {{ entry.query }} now.',model:{id:'compact'}}}});

@@ -20,6 +20,7 @@ pub const QUESTION: &str = "Write a question.";
 pub const MAX_TITLE_VISITS: usize = 8;
 
 #[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Config {
     #[serde(default)]
     pub platform: Platform,
@@ -306,7 +307,7 @@ impl Config {
         }
         if !(1..=4096).contains(&self.platform.kit_max_plans) {
             return Err(Error::new(
-                "INVALID_INPUT",
+                "CONFIG_ERROR",
                 "platform.kit_max_plans must be between 1 and 4096",
             ));
         }
@@ -545,6 +546,7 @@ impl Entry {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Case {
     pub id: String,
     pub entry: Entry,
@@ -555,6 +557,7 @@ pub struct Case {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Dataset {
     pub id: String,
     pub split: String,
@@ -722,6 +725,23 @@ pub fn changes(before: &Value, after: &Value) -> Vec<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dataset_cases_reject_misspelled_fields() {
+        // A misspelled label would silently drop the exact-title requirement from a release gate.
+        let case = "{id: h1, lable: Exact, entry: {brief: 'Text: Tips', audience: all}}";
+        assert!(serde_yaml::from_str::<Case>(case).is_err());
+        let dataset = "{id: d, split: holdout, cases: [], extra: 1}";
+        assert!(serde_yaml::from_str::<Dataset>(dataset).is_err());
+        let valid = "{id: h1, label: Exact, entry: {brief: 'Text: Tips', audience: all}}";
+        assert_eq!(
+            serde_yaml::from_str::<Case>(valid)
+                .unwrap()
+                .label
+                .as_deref(),
+            Some("Exact")
+        );
+    }
 
     #[test]
     fn portable_digest_preserves_ordered_arrays_and_unicode_keys() {

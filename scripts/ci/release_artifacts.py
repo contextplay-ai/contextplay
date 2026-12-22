@@ -38,6 +38,9 @@ def api(url: str, *, upload: bytes | None = None) -> Any:
     if upload is not None:
         headers.update(Authorization=os.environ["CARGO_REGISTRY_TOKEN"],
                        **{"Content-Type": "application/octet-stream"})
+    elif url.startswith("https://api.github.com/") and (token := os.environ.get("GH_TOKEN")):
+        # Shared runner addresses exhaust GitHub's unauthenticated rate limit.
+        headers["Authorization"] = f"Bearer {token}"
     request = Request(url, data=upload, headers=headers, method="PUT" if upload is not None else "GET")
     try:
         with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=20) as response:

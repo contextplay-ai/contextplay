@@ -64,7 +64,7 @@ impl Team {
     }
 
     /// Check the source grant and persist a denied grant's impact on enrolled reviewers.
-    async fn source_permitted(
+    pub(super) async fn source_permitted(
         &self,
         tx: &Transaction<'_>,
         access: &Access,
