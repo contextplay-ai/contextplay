@@ -40,3 +40,4 @@ crewai:
       crewai/agent/core.py: {Agent.execute_task: agent}
       crewai/utilities/agent_utils.py: {get_llm_response: model, aget_llm_response: model}
       crewai/tools/structured_tool.py: {CrewStructuredTool.invoke: tool, CrewStructuredTool.ainvoke: tool}
+      crewai/tools/base_tool.py: {BaseTool.run: tool, Tool.run: tool}

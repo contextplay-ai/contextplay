@@ -113,7 +113,7 @@ def shell(title: str, body: str, up: str, script: str = "", current: str = "", l
 <link rel="stylesheet" href="{up}docs/handbook/book.css"><link rel="icon" type="image/svg+xml" href="{up}docs/mark.svg">{script}</head><body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="header"><div class="header-inner"><a class="brand" href="{up}"><img class="brand-symbol" src="{up}docs/mark.svg" width="26" height="26" alt="">ContextPlay</a>
-<nav aria-label="Handbook navigation"><a href="{up}docs/">Lesson 1</a><a href="{up}learn/">Learn</a><a href="{up}docs/handbook/do.html">Do</a><a href="{up}docs/handbook/look-up.html">Look up</a><a href="{up}docs/handbook/advanced-reference.html">Internals</a></nav></div></header>
+<nav aria-label="Handbook navigation"><a href="{up}docs/">Lesson 1</a><a href="{up}learn/">Learn</a><a href="{up}docs/handbook/examples-index.html">Examples</a><a href="{up}docs/handbook/do.html">Do</a><a href="{up}docs/handbook/look-up.html">Look up</a><a href="{up}docs/handbook/advanced-reference.html">Internals</a></nav></div></header>
 {sections}<main id="main">{body}</main></body></html>"""
 
 

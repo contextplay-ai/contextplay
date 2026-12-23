@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The handbook teaches with step-by-step examples on real Claude and OpenAI models: one prompt, documents, one tool, several tools and a team of agents, each in LangGraph, LangChain, Deep Agents, Google ADK and CrewAI, and on Claude in plain Python and Node.js. The site navigation links to them, and the Learn quickstarts use the first level.
+- The metadata launcher `scripts/observe.py` also counts CrewAI tool calls that enter through `BaseTool.run` or `Tool.run`. An agent on a current Claude or OpenAI model calls its tools that way.
 - The local cell-loss benchmark establishes the witnessed receipt before warm traffic and withholds the reply until source loss. It preserves the batch key across confirmed backpressure retries and verifies the recovered release before switching traffic.
 - The published handbook includes PNG screenshots from the handbook's `screenshots` directory and scales them to the page width.
 - Slides Studio identifies a missing Topic before testing a title, focuses the field and links it to the error for assistive technology.

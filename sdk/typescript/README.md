@@ -4,7 +4,7 @@
 
 **Change the context. Keep the code.** Edit one instruction, compare both answers, then trace the change through a Node.js workflow. The example below runs entirely on your machine.
 
-[Documentation](https://contextplay-ai.github.io/contextplay/docs/) · [Examples](https://github.com/contextplay-ai/contextplay-examples)
+[Documentation](https://contextplay-ai.github.io/contextplay/docs/) · [Examples](https://contextplay-ai.github.io/contextplay/docs/handbook/example-node.html)
 
 ## Install
 
