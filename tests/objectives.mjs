@@ -277,6 +277,39 @@ try {
   await start();
   assert.equal((await report(peer)).objectives.status,"partial");
 
+  // A placement change can hold the peer's lock while its loss is being recorded.
+  // Keep the loss pending until the scope is available again.
+  await stop();
+  writeFileSync(team,JSON.stringify(settings));
+  await start();
+  const peerGaps = () => sql(`SELECT count(*) FROM cp_objective_gaps WHERE scope='["peer","studio"]'`);
+  sql(`DELETE FROM cp_objective_gaps WHERE scope='["peer","studio"]'`);
+  const exported = () => Number(sql(`SELECT coalesce(sum(total),0) FROM cp_objective_minutes WHERE scope=${scope}`));
+  const exportOne = async () => {
+    const before = exported();
+    await request(manifestPath);
+    await eventually(() => exported() > before,"The available tenant stopped exporting");
+  };
+  const holder = spawn("psql",["-XAt","-v","ON_ERROR_STOP=1",env.CONTEXTPLAY_DB_URL],{env,stdio:["pipe","pipe","inherit"]});
+  const released = once(holder,"exit");
+  let held = "";
+  holder.stdout.on("data", part => {held += part;});
+  holder.stdin.write(`SELECT pg_advisory_lock(hashtextextended('contextplay.placement:["peer","studio"]',0));\nSELECT 'held';\n`);
+  try {
+    await eventually(() => held.includes("held"),"Could not hold the peer placement lock");
+    await request(manifestPath,{token:peer,statuses:[503]});
+    // The second export starts only after the first batch has swept its gaps.
+    await exportOne();
+    await exportOne();
+    assert.equal(peerGaps(),"0");
+  } finally {
+    holder.stdin.end("\\q\n");
+    assert.equal((await released)[0],0);
+  }
+  await exportOne();
+  await eventually(() => peerGaps() === "1","A loss recorded during a placement change was forgotten");
+  assert.equal((await report(peer)).objectives.status,"partial");
+
   // Disabled deployments still expire old measurements. Leave one recent row
   // in each relation to detect an overbroad cleanup.
   sql(`INSERT INTO cp_distribution_signals(scope,workflow,environment,region,process,pin,generation,issued_at,observed_at)

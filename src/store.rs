@@ -784,21 +784,33 @@ impl Service {
     }
 
     pub(crate) fn evaluate(&self, value: Value) -> Result<Value> {
+        // List the edit fields here because serde cannot reject unknown keys beside a flattened struct.
         #[derive(Deserialize)]
+        #[serde(deny_unknown_fields)]
         struct Input {
             dataset_id: Option<String>,
             #[serde(default)]
             compare: bool,
-            #[serde(flatten)]
-            edit: Edit,
+            instruction: Option<String>,
+            include_audience: Option<bool>,
+            draft_id: Option<String>,
+            revision: Option<String>,
+            target: Option<String>,
         }
         let input: Input = parse(value)?;
+        let edit = Edit {
+            instruction: input.instruction,
+            include_audience: input.include_audience,
+            draft_id: input.draft_id,
+            revision: input.revision,
+            target: input.target,
+        };
         let (dataset, baseline, candidate, generation) = {
             let db = self.db()?;
             let dataset = self.dataset(&db, input.dataset_id.as_deref(), "holdout")?;
             let pin = channel(&db, self.project())?;
             let baseline = parse(pin["bundle"].clone())?;
-            let candidate = self.resolve_candidate(&db, &baseline, input.edit)?;
+            let candidate = self.resolve_candidate(&db, &baseline, edit)?;
             (
                 dataset,
                 baseline,

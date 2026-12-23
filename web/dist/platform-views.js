@@ -420,12 +420,13 @@ function operations(state) {
     <p class="hint" role="status">${state.operationsLoading ? 'Refreshing metrics…' : 'Project aggregates. Unmeasured indicates the service has no value for that metric.'}</p></div>`;
 }
 
+const workflowPicker = (state, first = []) => select('workflow-picker','<span class="sr-only">Workflow</span>',
+  [...first,...state.workflows.map(workflow => [workflow.id,getName(workflow)])],state.workflow?.id ?? '');
+
 function metadataWorkspace(state) {
   const {branches, graphs, environments, audit} = state.inventory;
   const title = escape(getName(state.workflow) ?? 'Workflow catalog');
-  const picker = select('workflow-picker','<span class="sr-only">Workflow</span>',
-    state.workflows.map(workflow => [workflow.id,getName(workflow)]),state.workflow?.id);
-  return heading(title,'Browse workflow and release metadata available to this credential.',picker,badge('Metadata access')) +
+  return heading(title,'Browse workflow and release metadata available to this credential.',workflowPicker(state),badge('Metadata access')) +
     `<div class="content-stack"><p class="notice">Workflow details unavailable</p>
       ${renderCard('Integration observations','layers',observationGraphs(graphs) || empty('No observations yet','Imported observation metadata appears here.'))}
       <div class="split">${renderCard('Branches','branch',branches?.length ?
@@ -442,37 +443,40 @@ export function shell(state) {
   const content = {
     playground, runs, datasets, experiments, versions, releases, operations,
   };
+  const unloaded = !state.workflow && state.workflows.length > 0;
   const metadataOnly = !state.loading && state.workflow && !state.workflow.discovery;
   const links = Object.entries(tabs).filter(([key]) => !metadataOnly || key === 'playground' || key === 'operations');
   const mainLinks = links.filter(([key]) => ['playground','runs'].includes(key));
   const toolLinks = links.filter(([key]) => !['playground','runs'].includes(key));
   const routeLink = ([key,[routeIcon,name]]) =>
-    `<a href="#${key}"${(state.route === key || (metadataOnly && state.route !== 'operations' && key === 'playground')) ? ' aria-current="page"' : ''}>${icon(routeIcon,17)}${escape(metadataOnly && key === 'playground' ? 'Workflow metadata' : name)}</a>`;
+    `<a id="nav-${key}" href="#${key}"${(state.route === key || (metadataOnly && state.route !== 'operations' && key === 'playground')) ? ' aria-current="page"' : ''}>${icon(routeIcon,17)}${escape(metadataOnly && key === 'playground' ? 'Workflow metadata' : name)}</a>`;
   return `<div class="site-shell">
     ${state.menu ? button('menu-close','','','nav-backdrop','aria-label="Close navigation"') : ''}
     <aside id="navigation" class="sidebar${state.menu ? ' open' : ''}">
-      <a class="brand" href="#playground"><img src="/mark.svg" width="26" height="26" alt="">ContextPlay</a>
+      <a class="brand" id="nav-home" href="#playground"><img src="/mark.svg" width="26" height="26" alt="">ContextPlay</a>
       <nav aria-label="Workspace">${mainLinks.map(routeLink).join('')}${toolLinks.length ?
         `<details class="nav-tools" data-panel="tools"${state.panels.tools || toolLinks.some(([key]) => key === state.route) ? ' open' : ''}>
-          <summary>${icon('layers',17)} Tools</summary><div>${toolLinks.map(routeLink).join('')}</div>
+          <summary id="nav-tools-toggle">${icon('layers',17)} Tools</summary><div>${toolLinks.map(routeLink).join('')}</div>
         </details>` : ''}</nav>
       <footer>${metadataOnly ? '' : button('import-workflow','Import workflow','upload')}${button('connect',state.connection.federated ? 'Sign out' : 'Connection','plug')}
-        <a href="/slides.html">${icon('dashboard',17)} Slides Studio ${icon('arrow',13)}</a>
+        <a id="nav-slides" href="/slides.html">${icon('dashboard',17)} Slides Studio ${icon('arrow',13)}</a>
         <div class="profile"><span>${icon('terminal',16)}</span><div><strong>${state.connection.token ? escape(state.connection.actor || 'Connected workspace') : 'Local workspace'}</strong><small>${state.connection.token ? 'Authenticated' : 'Developer session'}</small></div></div>
       </footer>
     </aside>
     <div class="main-shell">
       <header class="topbar"><div class="breadcrumb">${button('menu','', 'menu', 'menu icon-only',`aria-label="Toggle navigation" aria-controls="navigation" aria-expanded="${state.menu}"`)}
         <img class="mobile-mark" src="/mark.svg" width="23" height="23" alt=""><span class="workspace-crumb">Workspace</span><span class="workspace-crumb">${icon('chevron',11)}</span>${icon(glyph,14)}<strong>${label}</strong></div>
-        <div class="meta">${state.connection.token ? badge('Connected','good') : badge('Local workspace','good')}${state.workflow && state.route !== 'operations' ? button('reload','', 'activity','icon-only', 'aria-label="Refresh workspace" title="Refresh workspace"') : ''}</div>
+        <div class="meta">${state.connection.token ? badge('Connected','good') : badge('Local workspace','good')}${state.route !== 'operations' ? button('reload','', 'activity','icon-only', 'aria-label="Refresh workspace" title="Refresh workspace"') : ''}</div>
       </header>
       <main id="workspace" tabindex="-1" data-screen="${state.route}">
         ${state.error ? `<div class="notice error" role="alert">${icon('warning',16)}<span>${escape(state.error)}</span>${button('dismiss','','close','icon-only quiet','aria-label="Dismiss error"')}</div>` : ''}
         ${state.route === 'operations' ? operations(state) : state.loading ? '<p class="notice" role="status">Loading project…</p>' :
           state.workflow?.discovery?.agents?.length ? content[state.route](state) :
           metadataOnly ? metadataWorkspace(state) :
-          heading('Workflow workspace','Connect to a project or register a workflow manifest.',
-            button('import-workflow','Import workflow','upload','primary') + ' ' + button('connect',state.connection.federated ? 'Sign out' : 'Connection','plug')) + renderCard('Workflows','layers',empty('No workflows available','Register an approved manifest to inspect its graph, calls and context.'))}
+          unloaded ? heading('Workflow workspace','Choose a workflow or refresh the workspace to try again.',workflowPicker(state,[['','Choose a workflow']])) :
+          heading('Workflow workspace',state.listed ? 'Connect to a project or register a workflow manifest.' : 'The workflow list did not load. Check the connection or refresh the workspace.',
+            button('import-workflow','Import workflow','upload','primary') + ' ' + button('connect',state.connection.federated ? 'Sign out' : 'Connection','plug')) +
+            (state.listed ? renderCard('Workflows','layers',empty('No workflows available','Register an approved manifest to inspect its graph, calls and context.')) : '')}
       </main>
     </div></div>`;
 }

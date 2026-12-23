@@ -27,7 +27,7 @@ A release summary says a feature works offline. Does it work on mobile? Change t
 
 | Your question | Where to start |
 | --- | --- |
-| Did the instruction help? | [Replay a single call](https://contextplay-ai.github.io/contextplay/docs/#replay) with the same inputs for the original and edited prompts. |
+| Did the instruction help? | [Replay a single call](https://contextplay-ai.github.io/contextplay/docs/handbook/replay-one-call.html) with the same inputs for the original and edited prompts. |
 | What else changed? | [Test the full workflow](#investigate-an-analysis-step) and inspect which agents ran, what tools returned and how later answers changed. |
 | Can we ship it? | [Review the evidence](https://contextplay-ai.github.io/contextplay/docs/handbook/governance.html), evaluate the candidate on held-out cases and promote the approved version. |
 

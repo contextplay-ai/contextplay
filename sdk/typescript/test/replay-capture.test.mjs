@@ -64,6 +64,27 @@ test("opaque data, revoked sources, and hosted tools cannot be replayed", async 
   await assert.rejects(vault.execute(vault.prepare(vault.captureId(grant, "hosted"), grant), grant), /without tools/);
 });
 
+test("ambiguous source and slot identities are rejected before the native call", async () => {
+  const vault = new ProviderReplayVault(() => 100);
+  const grant = vault.authorize("author", "local", "run", ["capture", "inspect"], ["source"]);
+  let calls = 0;
+  const invoke = async () => { calls++; return { model: "fixture" }; };
+  const source = { id: "source", version: "v1", expires_at: 110, value_digest: digest("source") };
+  for (const intent of [
+    { editable: ["/messages/0/content", "/messages/0/content"] },
+    // An omitted occurrence means the first one.
+    { sources: [source, { ...source, occurrence: 1, value_digest: digest("other") }] },
+  ]) {
+    await assert.rejects(vault.capture(grant, { invocationId: "ambiguous", ...intent }, request, invoke), /ambiguous/);
+  }
+  assert.equal(calls, 0);
+  await vault.capture(grant, { invocationId: "ambiguous", editable: ["/messages/0/content", "/temperature"],
+    sources: [source, { ...source, occurrence: 2 }, { ...source, version: "v2" }] }, request, invoke);
+  assert.equal(vault.inspect(vault.captureId(grant, "ambiguous"), grant).fidelity, "complete");
+  await vault.capture(grant, { invocationId: "separator" }, { ...request, user: "Bearer\x1fvalue" }, invoke);
+  assert.equal(vault.inspect(vault.captureId(grant, "separator"), grant).fidelity, "opaque");
+});
+
 test("shared capture fixture retains native tool links, explicit null and Unicode", async () => {
   const { readFile } = await import("node:fs/promises");
   const { normalizeCapturedRequest } = await import("../dist/index.js");
@@ -75,4 +96,28 @@ test("shared capture fixture retains native tool links, explicit null and Unicod
   assert.equal(digest(normalized), fixture.normalized_digest);
   fixture.request.messages[2].tool_call_id = "missing";
   assert.throws(() => normalizeCapturedRequest(fixture.request), /unique preceding call/);
+});
+
+test("credential text matches the shared Python cases", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const cases = JSON.parse(await readFile(new URL("../../fixtures/private-text.json", import.meta.url), "utf8"));
+  const vault = new ProviderReplayVault(() => 100);
+  const grant = vault.authorize("author", "local", "run", ["capture", "inspect"], []);
+  for (const [verdict, texts] of Object.entries(cases)) for (const [index, user] of texts.entries()) {
+    const invocationId = `${verdict}-${index}`;
+    await vault.capture(grant, { invocationId }, { ...request, user }, async () => ({ model: "fixture" }));
+    assert.equal(vault.inspect(vault.captureId(grant, invocationId), grant).fidelity,
+      verdict === "private" ? "opaque" : "complete", JSON.stringify(user));
+  }
+});
+
+test("repeated credential prefixes are scanned in linear time", async () => {
+  const vault = new ProviderReplayVault(() => 100);
+  const grant = vault.authorize("author", "local", "run", ["capture"], []);
+  const messages = Array(7).fill({ role: "user", content: "ask-".repeat(2_000) });
+  const started = performance.now();
+  for (let index = 0; index < 50; index++) {
+    await vault.capture(grant, { invocationId: `run-${index}` }, { ...request, messages }, async () => ({ model: "fixture" }));
+  }
+  assert.ok(performance.now() - started < 1000);
 });

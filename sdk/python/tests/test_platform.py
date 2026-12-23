@@ -268,6 +268,9 @@ def test_watcher_stops_after_signal_and_keeps_available_lease() -> None:
         await authority.watch(fail,fail,stop=stop,on_error=notify)
         assert errors == ["registry offline"]
         assert authority.resolve() == pinned
+        with pytest.raises(ValueError, match="renew_within"):
+            await asyncio.wait_for(
+                authority.watch(fail,fail,stop=asyncio.Event(),renew_within=-1),timeout=5)
 
     asyncio.run(exercise())
 

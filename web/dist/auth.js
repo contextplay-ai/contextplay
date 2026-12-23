@@ -19,7 +19,7 @@ async function exchange(config, code, verifier, signal) {
   return {project,token,actor,expires,federated:true};
 }
 
-function start(config, root, resolve) {
+function start(config, root, resolve, reject) {
   const {authorization_endpoint, client_id, redirect_uri} = config.browser;
   const button = root.querySelector('button');
   const status = root.querySelector('[role="status"]');
@@ -48,7 +48,7 @@ function start(config, root, resolve) {
         clearTimeout(timer);
         channel.close();
         controller.abort();
-        prepare(text);
+        prepare(text).catch(reject);
       }
       cancel.onclick = () => reset('Sign-in cancelled.');
       channel.onmessage = async ({data}) => {
@@ -75,7 +75,7 @@ function start(config, root, resolve) {
     };
     button.disabled = false;
   }
-  return prepare('');
+  prepare('').catch(reject);
 }
 
 export function signOut(connection) {
@@ -105,9 +105,10 @@ export async function connectWorkspace(root, project) {
       '<button type="button" disabled>Sign in with organization</button><button type="button" data-cancel hidden>Cancel</button>' +
       '<p role="status"></p><small>Access lasts for this tab only. Sign in again when your session expires.</small></section></main>';
     root.querySelector('strong').textContent = config.project;
-    const session = await new Promise((resolve,reject) => start(config,root,resolve).catch(reject));
+    const session = await new Promise((resolve,reject) => start(config,root,resolve,reject));
     const expire = () => signOut(session);
-    setTimeout(expire, Math.max(0, session.expires*1000 - Date.now()));
+    // shortcut: setTimeout overflows above 2^31-1 ms and would fire at once, so a session over ~24 days ends early.
+    setTimeout(expire, Math.min(2 ** 31 - 1, Math.max(0, session.expires*1000 - Date.now())));
     window.addEventListener('pageshow', event => { if (event.persisted) expire(); });
     window.addEventListener('pagehide', () => { session.token=''; document.body.replaceChildren(); });
     document.addEventListener('visibilitychange', () => { if (Date.now() >= session.expires*1000) expire(); });

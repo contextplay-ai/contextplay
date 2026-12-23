@@ -380,4 +380,9 @@ async fn stream_validation_is_strict_and_batch_atomic() {
             StatusCode::NOT_FOUND
         );
     }
+    // The same batch is accepted once its second event is valid, so each refusal above is the event's own.
+    let batch = json!({"events":[valid, stream_event("bad", 2, "complete")]});
+    let (status, receipt) = call(&app, "observations", Some(batch)).await;
+    assert_eq!(status, StatusCode::OK, "{receipt}");
+    assert_eq!(call(&app, "graphs/pull", None).await.0, StatusCode::OK);
 }

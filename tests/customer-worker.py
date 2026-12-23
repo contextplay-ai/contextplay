@@ -113,14 +113,17 @@ class WorkerTests(unittest.TestCase):
         health = Health(time.monotonic() - 2, 1)
         with self.assertRaises(Revoked):
             health.renew(time.monotonic())
+        self.assertEqual(current_catalog(self.path, self.catalog, lease)[1], self.artifact)
         self.config["artifacts"] = []
         self._write()
         with self.assertRaises(Rejected):
             current_catalog(self.path, self.catalog, lease)
+        Catalog.load(self.path).verify_build()
         self.config["inventory"]["cli"] = "0" * 64
         self._write()
         with self.assertRaises(Rejected):
             Catalog.load(self.path).verify_build()
+        Catalog.load(self.path)
         self.path.chmod(0o644)
         with self.assertRaises(Rejected):
             Catalog.load(self.path)

@@ -568,6 +568,11 @@ fn register(
     actor: &str,
     trusted: bool,
 ) -> Result<Value> {
+    known_fields(
+        &input,
+        "workflow registration",
+        &["id", "name", "manifest", "context", "origin"],
+    )?;
     let id = identifier(required_str(&input, "id")?)?;
     let project = &service.config.project;
     lifecycle::refuse_erased(db, project, id)?;
@@ -665,6 +670,11 @@ fn save_version(store: &Store, context: &Value, parent: Option<&str>) -> Result<
 }
 
 fn create_version(store: &Store, input: Value, key: Option<&str>) -> Result<Value> {
+    known_fields(
+        &input,
+        "version request",
+        &["context", "parent_version", "branch", "expected_generation"],
+    )?;
     let branch = match input.get("branch") {
         None | Some(Value::Null) if input.get("expected_generation").is_none() => None,
         Some(Value::String(name)) => {
@@ -992,6 +1002,20 @@ fn now() -> u64 {
 
 fn new_id() -> String {
     Uuid::new_v4().to_string()
+}
+
+/// Refuse a misspelled field instead of running without it.
+fn known_fields(input: &Value, kind: &str, allowed: &[&str]) -> Result<()> {
+    let body = input
+        .as_object()
+        .ok_or_else(|| invalid(format!("Expected a {kind} object")))?;
+    if let Some(field) = body.keys().find(|key| !allowed.contains(&key.as_str())) {
+        return Err(invalid(format!(
+            "Unknown {kind} field {field:?}. Allowed fields: {}",
+            allowed.join(", ")
+        )));
+    }
+    Ok(())
 }
 
 fn invalid(message: impl Into<String>) -> Error {

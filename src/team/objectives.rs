@@ -502,19 +502,18 @@ async fn flush_gaps(team: &Team, profile: &str, health: &BTreeMap<String, Arc<He
         .iter()
         .filter_map(|(scope, h)| h.gap.swap(false, Relaxed).then_some(scope.as_str()))
         .collect();
-    if !losses.is_empty()
-        && !matches!(
-            tokio::time::timeout(
-                Duration::from_millis(1500),
-                persist_gap(team, &losses, profile)
-            )
-            .await,
-            Ok(Ok(()))
-        )
-    {
-        for scope in losses {
-            health[scope].gap.store(true, Relaxed);
-        }
+    if losses.is_empty() {
+        return;
+    }
+    let saved = tokio::time::timeout(
+        Duration::from_millis(1500),
+        persist_gap(team, &losses, profile),
+    )
+    .await;
+    let saved = saved.ok().and_then(Result::ok).unwrap_or_default();
+    // An ineligible scope is skipped, not saved. Keep its flag for the next sweep.
+    for scope in losses.iter().filter(|scope| !saved.contains(scope)) {
+        health[*scope].gap.store(true, Relaxed);
     }
 }
 
@@ -575,7 +574,12 @@ async fn maintain(team: &Team) -> Result<()> {
     Ok(())
 }
 
-async fn persist_gap(team: &Team, requested: &[&str], profile: &str) -> Result<()> {
+/// Return the scopes whose loss is now durable.
+async fn persist_gap<'a>(
+    team: &Team,
+    requested: &[&'a str],
+    profile: &str,
+) -> Result<Vec<&'a str>> {
     let mut connection = Team::open_database(&team.database).await?;
     let db = connection.transaction().await?;
     let mut scopes = Vec::new();
@@ -593,9 +597,9 @@ async fn persist_gap(team: &Team, requested: &[&str], profile: &str) -> Result<(
         &[&scopes, &profile],
     )
     .await?;
-    for scope in scopes {
+    for scope in &scopes {
         team.check_placement(&db, scope).await?;
     }
     db.commit().await?;
-    Ok(())
+    Ok(scopes)
 }

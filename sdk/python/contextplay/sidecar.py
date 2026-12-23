@@ -53,7 +53,7 @@ class Sidecar:
         if payload is None:
             return _invalid_decision()
         output = await self._exchange(1, payload, MAX_DOCUMENT_BYTES + 1024, deadline)
-        result = _decode_decision(output, strict_utf8=True)
+        result = _decode_decision(output)
         self._check_deadline(deadline)
         return result
 

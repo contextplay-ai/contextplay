@@ -219,7 +219,7 @@ impl Prepared {
         if let Some(visit) = input.target_visit {
             plan["target_visit"] = json!(visit);
         }
-        Ok(Self {
+        let prepared = Self {
             scope,
             baseline,
             candidate,
@@ -231,7 +231,35 @@ impl Prepared {
             plan,
             target_visit: input.target_visit,
             decision,
+        };
+        if matches!(prepared.scope.as_str(), "workflow" | "node" | "branch") {
+            // Every run ID has this length, so a plan admits exactly what execution accepts.
+            let run_id = Uuid::nil().to_string();
+            if input.compare {
+                prepared.worker_input(config, &prepared.baseline, &run_id)?;
+            }
+            prepared.worker_input(config, &prepared.candidate, &run_id)?;
+        }
+        Ok(prepared)
+    }
+
+    /// Serialize one native arm within the worker's input limit.
+    fn worker_input(&self, config: &Config, bundle: &Bundle, run_id: &str) -> Result<String> {
+        let input = json!({
+            "format":1,"scope":self.scope,"run_id":run_id,"target":TARGET,
+            "release":digest(&self.baseline),"effective":digest(bundle),"baseline_bundle":self.baseline,
+            "bundle":bundle,"entry":self.entry,"target_visit":self.target_visit,
+            "max_attempts":config.worker.slides_max_attempts,
+            "inputs":self.inputs,"layout_limit":config.layout_limit,
         })
+        .to_string();
+        if input.len() > 4096 {
+            return Err(Error::new(
+                "INVALID_INPUT",
+                "Native worker entry exceeds the local input limit",
+            ));
+        }
+        Ok(input)
     }
 
     pub fn execute(&self, config: &Config, deadline: u64, build: Option<&str>) -> Result<Value> {
@@ -327,13 +355,7 @@ impl Prepared {
                     config,
                     deadline,
                     build,
-                    &json!({
-                        "format":1,"scope":self.scope,"run_id":run_id,"target":TARGET,
-                        "release":release,"effective":effective,"baseline_bundle":self.baseline,
-                        "bundle":bundle,"entry":self.entry,"target_visit":self.target_visit,
-                        "max_attempts":config.worker.slides_max_attempts,
-                        "inputs":self.inputs,"layout_limit":config.layout_limit,
-                    }),
+                    &self.worker_input(config, bundle, &run_id)?,
                 )?;
                 self.verify_worker(config, bundle, output)?
             }
@@ -693,7 +715,7 @@ fn check_expiry(deadline: u64) -> Result<()> {
     }
     Ok(())
 }
-fn worker(config: &Config, deadline: u64, build: Option<&str>, input: &Value) -> Result<Value> {
+fn worker(config: &Config, deadline: u64, build: Option<&str>, input: &str) -> Result<Value> {
     let worker = &config.worker;
     let fail = |message| Error::new("WORKER_ERROR", message);
     crate::worker_auth::verify(worker)?;
@@ -712,17 +734,10 @@ fn worker(config: &Config, deadline: u64, build: Option<&str>, input: &Value) ->
         command.env("PYTHONPYCACHEPREFIX", directory.path().join("cache"));
     }
     check_expiry(deadline)?;
-    let bytes = input.to_string();
-    if bytes.len() > 4096 {
-        return Err(Error::new(
-            "INVALID_INPUT",
-            "Native worker entry exceeds the local input limit",
-        ));
-    }
     let (status, output) = crate::worker_auth::run(
         &mut command,
         directory,
-        bytes.as_bytes(),
+        input.as_bytes(),
         1_048_576,
         Duration::from_millis(worker.timeout_ms),
         "LangGraph worker exceeded the configured time budget",

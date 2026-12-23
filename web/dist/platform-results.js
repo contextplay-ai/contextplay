@@ -99,11 +99,12 @@ export function callResults(arm, side, focusedId, editable) {
   }).join('');
 }
 
+const usageDigits = metric => metric === 'cost_usd' ? 6 : 3;
+
 function usageValue(value, metric) {
   const number = value?.[metric];
   if (number == null) return '—';
-  const digits = metric === 'cost_usd' ? 6 : 3;
-  return Number(number).toLocaleString('en-US',{maximumFractionDigits:digits});
+  return Number(number).toLocaleString('en-US',{maximumFractionDigits:usageDigits(metric)});
 }
 
 export function armOverview(arm, side, focusedId, editable) {
@@ -125,7 +126,7 @@ export function runBody(run, agent, call, {inspect = false} = {}) {
     ? [nameOf(run.first_divergence.agent), nameOf(run.first_divergence.call), run.first_divergence.visit ? 'visit ' + run.first_divergence.visit : ''].filter(Boolean).join(' / ')
     : run.diff?.find(change => /\/(request|reads|output|trace|steps|effects)(\/|$)/.test(change.path))?.path;
   return `<div class="card-body field-stack" id="run-result" data-run="${escape(run.id)}">
-     ${run.baseline ? `<div class="compound field-stack"><div class="item-row"><h3>Fresh baseline comparison</h3>${badge(`${run.diff?.length ?? 0} differences`)}</div>${firstChange ? `<p>First visible divergence <code>${escape(typeof firstChange === 'string' ? firstChange : JSON.stringify(firstChange))}</code></p>` : ''}${details('Usage delta', Object.fromEntries(['tokens','latency_ms','cost_usd'].flatMap(key => typeof run.candidate.metrics?.[key] === 'number' && typeof run.baseline.metrics?.[key] === 'number' ? [[key, run.candidate.metrics[key] - run.baseline.metrics[key]]] : [])))}<details class="details"><summary>Structural comparison</summary>${diffView(run.diff)}</details></div>` : ''}
+     ${run.baseline ? `<div class="compound field-stack"><div class="item-row"><h3>Fresh baseline comparison</h3>${badge(`${run.diff?.length ?? 0} differences`)}</div>${firstChange ? `<p>First visible divergence <code>${escape(typeof firstChange === 'string' ? firstChange : JSON.stringify(firstChange))}</code></p>` : ''}${details('Usage delta', Object.fromEntries(['tokens','latency_ms','cost_usd'].flatMap(key => typeof run.candidate.metrics?.[key] === 'number' && typeof run.baseline.metrics?.[key] === 'number' ? [[key, Number((run.candidate.metrics[key] - run.baseline.metrics[key]).toFixed(usageDigits(key)))]] : [])))}<details class="details"><summary>Structural comparison</summary>${diffView(run.diff)}</details></div>` : ''}
      ${armOverview(run.candidate, 'candidate', focus, inspect && Boolean(run.candidate_version))}
      ${run.baseline ? `<details class="details"><summary>Baseline output and exact calls</summary>${armOverview(run.baseline, 'baseline', undefined, inspect && Boolean(run.baseline_version))}</details>` : ''}
   </div>`;

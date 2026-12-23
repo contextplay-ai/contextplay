@@ -1,3 +1,4 @@
+import {secretText} from "./replay-capture.js";
 import {SigningTrust} from "./trust.js";
 export {SigningTrust};
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -403,33 +404,87 @@ type CaptureInvocation = Record<string, unknown> & {
 export type CaptureEvent = {id: string; invocation: CaptureInvocation};
 export type Sink<T = CaptureEvent> = (events: T[]) => Promise<void>;
 
+/** Encoded UTF-8 byte limits with the defaults and ranges of the Python DeliveryPolicy. */
+export type DeliveryPolicy = Readonly<{
+  max_event_bytes?: number; max_queue_bytes?: number; max_batch_bytes?: number;
+}>;
+type Encoded = {event: unknown; bytes: number};
+type Admitted = {body: Encoded; metadata?: Encoded};
+
 /** Run one bounded asynchronous collector in the background. */
 export class Delivery<T = CaptureEvent> {
-  readonly #queue: T[] = [];
+  readonly #queue: Admitted[] = [];
+  readonly #limits: Required<DeliveryPolicy>;
+  #bytes = 0;
   #dropped = 0;
   #failed = 0;
   #delivered = 0;
-  metrics() {
+  #shed = 0;
+  #rejected = 0;
+  /** The shedding and rejection counters appear once they are nonzero, as in Python. */
+  metrics(): {
+    queue_events: number; metadata_dropped: number; export_failed: number; delivered: number;
+    payload_shed?: number; rejected_unsafe_or_oversize?: number;
+  } {
     return {queue_events: this.#queue.length, metadata_dropped: this.#dropped,
-      export_failed: this.#failed, delivered: this.#delivered};
+      export_failed: this.#failed, delivered: this.#delivered,
+      ...(this.#shed && {payload_shed: this.#shed}),
+      ...(this.#rejected && {rejected_unsafe_or_oversize: this.#rejected})};
   }
   #work?: Promise<void>;
   #closed = false;
-  constructor(readonly sink: Sink<T>, readonly capacity = 64, readonly batch = 8) {
+  constructor(readonly sink: Sink<T>, readonly capacity = 64, readonly batch = 8, policy: DeliveryPolicy = {}) {
     if (!Number.isSafeInteger(capacity) || !Number.isSafeInteger(batch) || batch < 1 || capacity < batch) {
       throw new Error("invalid exporter capacity or batch size");
     }
+    const {max_event_bytes = 65_536, max_queue_bytes = 1_048_576, max_batch_bytes = 524_288, ...unknown} = policy;
+    const within = (value: number, maximum: number) => Number.isSafeInteger(value) && value >= 256 && value <= maximum;
+    if (Object.keys(unknown).length || !within(max_event_bytes, 524_288) || !within(max_queue_bytes, 67_108_864) ||
+        !within(max_batch_bytes, 1_048_576) || max_event_bytes > Math.min(max_queue_bytes, max_batch_bytes)) {
+      throw new Error("invalid delivery policy");
+    }
+    this.#limits = {max_event_bytes, max_queue_bytes, max_batch_bytes};
   }
 
+  /** Queue a detached copy, or its metadata when the full event is unsafe or does not fit. */
   offer(event: T): boolean {
+    const {max_event_bytes, max_queue_bytes} = this.#limits;
+    let metadata = encodeEvent(() => metadataFallback(event), max_event_bytes);
+    let body = encodeEvent(() => event, max_event_bytes);
+    if (!body && metadata) {
+      this.#shed++;
+      [body, metadata] = [metadata, undefined];
+    }
+    if (!body) {
+      this.#rejected++;
+      return false;
+    }
     if (this.#closed || this.#queue.length >= this.capacity) {
+      this.#dropped++;
+      if (metadata) this.#shed++;
+      return false;
+    }
+    if (metadata && this.#bytes + body.bytes + metadata.bytes > max_queue_bytes) {
+      this.#shed++;
+      [body, metadata] = [metadata, undefined];
+    }
+    for (const pending of this.#queue) {
+      if (this.#bytes + body.bytes <= max_queue_bytes) break;
+      if (!pending.metadata) continue;
+      this.#bytes -= pending.body.bytes;
+      pending.body = pending.metadata;
+      pending.metadata = undefined;
+      this.#shed++;
+    }
+    if (this.#bytes + body.bytes > max_queue_bytes) {
       this.#dropped++;
       return false;
     }
-    this.#queue.push(event);
+    this.#queue.push({body, metadata});
+    this.#bytes += body.bytes + (metadata?.bytes ?? 0);
     this.#work ??= new Promise<void>((resolve) => setImmediate(resolve)).then(async () => {
       while (this.#queue.length) {
-        const events = this.#queue.splice(0, this.batch);
+        const events = this.#take();
         try {
           await this.sink(events);
           this.#delivered += events.length;
@@ -441,6 +496,19 @@ export class Delivery<T = CaptureEvent> {
       this.#work = undefined;
     });
     return true;
+  }
+
+  #take(): T[] {
+    let count = 0, size = 0;
+    for (const {body} of this.#queue.slice(0, this.batch)) {
+      if (size + body.bytes > this.#limits.max_batch_bytes) break;
+      size += body.bytes;
+      count++;
+    }
+    return this.#queue.splice(0, count).map(({body, metadata}) => {
+      this.#bytes -= body.bytes + (metadata?.bytes ?? 0);
+      return body.event as T;
+    });
   }
 
   async close(): Promise<void> {
@@ -473,28 +541,97 @@ export function httpSink<T = CaptureEvent>(url: string, token?: string, producer
 const credentials = new Set([
   "authorization", "proxyauthorization", "apikey", "xapikey", "accesstoken", "refreshtoken",
   "password", "secret", "cookie", "setcookie", "headers", "credentials", "clientsecret",
-  "sessiontoken", "token", "reasoning", "thinking", "chainofthought",
+  "sessiontoken", "token", "reasoning", "thinking", "chainofthought", "thought", "thoughtsignature",
 ]);
+// Same reasoning-block rules as the Python capture path.
+function privateField(key: string, value: unknown): boolean {
+  return credentials.has(key.toLowerCase().replace(/[^a-z0-9]/g, "")) ||
+    (key === "type" && typeof value === "string" && /reasoning|thinking|thought|redacted/iu.test(value));
+}
 
-function sanitized(value: unknown, depth = 0): unknown {
-  if (depth >= 12) throw new Error("capture depth limit");
+function sanitized(value: unknown, depth = 0, budget = {nodes: 4096, bytes: 65536}): unknown {
+  if (depth >= 12 || --budget.nodes < 0) throw new Error("capture depth limit");
   if (typeof value === "string") {
-    if (Buffer.byteLength(value) > 8192 || value.trimStart().toLowerCase().startsWith("bearer ")) {
+    const size = Buffer.byteLength(value);
+    budget.bytes -= size;
+    if (size > 8192 || budget.bytes < 0 || secretText.test(value)) {
       throw new Error("capture string limit or credential");
     }
     return value;
   }
   if (value === null || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value))) return value;
-  if (Array.isArray(value) && value.length <= 64) return Array.from(value, (item) => sanitized(item, depth + 1));
+  if (Array.isArray(value) && value.length <= 64) return Array.from(value, (item) => sanitized(item, depth + 1, budget));
   if (object(value) && Object.keys(value).length <= 64) {
     return Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(value)).map(([key, descriptor]) => {
-      if (!("value" in descriptor) || credentials.has(key.toLowerCase().replace(/[^a-z0-9]/g, ""))) {
+      if (!("value" in descriptor) || key.length > 128 || privateField(key, descriptor.value)) {
         throw new Error("credential or accessor");
       }
-      return [key, sanitized(descriptor.value, depth + 1)];
+      return [key, sanitized(descriptor.value, depth + 1, budget)];
     }));
   }
   throw new Error("opaque or oversized capture value");
+}
+
+const invocationMetadata = new Set([
+  "run_id", "path", "step", "turn", "attempt", "release", "request_hash", "status",
+  "boundary", "format", "task", "parents", "fidelity",
+]);
+const observationMetadata = new Set([
+  "format", "id", "run_id", "invocation_id", "attempt", "framework", "kind", "boundary",
+  "fidelity", "path", "status", "duration_ms", "parent_id", "task_id", "checkpoint_id",
+  "source", "request_digest", "messages_digest", "requested_model", "observed_model", "session_id",
+  "native_event_id",
+]);
+
+/** Copy JSON data within the traversal limits of the Python delivery encoder. */
+function detached(value: unknown, depth: number, budget: {nodes: number; size: number}): unknown {
+  if (--budget.nodes < 0 || depth > 12) throw new Error("event exceeds delivery limits");
+  if (typeof value === "string") {
+    if ((budget.size -= value.length) < 0) throw new Error("event exceeds delivery limits");
+    validString(value);
+    if (secretText.test(value)) throw new Error("credential text");
+    return value;
+  }
+  if (value === null || typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value))) return value;
+  if (Array.isArray(value) && value.length <= 256) return Array.from(value, (item) => detached(item, depth + 1, budget));
+  if (object(value)) {
+    // Like JSON.stringify, omit undefined optional fields.
+    const entries = Object.entries(value).filter(([, item]) => item !== undefined);
+    if (entries.length > 256) throw new Error("event exceeds delivery limits");
+    return Object.fromEntries(entries.map(([key, item]) => {
+      if (key.length > 256 || [...key].length > 128 || privateField(key, item)) throw new Error("private or oversized key");
+      validString(key);
+      return [key, detached(item, depth + 1, budget)];
+    }));
+  }
+  throw new Error("opaque event value");
+}
+
+/** Validate, detach and measure one event before it can enter the queue. */
+function encodeEvent(read: () => unknown, limit: number): Encoded | undefined {
+  try {
+    const source = read();
+    if (source === undefined) return undefined;
+    const event = detached(source, 0, {nodes: 4096, size: limit});
+    if (object(event)) {
+      const {invocation} = event;
+      if (object(invocation) && invocation.fidelity === "metadata" &&
+          (Object.keys(event).some((key) => key !== "id" && key !== "invocation") ||
+            Object.keys(invocation).some((key) => !invocationMetadata.has(key)))) return undefined;
+      if (event.fidelity === "metadata" && Object.keys(event).some((key) => !observationMetadata.has(key))) return undefined;
+    }
+    const bytes = Buffer.byteLength(JSON.stringify(event));
+    return bytes <= limit ? {event, bytes} : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Remove every recoverable field from an exact invocation. */
+function metadataFallback(event: unknown): unknown {
+  if (!object(event) || !object(event.invocation) || event.invocation.fidelity !== "exact") return undefined;
+  const fields = Object.entries(event.invocation).filter(([key]) => invocationMetadata.has(key));
+  return {id: event.id ?? null, invocation: {...Object.fromEntries(fields), fidelity: "metadata"}};
 }
 
 export type Invocation = Readonly<{

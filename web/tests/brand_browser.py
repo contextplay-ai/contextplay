@@ -9,6 +9,7 @@ from playwright.sync_api import Browser, Page, expect, sync_playwright
 
 from platform_browser import click, navigate, open_panel, run, submit
 
+ROOT = Path(__file__).resolve().parents[2]
 ROUTES = {
     "/": [
         ("Playground", "playground"), ("Runs", "runs"), ("Datasets", "datasets"),
@@ -67,6 +68,18 @@ def check_routes(browser: Browser, origin: str, snapshots: Path | None) -> None:
                     page.screenshot(path=snapshots / f"{browser.browser_type.name}-{name}-{route}-{width}.png",
                                     animations="disabled", full_page=True)
             page.close()
+
+
+def check_guide_menu(browser: Browser) -> None:
+    """Keep the brand guide's index menu on screen at the narrowest supported width."""
+    page = browser.new_page(viewport={"width": 320, "height": 740})
+    page.goto((ROOT / "website/brand.html").as_uri())
+    page.locator(".index > summary").click()
+    menu = page.locator(".index nav")
+    expect(menu).to_be_visible()
+    box = menu.bounding_box()
+    assert box and box["x"] >= 0 and box["x"] + box["width"] <= 320, box
+    page.close()
 
 
 def check_mark(browser: Browser, origin: str) -> None:
@@ -242,6 +255,7 @@ def check_first_comparison(browser: Browser, origin: str, snapshots: Path | None
 def check_brand(browser: Browser, origin: str, *, pulses: bool = False, snapshots: Path | None = None) -> None:
     """Run branding assertions on an existing test browser and local fixture."""
     check_mark(browser, origin)
+    check_guide_menu(browser)
     check_routes(browser, origin, snapshots)
     if pulses:
         check_pulses(browser, origin)

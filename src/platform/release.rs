@@ -281,6 +281,20 @@ fn approve_transition(
 }
 
 pub(super) fn transition(store: &Store, input: Value) -> Result<Value> {
+    known_fields(
+        &input,
+        "transition request",
+        &[
+            "environment",
+            "action",
+            "expected_generation",
+            "review",
+            "version",
+            "percent",
+            "incident",
+            "health",
+        ],
+    )?;
     let environment = identifier(required_str(&input, "environment")?)?;
     let action = required_str(&input, "action")?;
     if !matches!(action, "stage" | "canary" | "promote" | "rollback") {
@@ -474,6 +488,11 @@ fn publish_state(
 }
 
 pub(super) fn resolve(store: &Store, input: Value) -> Result<Value> {
+    known_fields(
+        &input,
+        "resolution request",
+        &["environment", "cohort_key", "pin_id"],
+    )?;
     let environment = identifier(required_str(&input, "environment")?)?;
     if let Some(id) = input["pin_id"].as_str() {
         governance::bootstrap(store)?;

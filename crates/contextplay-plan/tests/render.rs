@@ -170,10 +170,49 @@ fn fixture_bytes_are_verified_before_dropping_and_ollama_rejects_parts() {
     assert_eq!(result["ok"], true, "{result}");
     assert_eq!(result["provenance"]["parts"][0]["transform"], "identity");
     assert_eq!(result["provenance"]["parts"][0]["revision"], "image-rev");
-    doc["provider"]["provider"] = json!("ollama");
+    doc["provider"] = json!({"provider":"ollama","name":"fixture:1"});
     error(&doc, "PROVIDER_UNSUPPORTED");
     doc["context"]["history"][0]["content"][0]["data"] = json!("/wAA");
     error(&doc, "INVALID_MEDIA");
+}
+
+#[test]
+fn sdk_parity_for_ollama_tags_and_history_error_order() {
+    let mut doc = input();
+    for name in ["fixture", "Llama 3", "x:cloud", "a:b:c", ":1", "a:"] {
+        doc["provider"] = json!({"provider":"ollama","name":name});
+        error(&doc, "INVALID_INPUT");
+    }
+    doc["provider"] = json!({"provider":"ollama","name":"qwen2.5:0.5b"});
+    assert_eq!(render(&doc)["ok"], true);
+    doc = input();
+    let image = json!([{"type":"image"}]);
+    doc["context"]["history"] = json!([message(
+        "user",
+        json!([{"type":"image"}, 5]),
+        None,
+        Value::Null
+    )]);
+    error(&doc, "INVALID_HISTORY");
+    let call = message("assistant", image, None, json!([{"id":"a"}]));
+    let reply = message("tool", json!("{{entry.missing}}"), Some("a"), Value::Null);
+    doc["context"]["history"] = json!([call, reply]);
+    error(&doc, "SOURCE_MISSING");
+}
+
+#[test]
+fn provider_style_is_one_of_the_registered_values() {
+    let mut doc = input();
+    for style in ["standard", "compact", "detailed"] {
+        doc["provider"]["style"] = json!(style);
+        assert_eq!(render(&doc)["ok"], true, "{style}");
+    }
+    for style in [json!("fancy"), json!(""), Value::Null, json!(3)] {
+        doc["provider"]["style"] = style;
+        error(&doc, "INVALID_INPUT");
+    }
+    doc["provider"] = json!({"provider":"other","name":"test:1","style":"fancy"});
+    error(&doc, "PROVIDER_UNSUPPORTED");
 }
 
 #[test]

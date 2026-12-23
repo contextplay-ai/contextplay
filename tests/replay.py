@@ -114,6 +114,9 @@ def negatives() -> None:
         launch("prompt", "--saved", str(saved), reject=True)
         launch("prompt", "--saved", str(saved), "--sha256", "0"*64, reject=True)
         launch("prompt", "--input", "", reject=True)
+        # Refusals share one message, so first show that this rewrite is accepted without a change.
+        saved.write_text(json.dumps(json.loads(raw)))
+        launch("prompt", "--saved", str(saved), "--sha256", sha256(saved.read_bytes()).hexdigest())
         for change in ({"build": "x"}, {"expires": 1}, {"reconstructed_base": {}}, {"candidate_sha256": "invalid"}, {"extra": 1}):
             saved.write_text(json.dumps({**json.loads(raw), **change}))
             launch("prompt", "--saved", str(saved), "--sha256", sha256(saved.read_bytes()).hexdigest(), reject=True)

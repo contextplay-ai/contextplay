@@ -30,6 +30,16 @@ def file_hash(path: Path) -> str:
         return hashlib.file_digest(handle, "sha256").hexdigest()
 
 
+def require_staging(directory: str, needed: int) -> None:
+    """Name the full directory and its setting, which a bare ENOSPC or pg_restore status does not."""
+    if shutil.disk_usage(directory).free < needed:
+        raise ValueError(
+            f"Not enough temporary space in {tempfile.gettempdir()} to stage the registry archive and its SQL. "
+            "Set TMPDIR to a larger private directory. In the Compose pilot, raise the size of the backup "
+            "service's /tmp tmpfs in deploy/compose.yaml, and its mem_limit if needed"
+        )
+
+
 def snapshot(backup: Path, volume: Path, key: bytes, authority: str) -> None:
     """Copy only objects still referenced by the stopped installation."""
     original = metadata()
@@ -46,6 +56,8 @@ def snapshot(backup: Path, volume: Path, key: bytes, authority: str) -> None:
         shutil.copyfile(source, backup / name)
         if file_hash(backup / name) != files[name]:
             raise ValueError("Changed object during backup")
+        with (backup / name).open("rb") as copy:
+            os.fsync(copy.fileno())
     if original != metadata():
         raise ValueError("Stop writers before creating a backup")
     version, domain = protocol(original, backup=True)
@@ -55,6 +67,7 @@ def snapshot(backup: Path, volume: Path, key: bytes, authority: str) -> None:
         raise ValueError("Backup inventory exceeds the byte limit")
     write_durable(backup / "inventory.json", inventory)
     sync_directory(backup)
+    sync_directory(backup.parent)
     LOGGER.info("Verified %d active encrypted objects", len(files) - 1)
 
 
@@ -84,22 +97,28 @@ def restore(
     # Nothing is published in PostgreSQL while affected snapshots are decrypted and scrubbed.
     with tempfile.TemporaryDirectory() as staging, tempfile.TemporaryFile() as unpack:
         archive = Path(staging) / "registry.dump"
+        require_staging(staging, (backup / "registry.dump").stat().st_size)
         shutil.copyfile(backup / "registry.dump", archive)
         if file_hash(archive) != files["registry.dump"]:
             raise ValueError("Recovery archive changed after verification")
-        subprocess.run(["pg_restore", "--file=-", "--no-owner", "--no-acl", archive],
-                       stdout=unpack, check=True, env=postgres_environment())
+        try:
+            subprocess.run(["pg_restore", "--file=-", "--no-owner", "--no-acl", archive],
+                           stdout=unpack, check=True, env=postgres_environment())
+        except subprocess.CalledProcessError:
+            require_staging(staging, 64 * 1024)
+            raise
         volume.mkdir(mode=0o700)
         try:
             replacements = stage_snapshots(backup, volume, inventory, current, team, files)
             reconciliation = apply_sql(inventory, current, replacements)
+            require_staging(staging, len(reconciliation))
+            unpack.seek(0, os.SEEK_END)
+            unpack.write(reconciliation)
+            unpack.seek(0)
         except Exception:
             # No database writes can have been sent yet. Never discard files after an uncertain commit.
             shutil.rmtree(volume)
             raise
-        unpack.seek(0, os.SEEK_END)
-        unpack.write(reconciliation)
-        unpack.seek(0)
         subprocess.run(["psql", "-Xq", "--single-transaction", "--set=ON_ERROR_STOP=1", "-f", "-"],
                        stdin=unpack, check=True, env=postgres_environment())
     expected_pointers = {**old_pointers, **replacements}

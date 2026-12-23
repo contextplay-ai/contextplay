@@ -19,6 +19,10 @@ function check(host) {
       equal(digest(report),report_sha256,name);
     }
   }
+  for (const style of ['compact','detailed']) {
+    equal(renderRegisteredSync({...base,provider:{...base.provider,style}},host).ok,true,style);
+  }
+  deepStrictEqual(renderRegisteredSync({...base,provider:{...base.provider,style:'fancy'}},host),invalid);
   const duplicate = canonical(base).replace('"system_prompt":','"system_prompt":"shadow","system_prompt":');
   for (const raw of [Buffer.from(duplicate),Buffer.from([255]),Buffer.alloc(262145),Buffer.from(canonical(base)+'{}')]) {
     deepStrictEqual(renderRegisteredSync(raw,host),invalid);

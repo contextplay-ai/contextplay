@@ -1,5 +1,7 @@
 """Exercise persisted ContextPlay platform journeys against a disposable service."""
 
+import json
+
 from playwright.sync_api import Browser, Locator, Page, Route, expect
 
 
@@ -329,6 +331,186 @@ def stale_plan(page: Page) -> None:
     expect(page.locator("#agent-picker")).to_have_value("research")
 
 
+def failed_loads(page: Page, url: str) -> None:
+    """Show load failures at startup and after a dialog has closed."""
+    failure = "Synthetic load failure"
+
+    def deny(route: Route) -> None:
+        """Reject a read without changing the service."""
+        route.fulfill(status=500, json={"code": "SYNTHETIC", "message": failure})
+
+    def with_copy(route: Route) -> None:
+        """List a second workflow whose data the service does not hold."""
+        response = route.fetch()
+        listed = response.json()
+        listed["items"].append({**listed["items"][0], "id": "copy"})
+        route.fulfill(response=response, json=listed)
+
+    held: list[Route] = []
+
+    def hold(route: Route) -> None:
+        """Keep a read open until the check answers it."""
+        held.append(route)
+
+    def choose() -> None:
+        """Pick the workflow from the keyboard's place in the page."""
+        picker.focus()
+        picker.select_option("research")
+
+    def press() -> None:
+        """Refresh from the keyboard."""
+        refresh.focus()
+        page.keyboard.press("Enter")
+
+    notice = page.locator("main > .notice.error")
+    page.route("**/platform/workflows/research/versions", deny)
+    page.goto(url + "/?workflow=research")
+    expect(notice).to_contain_text(failure, timeout=15_000)
+    picker = page.get_by_label("Workflow", exact=True)
+    refresh = page.get_by_role("button", name="Refresh workspace")
+    for recover, control in ((choose, picker), (press, refresh)):
+        expect(picker).to_have_value("")
+        expect(picker.locator("option").first).to_have_text("Choose a workflow")
+        expect(refresh).to_be_visible()
+        expect(page.get_by_text("No workflows available")).to_have_count(0)
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        page.unroute("**/platform/workflows/research/versions", deny)
+        recover()
+        expect(page.locator("#agent-picker")).to_have_value("analysis", timeout=15_000)
+        expect(picker).to_have_value("research")
+        expect(control).to_be_focused()
+        expect(notice).to_have_count(0)
+        page.route("**/platform/workflows/research/versions", deny)
+        page.reload()
+        expect(notice).to_contain_text(failure, timeout=15_000)
+    page.unroute("**/platform/workflows/research/versions", deny)
+
+    # Refresh retries the workflow that failed, not the default one.
+    page.route("**/platform/workflows", with_copy)
+    page.goto(url + "/?workflow=copy")
+    expect(notice).to_be_visible(timeout=15_000)
+    with page.expect_request("**/platform/workflows/copy/versions"):
+        refresh.click()
+    expect(notice).to_be_visible(timeout=15_000)
+    expect(picker).to_have_value("")
+    assert "workflow=copy" in page.url, page.url
+    page.unroute("**/platform/workflows", with_copy)
+
+    # A workflow list that did not load is not an empty list, and it can be retried.
+    page.route("**/platform/workflows", deny)
+    page.goto(url)
+    expect(notice).to_contain_text(failure, timeout=15_000)
+    expect(page.get_by_text("The workflow list did not load.", exact=False)).to_be_visible()
+    expect(page.get_by_text("No workflows available")).to_have_count(0)
+    page.unroute("**/platform/workflows", deny)
+    refresh.click()
+    expect(picker).to_have_value("research", timeout=15_000)
+
+    # A pick whose list read fails is still the workflow Refresh retries, though the address never named it.
+    page.route("**/platform/workflows", with_copy)
+    page.reload()
+    expect(picker).to_have_value("research", timeout=15_000)
+    page.unroute("**/platform/workflows", with_copy)
+    page.route("**/platform/workflows", deny)
+    picker.focus()
+    picker.select_option("copy")
+    expect(notice).to_contain_text(failure, timeout=15_000)
+    # The picker is gone, so the keyboard continues from the page content.
+    expect(page.locator("#workspace")).to_be_focused()
+    page.unroute("**/platform/workflows", deny)
+    page.route("**/platform/workflows", with_copy)
+    with page.expect_request("**/platform/workflows/copy/versions"):
+        refresh.click()
+    expect(notice).to_be_visible(timeout=15_000)
+    page.unroute("**/platform/workflows", with_copy)
+
+    # Refresh during a load restarts it, so the outcome of the abandoned load cannot show.
+    page.route("**/platform/workflows/research/versions", hold)
+    with page.expect_request("**/platform/workflows/research/versions"):
+        page.goto(url)
+    with page.expect_request("**/platform/workflows/research/versions"):
+        refresh.click()
+    for _ in range(100):
+        if len(held) == 2:
+            break
+        page.wait_for_timeout(50)
+    first, second = held
+    # Focus the user moves to the sidebar during a load stays there when the page is redrawn.
+    runs = page.get_by_role("link", name="Runs")
+    runs.focus()
+    first.fulfill(status=500, json={"code": "SYNTHETIC", "message": failure})
+    second.continue_()
+    expect(page.locator("#agent-picker")).to_have_value("analysis", timeout=15_000)
+    expect(notice).to_have_count(0)
+    expect(runs).to_be_focused()
+    page.unroute("**/platform/workflows/research/versions", hold)
+
+    page.route("**/platform/workflows/research/versions/*", deny)
+    page.locator("#dimension-value").fill("A draft to discard.")
+    navigate(page, "Versions")
+    page.locator('[data-action="load-version"]').first.click()
+    submit(page, "Discard and switch")
+    expect(notice).to_contain_text(failure)
+    page.unroute("**/platform/workflows/research/versions/*", deny)
+
+    navigate(page, "Playground")
+    page.route("**/platform/workflows/research/versions", deny)
+    click(page, "import-observations")
+    submit(page, "Import observations")
+    expect(notice).to_contain_text("Observations imported. SYNTHETIC · " + failure)
+    page.unroute("**/platform/workflows/research/versions", deny)
+
+
+def short_values(page: Page) -> None:
+    """Keep shortened IDs and usage deltas free of partial groups and float noise."""
+    ids = page.evaluate("""async () => {
+        const {shortId} = await import('/platform-fields.js');
+        return ['6515e142-9b7c-4c1e-8f43-2d6a51b0c7de', 'sha256:' + 'ab12'.repeat(16),
+          'observed-research', 'long-name-example'].map(shortId);
+    }""")
+    assert ids == ["6515e142", "ab12ab12ab", "observed-r", "long-name"], ids
+    delta = page.evaluate("""async () => {
+        const {runBody} = await import('/platform-results.js');
+        const arm = metrics => ({status:'completed', output:'', metrics});
+        const target = document.createElement('template');
+        target.innerHTML = runBody({id:'delta', baseline:arm({tokens:5, latency_ms:0.3, cost_usd:0.3}),
+          candidate:arm({tokens:7, latency_ms:0.238, cost_usd:0.300012})}, 'analysis', 'analyze');
+        return [...target.content.querySelectorAll('details')]
+          .find(node => node.firstElementChild.textContent === 'Usage delta').querySelector('pre').textContent;
+    }""")
+    assert json.loads(delta) == {"tokens": 2, "latency_ms": -0.062, "cost_usd": 0.000012}, delta
+
+
+def name_patterns(page: Page) -> None:
+    """Check branch and case names in the browser, where an invalid pattern is silently skipped."""
+    problems: list[str] = []
+    page.on("console", lambda message: problems.append(message.text) if "pattern" in message.text.lower() else None)
+    results = page.evaluate("""async () => {
+        const {dialogForm} = await import('/platform-dialogs.js');
+        const state = {inventory:{}, workflow:{}, base:''};
+        const form = document.createElement('form');
+        document.body.append(form);
+        const results = {};
+        for (const [type, id] of [['new-branch', 'branch-name'], ['regression-case', 'regression-id']]) {
+            form.innerHTML = dialogForm({type, run:'run', input:{}}, state).body;
+            const field = form.querySelector('#' + id);
+            results[id] = ['1 bad name', '.', '..', 'x'.repeat(101), 'good-name_2', 'release-1.2', '2026-q1', '...', 'x'.repeat(100)]
+              .filter(value => {
+                field.value = value;
+                return !field.validity.patternMismatch;
+              });
+            // The rule is stated beside the field, because the browser's own message does not give it.
+            results[id].push(document.getElementById(field.getAttribute('aria-describedby')).textContent, field.title);
+        }
+        form.remove();
+        return results;
+    }""")
+    rule = "Use letters, digits, dots, hyphens or underscores, up to 100 characters."
+    accepted = ["good-name_2", "release-1.2", "2026-q1", "...", "x" * 100, rule, rule]
+    assert results == {"branch-name": accepted, "regression-id": accepted}, (results, problems)
+    assert not problems, problems
+
+
 def check(browser: Browser, url: str, *, extensive: bool = True) -> None:
     """Verify responsive navigation and run complete journeys in the primary browser."""
     page = browser.new_page()
@@ -385,5 +567,8 @@ def check(browser: Browser, url: str, *, extensive: bool = True) -> None:
         run(page,"workflow",1)
         page.reload()
         expect(page.locator("#workflow-picker")).to_have_value("summary")
+    failed_loads(page, url)
+    short_values(page)
+    name_patterns(page)
     assert not errors, errors
     page.close()

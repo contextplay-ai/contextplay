@@ -78,6 +78,8 @@ try {
     workflowDigest:workflow.discovery.workflow_digest,cohortKey:"group-1"},trust);
   cache.refresh(a.manifest);
   authority.install(a.pin);
+  assert.ok(cache.resolve(a.manifest.payload.issued_at));
+  assert.ok(authority.resolve(a.pin.attestation.payload.issued_at));
   for(const now of [NaN,a.manifest.payload.issued_at-1,a.manifest.payload.expires_at]) {
     assert.throws(()=>cache.resolve(now));
   }

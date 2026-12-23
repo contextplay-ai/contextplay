@@ -57,6 +57,8 @@ def main() -> None:
     verify(digest="0" * 64)
     verify(profile="release")
     claims = json.loads(raw)["claims"]
+    # Ed25519 is deterministic: signing unchanged claims here must reproduce the accepted manifest.
+    assert _encode({"claims": claims, "signature": base64.b64encode(key.sign(DOMAIN + _encode(claims))).decode()}) == raw
     for change in ("expired", "target", "protocol", "swap", "path", "signature"):
         modified = json.loads(raw)["claims"]
         if change == "expired":

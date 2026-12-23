@@ -255,7 +255,7 @@ h3 { font-size: 1.05rem; font-weight: 800; letter-spacing: -.026em; }
 }
 .anatomy p { color: var(--cp-muted); margin: .65rem 0; }
 .mark-sizes { display: flex; align-items: end; gap: 1.2rem; margin: 1rem 0; padding: 0; list-style: none; }
-.mark-sizes li { display: grid; justify-items: center; gap: .4rem; color: var(--cp-muted); font: .68rem var(--cp-mono); }
+.mark-sizes li { display: grid; justify-items: center; gap: .4rem; color: var(--cp-muted); font: .69rem var(--cp-mono); }
 .mark-sizes img { width: var(--mark-size); height: var(--mark-size); }
 .swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem; }
 .swatch {
@@ -278,7 +278,7 @@ h3 { font-size: 1.05rem; font-weight: 800; letter-spacing: -.026em; }
   padding: .29rem .45rem;
   background: transparent;
   color: inherit;
-  font: .66rem var(--cp-mono);
+  font: .69rem var(--cp-mono);
 }
 .swatch button:hover { text-decoration: underline; }
 .swatch-paper { background: var(--cp-paper); border-color: var(--cp-rule); }
@@ -364,7 +364,7 @@ h3 { font-size: 1.05rem; font-weight: 800; letter-spacing: -.026em; }
 .report-stage .micro { display: flex; justify-content: space-between; color: var(--cp-violet); }
 .report-title { margin: .65rem 0 .75rem; font-size: clamp(1.85rem, 3.6vw, 3.3rem); font-weight: 760; letter-spacing: -.07em; line-height: .95; }
 .report-stage dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; margin-top: auto; border-top: 1px solid var(--cp-rule); padding: .7rem 0; }
-.report-stage dt { font: .65rem var(--cp-mono); color: var(--cp-violet); text-transform: uppercase; }
+.report-stage dt { font: .69rem var(--cp-mono); color: var(--cp-violet); text-transform: uppercase; }
 .report-stage dd, .report-footer { font-size: .76rem; font-weight: 700; }
 .report-footer { background: var(--cp-mist); border-radius: .2rem; padding: .55rem .65rem; }
 .report-footer span { color: var(--cp-violet); padding-right: .25em; }
@@ -409,7 +409,9 @@ h3 { font-size: 1.05rem; font-weight: 800; letter-spacing: -.026em; }
 @media (max-width: 460px) {
   .masthead .signature { font-size: .91rem; }
   .masthead .signature img { width: 23px; height: 23px; }
-  .masthead-actions { gap: .7rem; }
+  .masthead-actions { position: relative; gap: .7rem; }
+  /* Align the index menu with the page edge so it stays on screen beside the assets button. */
+  .index { position: static; }
   .button-small { padding: .5rem .57rem; font-size: .73rem; gap: .35em; }
   .hero-plate figcaption { letter-spacing: 0; }
   .scope-body, .anatomy, .applications { grid-template-columns: 1fr; }
@@ -420,7 +422,7 @@ h3 { font-size: 1.05rem; font-weight: 800; letter-spacing: -.026em; }
   .figure-stage { min-height: 6.5rem; }
   .motion-stage { min-height: 13.5rem; }
   .graphics-plates { grid-template-columns: 1fr; }
-  .figure figcaption { font-size: .63rem; letter-spacing: .015em; }
+  .figure figcaption { font-size: .69rem; letter-spacing: .015em; }
   .mark-plates .figure figcaption { align-items: flex-start; padding-block: .55rem; }
   .graphics-plates .figure figcaption { align-items: flex-start; flex-direction: column; gap: .15rem; padding-block: .35rem; }
   .contrast { grid-template-columns: 1fr; }
@@ -431,7 +433,7 @@ h3 { font-size: 1.05rem; font-weight: 800; letter-spacing: -.026em; }
 }
 @media (max-width: 360px) {
   .scope-switch label { padding-inline: .48rem; }
-  .scope-foot { font-size: .63rem; }
+  .scope-foot { font-size: .69rem; }
   .swatch strong { font-size: .98rem; }
-  .swatch span { font-size: .64rem; }
+  .swatch span { font-size: .69rem; }
 }

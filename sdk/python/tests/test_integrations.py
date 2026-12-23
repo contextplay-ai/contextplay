@@ -187,6 +187,41 @@ async def test_native_langchain_correlates_model_tool_and_late_mutation() -> Non
     assert providers[0]["observed_model"] == "observed-stub"
 
 
+def test_native_langchain_sync_invoke_correlates_model_and_tool() -> None:
+    """Observe the synchronous model and tool hooks through a real agent."""
+    pytest.importorskip("langchain")
+    from langchain.agents import create_agent
+    from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
+    from langchain_core.messages import AIMessage, HumanMessage
+    from langchain_core.tools import tool
+
+    from contextplay.integrations.langchain import CaptureMiddleware
+
+    class Model(FakeMessagesListChatModel):
+        def bind_tools(self, tools: Any, **kwargs: Any) -> Model:
+            return self
+
+    @tool
+    def catalogue() -> str:
+        """Provide a synthetic catalogue item."""
+        return "available"
+
+    sink = Sink()
+    observer = Observer(sink)
+    model = Model(responses=[
+        AIMessage(content="", tool_calls=[{"name": "catalogue", "args": {}, "id": "native-tool"}]),
+        AIMessage(content="Result"),
+    ])
+    graph = create_agent(model=model, tools=[catalogue], middleware=[CaptureMiddleware(observer)])
+    with observer.run("native-sync"):
+        output = graph.invoke({"messages": [HumanMessage(content="Original message.")]})
+    assert output["messages"][-1].content == "Result"
+    assert [event["kind"] for event in sink.events] == ["model", "tool", "model"]
+    assert all(event["status"] == "complete" for event in sink.events)
+    assert sink.events[1]["parent_id"] == sink.events[0]["invocation_id"]
+    assert sink.events[0]["messages_digest"] == digest([{"role": "user", "content": "Original message."}])
+
+
 def test_otlp_import_keeps_exact_ids_and_discards_private_attributes() -> None:
     """A partial import uses identifiers and allowlisted semantic metadata only."""
     trace = "f" * 32

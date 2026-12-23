@@ -2,7 +2,7 @@
 
 The workflow Playground at `/`, Slides Studio at `/slides.html` and organization sign-in share the visual identity in the [brand guide](../website/brand.html). Manrope handles interface copy and editing controls, Fraunces Italic accents the entry headings, and IBM Plex Mono identifies code and evidence. The fonts and their Open Font License files live in `dist/` so the app, packaged images and `contextplay init` workspaces can serve them locally.
 
-`dist/mark.svg` uses the [same animated mark](../website/brand/mark-motion.svg) as the brand guide. The lilac fold moves once and remains still when the operating system requests reduced motion. The workbench pulses only the graph steps present in a completed run. The paper, ink and violet tokens in `dist/brand.css` support the editor and evidence views, with explicit text for run and release status.
+`dist/mark.svg` uses the [same animated mark](../website/brand/mark-motion.svg) as the brand guide. The lilac fold moves once and remains still when the operating system requests reduced motion. The workbench pulses only the graph steps present in a completed run. The paper, ink and violet tokens in `dist/brand.css` support the editor and evidence views, with explicit text for run and release status. The workbench, website and brand guide are light-only by design.
 
 When a direct title test has a blank Topic, Slides Studio identifies the field, moves focus to it, and clears the error when the editor corrects the topic, switches input sources or leaves Workbench.
 

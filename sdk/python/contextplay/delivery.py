@@ -33,7 +33,10 @@ OBSERVATION_METADATA = {
     "source", "request_digest", "messages_digest", "requested_model", "observed_model", "session_id",
     "native_event_id",
 }
-PRIVATE_TEXT = re.compile(r"(?:\bBearer\s+\S+|\bsk-[A-Za-z0-9_-]{12,}|\bAIza[A-Za-z0-9_-]{20,})", re.I)
+# A case-sensitive ASCII lookbehind: \b and re.I would both count some non-ASCII letters as word characters.
+PRIVATE_TEXT = re.compile(r"(?<!(?-i:[A-Za-z0-9_]))(?:Bearer\s+\S+|sk-[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{20,})", re.I)
+# Lowercase forms of every prefix PRIVATE_TEXT accepts: re.I also folds U+0130, U+0131 and U+017F, str.lower does not.
+PRIVATE_MARKERS = ("bearer", "sk-", "\u017fk-", "aiza", "ai\u0307za", "a\u0131za")
 
 
 class CaptureUnavailable(RuntimeError):
@@ -75,12 +78,12 @@ class DeliveryPolicy(BaseModel):
 def private_text(value: str) -> bool:
     """Quickly reject known credential text without scanning every token as a pattern."""
     lower = value.lower()
-    return any(marker in lower for marker in ("bearer", "sk-", "aiza")) and PRIVATE_TEXT.search(value) is not None
+    return any(marker in lower for marker in PRIVATE_MARKERS) and PRIVATE_TEXT.search(value) is not None
 
 
 def private_field(key: str, value: Any) -> bool:
     """Recognize unsafe keys and reasoning content blocks."""
-    normalized = "".join(char for char in key.lower() if char.isalnum())
+    normalized = "".join(char for char in key.lower() if char.isascii() and char.isalnum())
     if normalized in CREDENTIAL_KEYS:
         return True
     return key == "type" and isinstance(value, str) and any(

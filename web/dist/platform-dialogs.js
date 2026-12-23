@@ -14,6 +14,10 @@ const workflowExample = {
     user_prompt:'{{ entry.text }}', model:{id:'offline'}},offline_output:'Summary: {{ context.user_prompt }}'}]}],
 };
 
+// The server's rule for branch names and case IDs. Browsers add the title to their own message.
+const identifierRule = 'Use letters, digits, dots, hyphens or underscores, up to 100 characters.';
+const identifier = `required pattern="(?!\\.{1,2}$)[A-Za-z0-9_.\\-]{1,100}" title="${identifierRule}"`;
+
 export function dialogForm(model, state) {
   const {type} = model;
   switch (type) {
@@ -52,7 +56,7 @@ export function dialogForm(model, state) {
         `<p>Create a development dataset for run <code>${escape(shortId(model.run))}</code>.</p>` +
         details('Recorded workflow input', model.input, true) +
         input('dataset-name','Dataset name','', 'required placeholder="Research regressions"') +
-        input('regression-id','Case ID',`run-${shortId(model.run)}`,'required pattern="[A-Za-z][A-Za-z0-9_-]{0,63}"') +
+        input('regression-id','Case ID',`run-${shortId(model.run)}`,identifier,identifierRule) +
         area('regression-checks','Output checks (JSON array)','[]',5,
           'Write the expected behavior using JSON Pointer paths and equals, contains, excludes or exists.')};
     case 'save-version':
@@ -63,7 +67,7 @@ export function dialogForm(model, state) {
         details('Draft overrides',state.draft)};
     case 'new-branch':
       return {title:'Create branch', submit:'Create branch', body:
-        input('branch-name','Branch name','','required pattern="[A-Za-z][A-Za-z0-9_-]{0,63}" placeholder="concise-analysis"') +
+        input('branch-name','Branch name','',identifier + ' placeholder="concise-analysis"',identifierRule) +
         select('fork-version','Base version',versions(state),state.base)};
     case 'merge':
       return {title:'Preview branch merge', submit:'Preview merge', body:
@@ -73,7 +77,7 @@ export function dialogForm(model, state) {
         select('merge-base','Common ancestor',versions(state),state.workflow.default_version)};
     case 'merge-confirm':
       return {title:'Review branch merge', submit:'Merge into branch', body:
-        `<p>Target <strong>${escape(model.request.branch)}</strong> · generation ${model.request.expected_generation}</p>` +
+        `<p>Target <strong>${escape(model.request.branch)}</strong> · generation ${escape(model.request.expected_generation)}</p>` +
         diffView(model.preview.changes)};
     case 'compare': {
       const runs = state.route === 'runs';
@@ -141,7 +145,7 @@ export function dialogForm(model, state) {
         select('review-experiment','Experiment',choices,experiment) +
         `<div class="control-pair">${select('review-env','Environment',environments.map(env => [env,nameOf(env)]),'staging')}
         ${select('review-decision','Decision',[['approve','Approve'],['reject','Reject']],'approve')}</div>
-        <p class="hint">Destination generation <strong id="review-generation">${generation}</strong></p>` +
+        <p class="hint">Destination generation <strong id="review-generation">${escape(generation)}</strong></p>` +
         (signoff
           ? select('signoff-duty','Signoff duty',governed.signoff_duties.map(duty => [duty,nameOf(duty)]),governed.signoff_duties[0])
           : area('review-notes','Review notes','',3,'Record why this exact candidate should or should not advance.',false)) +
@@ -166,7 +170,7 @@ export function dialogForm(model, state) {
         ...(state.inventory.audit ?? []).filter(event => event.environment === env && !event.state.canary).map(event => event.state.version)])]
         .filter(version => version && (version !== record?.version || record?.canary));
       return {title:`${label} ${nameOf(env)}`, submit:label, body:
-        `<p>Apply this transition to generation <strong>${generation}</strong>. It affects future runs.</p>` +
+        `<p>Apply this transition to generation <strong>${escape(generation)}</strong>. It affects future runs.</p>` +
         (action === 'rollback' ? select('transition-version','Version',[['','Previous approved stable version'],...rollbackVersions.map(value => [value,shortId(value)])],'') :
           select('transition-review','Approved review',list,list[0]?.[0])) +
         (action === 'rollback' && state.inventory.governance ? emergencyFields() : '') +
@@ -183,7 +187,7 @@ export function dialogForm(model, state) {
       const choices = versionsForEnvironment.filter(version => !revoked.has(version)).map(version => [version,shortId(version)]);
       if (!choices.length) return {title:'Revoke version',body:empty('No version available','All recorded versions for this environment have been revoked.')};
       return {title:`Revoke version in ${nameOf(env)}`,submit:'Revoke version',body:
-        `<p>Revocation advances generation ${generation}, clears canary allocation and can interrupt runtime leases for the selected version.</p>` +
+        `<p>Revocation advances generation ${escape(generation)}, clears canary allocation and can interrupt runtime leases for the selected version.</p>` +
         select('revoke-version','Version to revoke',choices,choices[0][0]) +
         input('revoke-reason','Reason','','required maxlength="500"') +
         (state.inventory.governance ? emergencyFields() : '')};

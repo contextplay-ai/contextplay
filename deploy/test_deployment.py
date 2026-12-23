@@ -5,12 +5,15 @@ import base64
 import json
 import os
 import re
+import runpy
 import shutil
 import stat
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from typing import Any
 import unittest
+from unittest.mock import patch
 from urllib.parse import urlsplit
 
 import yaml
@@ -19,6 +22,8 @@ from configure import configure
 
 DEPLOY = Path(__file__).resolve().parent
 ROOT = DEPLOY.parent
+AUTHORITY = "6bb5554f-6c5a-4a12-9d96-a22dee64584b"
+OBJECT = "0b0f1a52-6a1c-4d0a-9d5e-6c3f5f0d2a11"
 
 
 class DeploymentTests(unittest.TestCase):
@@ -121,12 +126,16 @@ class DeploymentTests(unittest.TestCase):
             for secret in (state / "secrets").iterdir():
                 self.assertNotIn(secret.read_text().strip(), output)
             services = json.loads(output)["services"]
+            # Compose versions differ on whether a false bind option is printed, so it is read from the overlay.
+            overlay = yaml.safe_load((DEPLOY / "compose.collector.yaml").read_text())
+            self.assertIs(overlay["x-split-policy"]["bind"]["create_host_path"], False)
             for name in ("api", "runner", "collector", "backup"):
+                self.assertEqual(overlay["services"][name]["volumes"], [overlay["x-split-policy"]])
                 mounts = {mount["target"]: mount for mount in services[name]["volumes"]}
                 policy_mount = mounts["/run/contextplay/team.yaml"]
                 self.assertEqual(policy_mount["source"], str(generated))
                 self.assertTrue(policy_mount["read_only"])
-                self.assertFalse(policy_mount["bind"]["create_host_path"])
+                self.assertIsNot(policy_mount.get("bind", {}).get("create_host_path"), True)
                 self.assertEqual(mounts["/var/lib/contextplay"]["source"], "objects")
                 self.assertEqual(mounts["/run/cp-pg"]["source"], "pg_socket")
 
@@ -184,13 +193,67 @@ class DeploymentTests(unittest.TestCase):
                 self.assertIn("{snapshot,checkpoint,restore}", result.stdout)
                 self.assertIn("--expected-checkpoint-digest", result.stdout)
             invalid = subprocess.run(
-                [*command, "restore", "--authority", "6bb5554f-6c5a-4a12-9d96-a22dee64584b",
+                [*command, "restore", "--authority", AUTHORITY,
                  "--backup", "backup", "--objects", "objects", "--checkpoint", "current.json"],
                 cwd=directory, capture_output=True, text=True, env={"PGDATABASE": "contextplay"},
             )
             self.assertEqual(invalid.returncode, 2)
             self.assertIn("Restore requires --expected-checkpoint-digest and --team", invalid.stderr)
         subprocess.run(["sh", "-n", str(DEPLOY / "backup.sh")], check=True)
+
+    def recover(self, root: Path, *, free: int, unpack_error: bool = False) -> set[int]:
+        """Snapshot and restore one opaque object, returning the inodes flushed by the snapshot."""
+        with patch.object(sys, "path", [str(ROOT / "scripts"), *sys.path]):
+            tool = runpy.run_path(str(ROOT / "scripts/team-backup.py"))
+        registry = json.dumps({"projects": [['["sandbox","studio"]', OBJECT]], "tombstones": [], "cursor": 0})
+        flushed: set[int] = set()
+        real_fsync = os.fsync
+
+        def fsync(descriptor: int) -> None:
+            flushed.add(os.fstat(descriptor).st_ino)
+            real_fsync(descriptor)
+
+        def query(argv: list[str], **_: Any) -> str:
+            return "0\n" if "pg_tables" in argv[-1] else registry
+
+        def run(argv: list[str | Path], **_: Any) -> None:
+            if argv[0] == "pg_dump":
+                Path(argv[-1]).write_bytes(b"disposable archive")
+            elif argv[0] == "pg_restore" and unpack_error:
+                raise subprocess.CalledProcessError(1, "pg_restore")
+
+        (root / "objects").mkdir()
+        (root / "objects" / OBJECT).write_bytes(b"opaque ciphertext")
+        backup_key, deletion_key = os.urandom(32), os.urandom(32)
+        with patch("subprocess.check_output", side_effect=query), patch("subprocess.run", side_effect=run):
+            with patch("os.fsync", side_effect=fsync):
+                tool["snapshot"](root / "backup", root / "objects", backup_key, AUTHORITY)
+            digest = tool["checkpoint"](root / "deletion.json", AUTHORITY, deletion_key)
+            space = shutil.disk_usage(root)._replace(free=free)
+            with patch("shutil.disk_usage", return_value=space):
+                tool["restore"](root / "backup", root / "restored", backup_key, AUTHORITY,
+                                root / "deletion.json", digest, deletion_key, root / "team.yaml")
+        return flushed
+
+    def test_backup_is_durable(self) -> None:
+        """A verified backup has flushed its object copies and both directories."""
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            flushed = self.recover(root, free=1 << 40)
+            for path in (root / "backup" / OBJECT, root / "backup/inventory.json", root / "backup", root):
+                self.assertIn(path.stat().st_ino, flushed, path.name)
+            self.assertEqual((root / "restored" / OBJECT).read_bytes(), b"opaque ciphertext")
+
+    def test_restore_names_full_staging_space(self) -> None:
+        """Every staging step names the full directory and setting, and leaves no partial volume."""
+        # The archive has 18 bytes. The appended reconciliation SQL has several thousand.
+        for free, unpack_error in ((17, False), (18, True), (18, False)):
+            with self.subTest(free=free, unpack_error=unpack_error), TemporaryDirectory() as directory:
+                with self.assertRaisesRegex(ValueError, r"temporary space in .*TMPDIR.*deploy/compose\.yaml"):
+                    self.recover(Path(directory), free=free, unpack_error=unpack_error)
+                self.assertFalse((Path(directory) / "restored").exists())
+        with TemporaryDirectory() as directory, self.assertRaises(subprocess.CalledProcessError):
+            self.recover(Path(directory), free=1 << 40, unpack_error=True)
 
 
 if __name__ == "__main__":

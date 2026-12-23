@@ -21,6 +21,7 @@ def verify(directory: Path) -> None:
     tracked = check_output(["git", "ls-files", "-z", PACKAGE], cwd=ROOT).decode().split("\0")
     sources = {path for path in tracked if path.endswith(".py")}
     assert f"{PACKAGE}__init__.py" in sources
+    sources.add(f"{PACKAGE}py.typed")
     info = release + ".dist-info/"
     wheel_metadata = info + "METADATA"
     with ZipFile(directory / f"{release}-py3-none-any.whl") as wheel:

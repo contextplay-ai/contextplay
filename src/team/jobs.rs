@@ -1,6 +1,7 @@
 //! The queue holds synthetic runs only. An expired attempt cannot publish a result.
 use super::*;
 use std::time::Duration;
+use tokio::sync::Semaphore;
 
 pub(super) struct Claim {
     pub id: String,
@@ -495,6 +496,24 @@ pub(super) async fn metrics(team: &Team, tx: &Transaction<'_>, scope: &str) -> R
     Ok((StatusCode::OK, result))
 }
 
+/// Open job streams by scope and actor. Members are fixed at startup.
+pub(super) type Streams = BTreeMap<(String, String), Arc<Semaphore>>;
+
+// shortcut: a fixed ceiling per process, equal to the default queue.outstanding_jobs. Make it a setting if one identity must follow more jobs.
+const JOB_STREAMS: usize = 128;
+
+pub(super) fn streams(members: &[Access]) -> Streams {
+    members
+        .iter()
+        .map(|a| {
+            (
+                (a.scope.clone(), a.actor.clone()),
+                Arc::new(Semaphore::new(JOB_STREAMS)),
+            )
+        })
+        .collect()
+}
+
 /// Follow a single scoped job without waiting on the project mutation lock.
 pub(super) async fn events(
     team: Arc<Team>,
@@ -505,6 +524,20 @@ pub(super) async fn events(
 ) -> Response {
     use axum::response::sse::{Event, KeepAlive, Sse};
     use std::convert::Infallible;
+    // Every poll opens a database session. The stream owns the slot, so ending
+    // the response or losing the client releases it.
+    let slots = &team.streams[&(access.scope.clone(), access.actor.clone())];
+    let Ok(slot) = slots.clone().try_acquire_owned() else {
+        let mut response = error(
+            StatusCode::TOO_MANY_REQUESTS,
+            "JOB_STREAM_LIMIT",
+            "Too many open job streams for this member. Close one before opening another.",
+        );
+        response
+            .headers_mut()
+            .insert("retry-after", team.settings.queue.retry_seconds.into());
+        return response;
+    };
     let db = match team.scoped(&access.scope).await {
         Ok(db) => db,
         Err(e) if e.is::<placement_guard::Unavailable>() => return placement_guard::unavailable(),
@@ -579,8 +612,17 @@ pub(super) async fn events(
     let id = id.to_owned();
     let delay = Duration::from_millis(team.settings.poll_ms.max(100));
     let stream = futures_util::stream::unfold(
-        (scope, id, Some(first), None, false, team, workflow, access),
-        move |(scope, id, mut next, last, done, team, workflow, access)| async move {
+        (
+            scope,
+            id,
+            Some(first),
+            None,
+            false,
+            team,
+            workflow,
+            (access, slot),
+        ),
+        move |(scope, id, mut next, last, done, team, workflow, (access, slot))| async move {
             if done {
                 return None;
             }
@@ -626,7 +668,16 @@ pub(super) async fn events(
                     .data(json!({"id":id,"state":state,"attempt":attempt}).to_string());
                 return Some((
                     Ok::<_, Infallible>(event),
-                    (scope, id, None, Some(mark), done, team, workflow, access),
+                    (
+                        scope,
+                        id,
+                        None,
+                        Some(mark),
+                        done,
+                        team,
+                        workflow,
+                        (access, slot),
+                    ),
                 ));
             }
         },

@@ -1,0 +1,32 @@
+{
+  "private": [
+    "Bearer x",
+    "Bearer\u001cx",
+    "Bearer\u0085x",
+    "Bearer \ufeff",
+    "\u017fk-aaaaaaaaaaaa",
+    "s\u212a-aaaaaaaaaaaa",
+    "sk-aaaaaaaaaaa\u0130",
+    "sk-aaaaaaaaaaa\u0131",
+    "sk-aaaaaaaaaaa\u017f",
+    "sk-aaaaaaaaaaa\u212a",
+    "AIza\u0130aaaaaaaaaaaaaaaaaaa",
+    "AIza\u0131aaaaaaaaaaaaaaaaaaa",
+    "AIza\u017faaaaaaaaaaaaaaaaaaa",
+    "AIza\u212aaaaaaaaaaaaaaaaaaaa",
+    "A\u0130zaaaaaaaaaaaaaaaaaaaaa",
+    "A\u0131zaaaaaaaaaaaaaaaaaaaaa",
+    "\u017fsk-aaaaaaaaaaaa"
+  ],
+  "plain": [
+    "Bearer\ufeffx",
+    "Bearer \u001c",
+    "Bearer \u001f",
+    "Bearer \u0085",
+    "xsk-aaaaaaaaaaaa",
+    "_AIzaaaaaaaaaaaaaaaaaaaaa",
+    "sk-aaaaaaaaaaa",
+    "AIzaaaaaaaaaaaaaaaaaaaa",
+    "sk-\u00e9aaaaaaaaaaa"
+  ]
+}

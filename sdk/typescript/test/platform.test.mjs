@@ -177,6 +177,7 @@ test("watcher stops after cancellation and preserves an unexpired cached pin", a
   }});
   assert.deepEqual(errors,["registry offline"]);
   assert.equal(authority.resolve(),pinned);
+  await assert.rejects(authority.watch(fail,fail,{signal:new AbortController().signal,renewWithin:-1}),/renewWithin/);
 });
 
 for (const [environment, canary] of [["staging",false],["production",true]]) {

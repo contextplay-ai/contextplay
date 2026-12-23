@@ -41,6 +41,7 @@ impl Objective {
 }
 
 pub(super) fn create_dataset(store: &Store, input: Value) -> Result<Value> {
+    known_fields(&input, "dataset request", &["name", "split", "cases"])?;
     let name = required_str(&input, "name")?;
     let split = required_str(&input, "split")?;
     if !matches!(split, "development" | "selection" | "holdout") {
@@ -61,6 +62,20 @@ pub(super) fn create_dataset(store: &Store, input: Value) -> Result<Value> {
     let mut example_digests = BTreeSet::new();
     let mut normalized = Vec::new();
     for case in cases {
+        known_fields(
+            case,
+            "dataset case",
+            &[
+                "id",
+                "input",
+                "run",
+                "checks",
+                "group",
+                "slice",
+                "observed_at",
+                "direct_upstream",
+            ],
+        )?;
         let id = identifier(required_str(case, "id")?)?;
         if !case_ids.insert(id) {
             return Err(invalid("Case IDs must be unique within a dataset"));
@@ -94,6 +109,11 @@ pub(super) fn create_dataset(store: &Store, input: Value) -> Result<Value> {
             return Err(invalid("A case can contain up to 64 assertions"));
         }
         for check in &checks {
+            known_fields(
+                check,
+                "case assertion",
+                &["path", "equals", "contains", "exists", "excludes"],
+            )?;
             let path = check["path"]
                 .as_str()
                 .ok_or_else(|| invalid("Each assertion needs a JSON pointer path"))?;
@@ -725,7 +745,35 @@ pub(super) fn check_study_adoption(
     Ok(())
 }
 
+/// Check a study as a client submits it, either directly or to the team queue.
+pub(super) fn check_study_fields(input: &Value) -> Result<()> {
+    known_fields(
+        input,
+        "study request",
+        &[
+            "baseline",
+            "dataset",
+            "selection",
+            "holdout",
+            "scope",
+            "target",
+            "call",
+            "binding",
+            "visit",
+            "repeats",
+            "max_calls",
+            "dimensions",
+            "objectives",
+            "exception",
+        ],
+    )
+}
+
 pub(super) fn experiment(store: &Store, input: Value, key: &str) -> Result<Value> {
+    // A journal marks a claimed job. Its sealed body was admitted earlier, maybe by an older release.
+    if store.service.study_journal.is_none() {
+        check_study_fields(&input)?;
+    }
     let resolved = runtime::binding::select(store, &input)?;
     let (scope, target, call) = runtime::scope_details(store, &input, resolved.as_ref())?;
     let visit = runtime::selected_visit(store, &input, &scope, target.as_deref(), call.as_deref())?;

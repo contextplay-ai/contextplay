@@ -93,9 +93,10 @@ class RustGraphTests(unittest.TestCase):
             verify_source("#![deny(unsafe_code)]", "planner", "forbid")
 
     def test_local_unsafe_and_overrides(self) -> None:
+        verify_source("#![deny(unsafe_code)]\nfn call() {}", "binding", "deny")
         for body in ("unsafe { call() }", "#[allow(unsafe_code)] fn call() {}",
                      "#[unsafe(no_mangle)] fn call() {}", 'include!("generated.rs");'):
-            with self.subTest(body=body), self.assertRaises(PolicyError):
+            with self.subTest(body=body), self.assertRaisesRegex(PolicyError, "handwritten unsafe|generated Rust"):
                 verify_source(f"#![deny(unsafe_code)]\n{body}", "binding", "deny")
 
     def test_comments_and_literals_are_ignored(self) -> None:

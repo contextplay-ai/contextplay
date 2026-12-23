@@ -60,11 +60,10 @@ pub(super) fn assemble(
         let mut messages = Vec::new();
         let mut bytes_left = groups.bytes_left;
         let mut parts_left = groups.parts_left;
+        // Like both SDKs, resolve every message of the turn before checking its parts.
         for index in turn {
             let item = history[index].as_object().ok_or(Error::InvalidHistory)?;
             let content = template.history(&item["content"], bytes_left, parts_left)?;
-            let parts = check_content(&content, provider)?;
-            parts_left = parts_left.checked_sub(parts).ok_or(Error::ContextLimit)?;
             let mut message: Map<_, _> = item
                 .iter()
                 .filter(|(key, value)| *key != "content" && !value.is_null())
@@ -76,6 +75,10 @@ pub(super) fn assemble(
                 .checked_sub(super::canonical(&value)?.len())
                 .ok_or(Error::ContextLimit)?;
             messages.push(value);
+        }
+        for message in &messages {
+            let parts = check_content(&message["content"], provider)?;
+            parts_left = parts_left.checked_sub(parts).ok_or(Error::ContextLimit)?;
         }
         groups.push(Group::new(
             "history",
@@ -107,7 +110,7 @@ fn message(value: &Value) -> Outcome<&Map<String, Value>> {
 fn check_content(value: &Value, provider: &str) -> Outcome<usize> {
     match value {
         Value::String(_) => Ok(1),
-        Value::Array(parts) if !parts.is_empty() => {
+        Value::Array(parts) if !parts.is_empty() && parts.iter().all(Value::is_object) => {
             for part in parts {
                 let object = part.as_object().ok_or(Error::InvalidHistory)?;
                 match object.get("type").and_then(Value::as_str) {

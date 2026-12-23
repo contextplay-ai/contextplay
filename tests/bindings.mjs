@@ -417,7 +417,8 @@ async function renameScenario(baseline) {
   await stop();
   const keysForRoute = generateKeyPairSync("ed25519");
   const publicKey = keysForRoute.publicKey.export({format:"der",type:"spki"}).subarray(-32).toString("base64");
-  const expiry = now()+7, region = settings.region, cell = "local", authorityName = "bindings";
+  // The route must outlive a restart and the race setup: about 1.3 s on a fast machine, three times that on a shared runner.
+  const expiry = now()+15, region = settings.region, cell = "local", authorityName = "bindings";
   const envelopes = settings.tenants.map(tenant=>{
     const payload = Buffer.from(JSON.stringify({format:1,authority:authorityName,tenant:tenant.name,
       project:"studio",region,cell,legal_regions:[region],epoch:1,state:"active",previous_sha256:null,

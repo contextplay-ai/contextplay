@@ -146,15 +146,17 @@ try {
   assert.ok(url,serverLog);
   base = url+"/v1/projects/studio/";
 
-  for (const [name,override] of Object.entries({
-    zero_slots:{max_slots:0}, zero_step:{scale_up_step:0}, unknown:{unbounded:true},
-  })) {
+  for (const [name,override,reason] of [
+    ["zero_slots",{max_slots:0},/Invalid autoscaling slot limits/],
+    ["zero_step",{scale_up_step:0},/Invalid autoscaling slot limits/],
+    ["unknown",{unbounded:true},/unknown field `unbounded`/],
+  ]) {
     const path = join(root,name+".yaml");
     writeFileSync(path,JSON.stringify({...config,autoscaling:{...config.autoscaling,...override}}));
     const rejected = spawnSync(bin,["worker","--team",path,"--once"],{env,encoding:"utf8",timeout:15000});
     assert.equal(rejected.error,undefined);
     assert.ok(rejected.status > 0,rejected.stderr);
-    assert.match(rejected.stderr,/autoscal|unknown field/i);
+    assert.match(rejected.stderr,reason,name);
   }
 
   const alpha = await enqueue("alpha");
@@ -210,7 +212,8 @@ try {
   assert.equal((await lookup("bravo",unauthorized)).result.code,"INVALID_JOB");
   assert.equal(receipts(unauthorized),0);
   assert.equal(chargeCounts("bravo"),"2:0:0");
-  await waitEvent(pool,event => event.state === "scaled" && event.slots === 1 && event.busy === 0,
+  // The last shrink can land while the final job is still busy, and the pool reports nothing when that job ends.
+  await waitEvent(pool,event => event.state === "scaled" && event.slots === 1,
     "Idle pool did not return to one warm slot");
   for (const [index,event] of pool.events.entries()) {
     assert.equal(event.max_slots,3);

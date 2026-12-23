@@ -39,7 +39,7 @@ impl Team {
         if !self.current(a, false).await {
             return Ok(Some(authorization::revoked()));
         }
-        if !self.permitted(a, workflow).await {
+        if !self.source_permitted(&tx, a, workflow).await? {
             return Ok(Some(grants::denied()));
         }
         if tx
@@ -73,7 +73,7 @@ impl Team {
         {
             return Ok(Some(authorization::revoked()));
         }
-        if !self.permitted(a, workflow).await {
+        if !self.source_permitted(&tx, a, workflow).await? {
             return Ok(Some(grants::denied()));
         }
         self.commit_scoped(tx, &a.scope).await?;

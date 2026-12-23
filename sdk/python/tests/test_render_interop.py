@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 import rfc8785
+from pydantic import ValidationError
 
 from contextplay.planner import PlannerUnavailable
 from contextplay.render import digest
@@ -30,15 +31,21 @@ def _check(**host: Any) -> None:
             assert output == {"format": FORMAT, "ok": False, "code": sample["code"]}, sample["name"]
             context = Context.model_validate(document["context"])
             call = Call(id="probe", context=context, offline_output=None, tool_choice=document["tool_choice"])
-            with pytest.raises(RuntimeError) as rejected:
+            with pytest.raises((RuntimeError, ValidationError)) as rejected:
                 build_request(call, context, Model.model_validate(document["provider"]), document["sources"])
-            assert rejected.value.code == sample["code"], sample["name"]
+            # An unregistered provider fails model validation, which carries no code.
+            assert getattr(rejected.value, "code", "INVALID_INPUT") == sample["code"], sample["name"]
         else:
             assert digest(output) == sample["report_sha256"], sample["name"]
+    invalid = {"ok": False, "format": FORMAT, "code": "INVALID_INPUT"}
+    assert render_registered({**base, "provider": {**base["provider"], "style": "fancy"}}, **host) == invalid
+    tool = {"name": "read", "description": "", "parameters": {"type": 5}}
+    for fields in [{"output_schema": {"type": 5}}, {"tools": [tool]}]:
+        assert render_registered({**base, "context": {**base["context"], **fields}}, **host) == invalid
     valid = rfc8785.dumps(base)
     duplicated = valid.replace(b'"system_prompt":', b'"system_prompt":"shadow","system_prompt":')
     for raw in [duplicated, b"\xff", b" " * 262_145, valid + b"{}"]:
-        assert render_registered(raw, **host) == {"ok": False, "format": FORMAT, "code": "INVALID_INPUT"}
+        assert render_registered(raw, **host) == invalid
 
 
 def test_resolved_cli_reports() -> None:

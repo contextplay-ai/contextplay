@@ -33,7 +33,7 @@ pre { white-space: pre-wrap; max-block-size: 390px; overflow: auto; color: #342c
 .workspace-id > span, .profile > span { background: var(--accent-wash); color: var(--accent); width: 31px; height: 31px; border-radius: 7px; display: grid; place-items: center; flex: none; }
 .nav-label { color: var(--muted); font: 700 10px/1.5 var(--mono); text-transform: uppercase; letter-spacing: .08em; margin: 0 0 8px 10px; }
 .sidebar nav, .sidebar footer { display: grid; gap: 4px; }
-.sidebar nav a, .sidebar footer a, .sidebar footer button { color: var(--muted); text-decoration: none; width: 100%; min-height: 40px; text-align: left; display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px; background: transparent; border: none; }
+.sidebar nav a, .sidebar footer a, .sidebar footer button { color: var(--muted); font-size: 14px; font-weight: 400; text-decoration: none; width: 100%; min-height: 40px; text-align: left; display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px; background: transparent; border: none; }
 .sidebar nav a:hover, .sidebar footer a:hover, .sidebar footer button:hover { background: var(--canvas); color: var(--accent); }
 .sidebar nav a[aria-current="page"] { background: var(--accent-wash); color: var(--accent-dark); font-weight: 680; }
 .sidebar footer { margin-top: auto; }
@@ -313,7 +313,7 @@ select { appearance: none; min-height: 34px; padding-right: 25px; background-ima
 .comparison-arm pre { padding: 0; background: none; border: none; color: var(--ink); font: inherit; }
 .comparison-next { justify-content: start; }
 .nav-tools { margin-top: 8px; }
-.nav-tools > summary { display: flex; align-items: center; gap: 9px; list-style: none; min-height: 40px; padding: 8px 10px; border-radius: 8px; color: var(--muted); }
+.nav-tools > summary { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 400; list-style: none; min-height: 40px; padding: 8px 10px; border-radius: 8px; color: var(--muted); }
 .nav-tools > summary::-webkit-details-marker { display: none; }
 .nav-tools > summary::after { content: ""; width: 6px; height: 6px; margin-left: auto; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: rotate(-45deg); }
 .nav-tools[open] > summary::after { transform: rotate(45deg); }

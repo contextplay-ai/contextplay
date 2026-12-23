@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import rfc8785
+from pydantic import ValidationError
 
 from .planner import MAX_DOCUMENT_BYTES, PlannerUnavailable
 from .runtime.assembly import build_request
@@ -82,7 +83,13 @@ def _decode_report(payload: bytes, output: bytes) -> dict[str, Any]:
             source = json.loads(payload)
             if not isinstance(source, dict) or source.get("format") != FORMAT:
                 raise failure
-            context = Context.model_validate(source["context"])
+            try:
+                context = Context.model_validate(source["context"])
+            except ValidationError as error:
+                # The host only checks schemas for references. A malformed schema is the caller's error.
+                if all(item["type"] == "invalid_schema" for item in error.errors()):
+                    return _invalid_render()
+                raise
             call = Call(id="render", context=context, tool_choice=source["tool_choice"], offline_output=None)
             request = build_request(call, context, Model.model_validate(source["provider"]), source["sources"])
             expected = {"format": FORMAT, "ok": True, "normalized": request.normalized,

@@ -5,9 +5,9 @@ use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode},
 };
-use contextplay::{Config, Service, dispatch_platform, router};
+use contextplay::{Config, Service, StudyJournal, dispatch_platform, router};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, path::Path};
+use std::{collections::BTreeMap, path::Path, sync::Arc};
 use tempfile::TempDir;
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -375,10 +375,8 @@ async fn generic_matrix_release_generation_fencing_and_recovery() {
     assert_eq!(canary["version"], *base);
     assert_eq!(canary["canary"]["version"], *winner);
 
-    let sticky_input = json!({"environment":"production","cohort_key":"stable-user"});
-    let pinned = platform
-        .post("workflows/formatting/resolve", sticky_input.clone())
-        .await;
+    let [_, (cohort, _)] = cohort_pins(&platform, 1).await;
+    let sticky_input = json!({"environment":"production","cohort_key":cohort});
     let (first, second) = tokio::join!(
         platform.request(
             "workflows/formatting/transitions",
@@ -401,9 +399,7 @@ async fn generic_matrix_release_generation_fencing_and_recovery() {
     let expanded = platform
         .post("workflows/formatting/resolve", sticky_input.clone())
         .await;
-    if pinned["canary"] == true {
-        assert_eq!(expanded["canary"], true);
-    }
+    assert_eq!(expanded["canary"], true);
 
     let promoted = platform
         .post(
@@ -507,7 +503,8 @@ async fn idempotency_receipts_and_failed_paired_arms_survive_restart() {
 
 async fn cohort_pins(platform: &Platform, generation: u64) -> [(String, Value); 2] {
     let mut groups = [None, None];
-    for index in 0..100 {
+    // The smallest canary here is 10 percent, so leave ample keys to find one.
+    for index in 0..1000 {
         let key = format!("cohort-{generation}-{index}");
         let pin = platform
             .post(
@@ -1896,4 +1893,199 @@ async fn paired_quality_floor_uses_source_groups_and_prevents_invalid_release_ev
             assert_eq!(published["version"], experiment["winner_version"]);
         }
     }
+}
+
+struct NoCheckpoints;
+
+impl StudyJournal for NoCheckpoints {
+    fn load(&self, _: usize, _: &str) -> contextplay::Result<Option<Value>> {
+        Ok(None)
+    }
+
+    fn save(&self, _: usize, _: &str, _: &Value) -> contextplay::Result<()> {
+        Ok(())
+    }
+
+    fn finish(&self, _: usize) -> contextplay::Result<()> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn misspelled_study_and_dataset_fields_are_refused_before_anything_is_stored() {
+    let platform = Platform::new();
+    let flow = "workflows/research";
+    let base = platform.get(flow).await["default_version"].clone();
+    let prompt = "/analysis/analyze/system_prompt";
+    let entry = json!({"query":"battery storage"});
+    let plan = platform
+        .post(
+            &format!("{flow}/plans"),
+            json!({"scope":"workflow","candidate":base,"input":{"query":"saved run"}}),
+        )
+        .await;
+    let run = platform
+        .post(&format!("{flow}/runs"), json!({"plan":plan["id"]}))
+        .await;
+    // Together these cases use every documented field.
+    let mut dev = json!({"name":"dev","split":"development","cases":[
+        {"id":"inline","input":entry,"group":"a","slice":"common","observed_at":10,
+            "direct_upstream":{},"checks":[{"path":"/report","contains":"storage"},
+            {"path":"/report","excludes":"forbidden"},{"path":"/report","exists":true}]},
+        {"id":"saved","run":run["id"],"checks":[{"path":"/missing","equals":1}]}
+    ]});
+    let datasets = format!("{flow}/datasets");
+    for (at, field) in [
+        ("", "casez"),
+        ("/cases/0", "chekcs"),
+        ("/cases/1", "slcie"),
+        ("/cases/0/checks/0", "exludes"),
+    ] {
+        let mut body = dev.clone();
+        body.pointer_mut(at).unwrap()[field] = json!(1);
+        let (status, error) = platform
+            .request(&datasets, Some(body), Some(&Uuid::new_v4().to_string()))
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{error}");
+        assert_eq!(error["code"], "INVALID_INPUT");
+        assert!(as_str(&error["message"]).contains(field), "{error}");
+    }
+    assert_eq!(platform.get(&datasets).await["items"], json!([]));
+
+    // Direct upstream inputs belong to isolated studies.
+    let isolated = platform.post(&datasets, dev.clone()).await;
+    dev["name"] = json!("workflow-dev");
+    dev["cases"] =
+        json!([{"id":"inline","input":entry,"checks":[{"path":"/report","contains":"storage"}]}]);
+    let dev = platform.post(&datasets, dev).await;
+    let mut splits = json!({});
+    for split in ["selection", "holdout"] {
+        splits[split] = platform
+            .post(
+                &datasets,
+                json!({"name":split,"split":split,"cases":[{"id":split,"input":{"query":split},
+                    "checks":[{"path":"/report","contains":split}]}]}),
+            )
+            .await["id"]
+            .clone();
+    }
+    let study = json!({"baseline":base,"dataset":dev["id"],"selection":splits["selection"],
+        "holdout":splits["holdout"],"scope":"workflow","repeats":1,"max_calls":64,
+        "dimensions":[{"path":prompt,"values":["Report the facts."]}],
+        "objectives":[{"metric":"quality","direction":"maximize"}]});
+    let selected = json!({"baseline":base,"dataset":isolated["id"],"scope":"prompt",
+        "target":"source_review","call":"review","visit":1,"max_calls":16,
+        "dimensions":[{"path":"/source_review/review/system_prompt","values":["Check the source."]}]});
+    let service = Service::open(platform.config.clone()).unwrap();
+    let versions = platform.get(&format!("{flow}/versions")).await;
+    for (route, field, correct) in [
+        ("experiments", "repeets", "repeats"),
+        ("experiments", "holdot", "holdout"),
+        ("optimize", "max_cals", "max_calls"),
+        ("optimize", "visitt", "visit"),
+    ] {
+        let mut body = study.clone();
+        body[field] = json!(1);
+        let (status, error) = platform
+            .request(
+                &format!("{flow}/{route}"),
+                Some(body.clone()),
+                Some(&Uuid::new_v4().to_string()),
+            )
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{error}");
+        assert_eq!(error["code"], "INVALID_INPUT");
+        let message = as_str(&error["message"]);
+        assert!(
+            message.contains(field) && message.contains(correct),
+            "{error}"
+        );
+        // The team queue admits studies through this check before sealing them.
+        let refused = service
+            .resolve_execution_binding("research", &body)
+            .unwrap_err();
+        assert_eq!(refused.code, "INVALID_INPUT");
+        assert!(refused.message.contains(field));
+    }
+    assert_eq!(
+        platform.get(&format!("{flow}/experiments")).await["items"],
+        json!([])
+    );
+    assert_eq!(platform.get(&format!("{flow}/versions")).await, versions);
+
+    for (route, body) in [("experiments", study.clone()), ("optimize", selected)] {
+        service
+            .resolve_execution_binding("research", &body)
+            .unwrap();
+        platform.post(&format!("{flow}/{route}"), body).await;
+    }
+
+    // A job sealed by an earlier release must still run with the body it was admitted with.
+    let mut sealed = study;
+    sealed["repeets"] = json!(3);
+    service
+        .check_execution_binding("research", &sealed, None)
+        .unwrap();
+    let finished = dispatch_platform(
+        service.with_study_journal(Arc::new(NoCheckpoints)),
+        "POST",
+        &format!("{flow}/experiments"),
+        sealed,
+        "author",
+        "sealed-job",
+        true,
+    )
+    .await
+    .unwrap();
+    assert_eq!(finished["status"], "completed");
+}
+
+#[tokio::test]
+async fn misspelled_optional_fields_cannot_change_a_version_registration_or_release() {
+    let platform = Platform::new();
+    let workflow = platform.get("workflows/research").await;
+    let mut manifest = workflow["manifest"].clone();
+    manifest["id"] = json!("copy");
+    let context = json!({"analysis":{"analyze":{"system_prompt":"Be brief."}}});
+    for (path, body, field) in [
+        (
+            "workflows",
+            json!({"id":"copy","manifest":manifest,"contxt":context}),
+            "contxt",
+        ),
+        (
+            "workflows/research/versions",
+            json!({"context":context,"parent_versoin":"x"}),
+            "parent_versoin",
+        ),
+        (
+            "workflows/research/transitions",
+            json!({"environment":"production","expected_generation":0,"action":"rollback","versoin":"x"}),
+            "versoin",
+        ),
+        (
+            "workflows/research/resolve",
+            json!({"environment":"production","cohort":"group-1"}),
+            "cohort",
+        ),
+    ] {
+        let (status, error) = platform
+            .request(path, Some(body), Some(&Uuid::new_v4().to_string()))
+            .await;
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{path}: {error}");
+        assert_eq!(error["code"], "INVALID_INPUT");
+        assert!(
+            as_str(&error["message"]).contains(&format!("\"{field}\"")),
+            "{error}"
+        );
+    }
+    let versions = platform.get("workflows/research/versions").await;
+    assert_eq!(versions["items"].as_array().unwrap().len(), 1);
+    platform
+        .post(
+            "workflows",
+            json!({"id":"copy","name":"Copy","manifest":manifest,"context":context,
+                "origin":{"kind":"git","commit":"a".repeat(40),"path":"copy.yaml"}}),
+        )
+        .await;
 }

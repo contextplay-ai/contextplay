@@ -37,12 +37,18 @@ export function planDecisionSync(document: unknown, executable: string, timeoutM
     stdio: ["pipe", "pipe", "ignore"],
     timeout: timeoutMs,
     maxBuffer: maxDocumentBytes + 1024,
-    encoding: "utf8",
   });
   if (result.error || result.status !== 0) {
     throw new PlannerUnavailable("local replay planner could not provide a decision");
   }
-  return decodeDecision(result.stdout);
+  let output: string;
+  try {
+    // Reject invalid UTF-8 like the sidecar transport and Python instead of substituting U+FFFD.
+    output = new TextDecoder("utf-8", {fatal: true, ignoreBOM: true}).decode(result.stdout);
+  } catch {
+    throw new PlannerUnavailable("local replay planner returned an incompatible decision");
+  }
+  return decodeDecision(output);
 }
 
 /** @internal Construct the existing local invalid-document decision. */
@@ -89,6 +95,21 @@ function validAction(value: unknown, baseline: boolean): value is Action {
     typeof patch.value === "string";
 }
 
+/** JSON.parse keeps the last of repeated keys, so scan text it has already accepted. */
+function repeatsKey(json: string): boolean {
+  const open: Set<string>[] = [];
+  for (const [token, key] of json.matchAll(/("[^"\\]*(?:\\.[^"\\]*)*")(?:\s*:)?|[{}]/g)) {
+    if (token === "{") open.push(new Set());
+    else if (token === "}") open.pop();
+    else if (token.endsWith(":")) {
+      const name: string = JSON.parse(key);
+      if (open.at(-1)!.has(name)) return true;
+      open.at(-1)!.add(name);
+    }
+  }
+  return false;
+}
+
 /** @internal Apply the normal local planner response checks. */
 export function decodeDecision(payload: string): Decision {
   const failure = new PlannerUnavailable("local replay planner returned an incompatible decision");
@@ -98,7 +119,7 @@ export function decodeDecision(payload: string): Decision {
   } catch {
     throw failure;
   }
-  if (!record(value) || value.format !== format) throw failure;
+  if (repeatsKey(payload) || !record(value) || value.format !== format) throw failure;
   if (value.ok === false && hasKeys(value, ["format", "ok", "code"]) &&
       typeof value.code === "string" && errorCodes.has(value.code)) {
     return { format, ok: false, code: value.code };

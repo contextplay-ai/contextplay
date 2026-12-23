@@ -42,7 +42,9 @@ const externalFields = new Set([
   "file_url", "vector_store_ids", "remote_server_url", "mcp_server_url", "url", "uri",
 ]);
 const labelPattern = /^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$/u;
-const secretText = /\b(?:Bearer\s+\S+|sk-[A-Za-z0-9_-]{12,}|AIza[A-Za-z0-9_-]{20,})/iu;
+// Same verdicts as PRIVATE_TEXT in Python: its whitespace set, and the letters U+0130, U+0131, U+017F and U+212A that
+// re.I folds to ASCII. Without the u flag, /i folds ASCII only. Fixed-length tails keep the scan linear.
+export const secretText = /(?<![a-z0-9_])(?:bearer[\t-\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+[^\t-\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]|[s\u017f][k\u212a]-[a-z0-9_\-\u0130\u0131\u017f\u212a]{12}|a[i\u0130\u0131]za[a-z0-9_\-\u0130\u0131\u017f\u212a]{20})/i;
 const isRecord = (value: unknown): value is Json => typeof value === "object" && value !== null &&
   [null, Object.prototype].includes(Object.getPrototypeOf(value));
 const id = (value: unknown): string | undefined =>
@@ -253,6 +255,10 @@ export class ProviderReplayVault {
     if (!id(intent.invocationId) || !Number.isSafeInteger(attempt) || attempt < 1 || attempt > 128 ||
         !Number.isSafeInteger(ttl) || ttl < 1 || ttl > 86_400 || (intent.editable?.length ?? 0) > 32) {
       throw new Error("invalid capture intent");
+    }
+    const identities = new Set(sources.map((source) => canonical([source.id, source.version, source.occurrence ?? 1])));
+    if (identities.size !== sources.length || new Set(intent.editable).size !== (intent.editable?.length ?? 0)) {
+      throw new Error("capture inputs contain ambiguous source or slot identities");
     }
     const captureId = this.captureId(grant, intent.invocationId, attempt);
     if (this.#active.has(captureId) || this.#records.has(captureId) || this.#active.size >= this.capacity) {
