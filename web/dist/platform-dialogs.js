@@ -40,9 +40,14 @@ export function dialogForm(model, state) {
           path:['research','agent'],status:'complete',
         }]),9,'Upload a versioned batch of approved event metadata. Include call identities and paths without message content.')};
     case 'import-dataset': {
+      // The case is an editable starting point, so unfinished workflow input does not keep the dialog closed.
+      let entry = {};
+      try {
+        entry = JSON.parse(state.entryText);
+      } catch {}
       const example = model.case ? [model.case] : state.simpleEntry ? [{id:'battery', input:{query:'battery storage'},
         checks:[{path:'/report',contains:'battery storage'}]}] :
-        [{id:'first',input:readJson(state.entryText,'Workflow input'),checks:[{path:'',exists:true}]}];
+        [{id:'first',input:entry,checks:[{path:'',exists:true}]}];
       const splits = [['development','Development'],['selection','Selection']];
       if (!model.study) splits.push(['holdout','Holdout']);
       return {title:'Import dataset', submit:'Save dataset version', body:

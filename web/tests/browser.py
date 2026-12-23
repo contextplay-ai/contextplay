@@ -107,6 +107,33 @@ def check_layout(page: Page, url: str, width: int) -> None:
     select_route(page, "Workbench", width)
 
 
+def check_evaluation_form(page: Page) -> None:
+    """Keep the evaluation controls apart, inside the page and wide enough for their text."""
+    select_route(page, "Evaluations", page.viewport_size["width"])
+    expect(page.get_by_label("Candidate")).to_be_visible()
+    for width in (320, 375, 768, 900, 1000, 1024, 1100, 1200, 1280, 1366, 1440):
+        page.set_viewport_size({"width": width, "height": 920})
+        problems = page.evaluate("""() => {
+            const controls = [...document.querySelectorAll('.form-grid select, .form-grid .check-row, .form-grid .button')];
+            const boxes = controls.map(control => control.getBoundingClientRect());
+            const overlaps = controls.flatMap((control, i) => controls.slice(i + 1).flatMap((other, j) => {
+                const a = boxes[i], b = boxes[i + 1 + j];
+                return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+                    ? [`${control.id || control.textContent.trim()} overlaps ${other.id || other.textContent.trim()}`] : [];
+            }));
+            const clipped = controls.flatMap((control, i) => {
+                control.style.cssText = 'width: max-content; max-width: none; justify-self: start';
+                const natural = control.getBoundingClientRect().width;
+                control.style.cssText = '';
+                return natural > boxes[i].width + 1 ? [`${control.id || control.textContent.trim()} is clipped`] : [];
+            });
+            return [...overlaps, ...clipped];
+        }""")
+        assert not problems, f"{page.context.browser.browser_type.name} Evaluations {width}: {problems}"
+        assert_page_fits(page, f"Evaluations {width}")
+    select_route(page, "Workbench", 1440)
+
+
 def check_source_origins(page: Page, url: str) -> None:
     """Verify that captured reads identify origins and metadata implies no observations."""
     base = url.removesuffix("/slides.html").rstrip("/") + "/v1/projects/studio"
@@ -398,6 +425,7 @@ def main() -> None:
         page.on("pageerror", lambda error: errors.append(str(error)))
         for width in (320, 768, 1440):
             check_layout(page, url, width)
+        check_evaluation_form(page)
         check_late_response(page)
         check_source_origins(page, url)
         check_routing(page)
@@ -413,6 +441,7 @@ def main() -> None:
             slides = webkit.new_page()
             for width in (320, 768, 1440):
                 check_layout(slides, url, width)
+            check_evaluation_form(slides)
             check_routing(slides)
             slides.close()
             check_platform(webkit, base, extensive=False)

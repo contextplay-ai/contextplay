@@ -511,6 +511,19 @@ def name_patterns(page: Page) -> None:
     assert not problems, problems
 
 
+def dataset_example(page: Page) -> None:
+    """Start a dataset from the workflow input, or from an empty input while that is not valid JSON."""
+    inputs = page.evaluate("""async () => {
+        const {dialogForm} = await import('/platform-dialogs.js');
+        const form = document.createElement('form');
+        return ['{"text":"grid storage"}', '{"text": '].map(entryText => {
+            form.innerHTML = dialogForm({type:'import-dataset'}, {simpleEntry:false, entryText}).body;
+            return JSON.parse(form.querySelector('#dataset-cases').value)[0].input;
+        });
+    }""")
+    assert inputs == [{"text": "grid storage"}, {}], inputs
+
+
 def check(browser: Browser, url: str, *, extensive: bool = True) -> None:
     """Verify responsive navigation and run complete journeys in the primary browser."""
     page = browser.new_page()
@@ -570,5 +583,6 @@ def check(browser: Browser, url: str, *, extensive: bool = True) -> None:
     failed_loads(page, url)
     short_values(page)
     name_patterns(page)
+    dataset_example(page)
     assert not errors, errors
     page.close()
