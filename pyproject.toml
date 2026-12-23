@@ -28,7 +28,7 @@ worker = ["langgraph>=1,<2"]
 langgraph = ["langgraph>=1,<2"]
 langchain = ["langchain>=1,<2"]
 deepagents = ["deepagents==0.7.53"]
-adk = ["google-adk==2.16.1"]
+adk = ["google-adk==2.17.1"]
 crewai = ["crewai==1.15.52; python_version < '3.14'"]
 
 [build-system]
