@@ -4,7 +4,7 @@
 
 **Change the context. Keep the code.** Compare a prompt edit against the original on a fixed input, then test the same change across your Python workflow. Start locally with a synthetic model.
 
-[Documentation](https://contextplay-ai.github.io/contextplay/docs/) | [Examples](https://github.com/contextplay-ai/contextplay-examples)
+[Documentation](https://contextplay-ai.github.io/contextplay/docs/) | [Examples](https://contextplay-ai.github.io/contextplay/docs/handbook/examples-index.html)
 
 ## Install
 
@@ -53,8 +53,9 @@ assert arms["candidate"]["result"] == "Today: Orbit opens at 10:30."
 
 The wheel and source distribution contain the Python SDK and worker modules.
 The Rust service and native planner bindings have separate release artifacts.
-See the [examples](https://github.com/contextplay-ai/contextplay-examples)
-and [handbook](https://contextplay-ai.github.io/contextplay/docs/handbook/).
+The [step-by-step examples](https://contextplay-ai.github.io/contextplay/docs/handbook/examples-index.html)
+build small apps on a real Claude or OpenAI model in each framework. See also the
+[handbook](https://contextplay-ai.github.io/contextplay/docs/handbook/).
 
 ## Check distributions
 
