@@ -24,8 +24,8 @@ Issues = "https://github.com/contextplay-ai/contextplay/issues"
 
 [project.optional-dependencies]
 # Keep application dependencies separate. Only the built-in worker requires LangGraph.
-worker = ["langgraph>=1,<2"]
-langgraph = ["langgraph>=1,<2"]
+worker = ["langgraph>=1.3.5,<2"]
+langgraph = ["langgraph>=1.3.5,<2"]
 langchain = ["langchain>=1,<2"]
 deepagents = ["deepagents==0.7.53"]
 adk = ["google-adk==2.16.1"]
@@ -44,7 +44,7 @@ sources = ["sdk/python"]
 include = ["/sdk/python/contextplay/**/*.py", "/sdk/python/contextplay/py.typed", "/sdk/python/README.md", "/LICENSE", "/NOTICE", "/pyproject.toml"]
 
 [dependency-groups]
-dev = ["langgraph>=1,<2", "pytest>=8", "pytest-asyncio>=0.25"]
+dev = ["langgraph>=1.3.5,<2", "pytest>=8", "pytest-asyncio>=0.25"]
 
 [tool.pytest.ini_options]
 testpaths = ["sdk/python/tests"]
