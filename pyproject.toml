@@ -27,7 +27,7 @@ Issues = "https://github.com/contextplay-ai/contextplay/issues"
 worker = ["langgraph>=1,<2"]
 langgraph = ["langgraph>=1,<2"]
 langchain = ["langchain>=1,<2"]
-deepagents = ["deepagents==0.7.53"]
+deepagents = ["deepagents==0.7.56"]
 adk = ["google-adk==2.16.1"]
 crewai = ["crewai==1.15.52; python_version < '3.14'"]
 
